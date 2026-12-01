@@ -1,0 +1,117 @@
+# Bridge Bid Advisor — SAYC app audit
+
+Use this when auditing (or fixing) the **react-home** Bridge Bid Advisor so
+recommendations, reasoning, and bid-meaning tooltips stay SAYC-accurate.
+
+## Goals
+
+Verify, for each seat at each call:
+
+1. **Recommended bid** matches SAYC (this skill’s `references/`).
+2. **Reasoning copy** matches that bid (not a leftover from another path).
+3. **Partner / opponent bid meanings** (i-icon tooltips) are plausible from the
+   auction alone — not from knowing the other hands.
+
+Fix bugs and copy in code as you go. Prefer small, targeted changes in
+`bidding-logic` / handlers over rewriting the UI.
+
+## Code map (react-home)
+
+| Piece | Path |
+|-------|------|
+| Bid Advisor UI | `src/components/games/bridge/header/bid-dialog/BidAdvisor.tsx` |
+| Hand + auction inputs | `…/advisor/HandInput.tsx`, `…/advisor/AuctionContext.tsx` |
+| Recommendation panels | `…/advisor/BidRecommendation.tsx` — *Your Hand Analysis*, *Why This Bid*, *What It Tells Partner* |
+| Bid i-icon (tooltip) | `AuctionContext.tsx` → `getBidMeaning(...)` |
+| Engine | `…/advisor/bidding-logic.ts` (+ handler modules under `…/advisor/bidding/`) |
+| Seeded full-deal sim | `…/advisor/sim-audit.test.ts` |
+
+Entry points the UI and the sim both use: `deriveSituation` → `getRecommendation`;
+tooltips use `getBidMeaning`.
+
+## Information fog (mandatory)
+
+- When judging **what seat N should bid**, pretend you only see seat N’s hand +
+  the public auction + vulnerability. Do **not** use the other three hands to
+  “improve” the call.
+- You *may* use all four hands after the deal to debug *why* the engine failed
+  (e.g. illegal double, wrong Blackwood step) — but the expected bid is still
+  the fogged SAYC call.
+- Tooltip text (`getBidMeaning`) is auction-based interpretation. It does not
+  need to name the exact holding; it must not contradict SAYC meanings for that
+  sequence.
+
+## Fast path: `sim-audit.test.ts`
+
+Run the seeded simulator first — it deals, auto-plays all four seats through
+`getRecommendation`, checks legality / safety-net fallbacks, and dumps
+`getBidMeaning` partner/opp views.
+
+```bash
+# Default seeds 43,44,45 — write a transcript
+SIM_OUT=/tmp/bridge-sim.txt npm run test:no-watch -- \
+  src/components/games/bridge/header/bid-dialog/advisor/sim-audit.test.ts
+
+# Custom seeds
+SIM_SEEDS=100,101,102 SIM_OUT=/tmp/bridge-sim.txt npm run test:no-watch -- \
+  src/components/games/bridge/header/bid-dialog/advisor/sim-audit.test.ts
+```
+
+- Auto-flags (illegal level, illegal Double, “Auction Past Recommended Bid” /
+  “Intended Bid No Longer Available” safety nets, non-terminating auction) must
+  be empty.
+- Auto-clean ≠ SAYC-correct. Still spot-check transcript lines (`why:`,
+  `tells:`, `partner-view:` / `opp-view:`) against this skill.
+- Prefer fixing engine bugs so `sim-audit` stays green; don’t weaken its
+  legality checks to silence failures.
+
+## Manual / UI audit loop (when copy or UI state matters)
+
+Use the Bid Advisor as each seat in turn (or drive the same APIs the UI uses).
+
+1. **Deal** a full deck into four 13-card hands (or reuse a `sim-audit` seed).
+2. Set vulnerability to match the deal under test.
+3. **Seat 1:** enter only seat 1’s shape/HCP (and aces/kings/stopper/suit quality
+   when the UI asks). Empty auction → note **Recommended Bid** + the three
+   explanation panels.
+4. **Seat 2:** clear hand; enter seat 2’s cards; put seat 1’s call into Auction
+   Context → note recommendation + copy.
+5. Repeat for **seats 3 and 4**, always filling prior calls for this round.
+6. When the round is full, advance: move completed round into Auction Context,
+   clear the current round, return to seat 1 for the next round with the full
+   prior auction.
+7. Continue until the auction ends (three passes after a bid, or four passes /
+   passed out). Confirm final contract presentation is sensible.
+8. Along the way, open the **i** control on others’ bids and check tooltip text
+   via `getBidMeaning` / UI.
+
+### Per-call checklist
+
+| Surface | Check |
+|---------|--------|
+| Recommended Bid | Legal (above auction floor); SAYC-correct for fogged hand |
+| Your Hand Analysis | Counts / shape match the entered hand |
+| Why This Bid | Explains *this* bid and situation (opening, response, overcall, …) |
+| What It Tells Partner | Matches what partner is entitled to assume |
+| i-icon on prior bids | Plausible SAYC meaning from auction; partner vs opp voice OK |
+| Confidence / notes / alternatives | Not contradictory; alternatives still legal if shown |
+
+## Pass criteria
+
+- Fix every SAYC or copy defect found (engine and/or UI strings).
+- Keep running new deals (vary seeds / vulnerability) until you have **3
+  consecutive complete auctions** with:
+  - no `sim-audit` auto-flags (when using the sim), and
+  - no manual SAYC / explanation defects on any call.
+- Re-run relevant unit tests (`bidding-logic.test.ts`, `sim-audit.test.ts`,
+  Bid Advisor tests) after code changes; use `npm run verify` before calling the
+  audit done if you touched production bidding code.
+
+## What “done” looks like
+
+Short report to the user:
+
+- Seeds / deals audited (or “UI-only N deals”).
+- Defects found → files fixed (or “none”).
+- Confirmation of **3 clean deals in a row**.
+- Residual risks (rare conventions, untested competitive branches, etc.).
