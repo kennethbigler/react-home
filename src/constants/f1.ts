@@ -71,7 +71,7 @@ const drivers: Driver[] = [
   {
     name: "Kimi Antonelli",
     color: MERCEDES_HEX,
-    points: [null, null, null, null, null, null, null, 150, 402],
+    points: [null, null, null, null, null, null, null, 150, 427],
     standings: [null, null, null, null, null, null, null, 7, 1],
   },
   {
@@ -83,7 +83,7 @@ const drivers: Driver[] = [
   {
     name: "Gabriel Bortoleto",
     color: AUDI_HEX,
-    points: [null, null, null, null, null, null, null, 19, 14],
+    points: [null, null, null, null, null, null, null, 19, 15],
     standings: [null, null, null, null, null, null, null, 19, 14],
   },
   {
@@ -155,14 +155,14 @@ const drivers: Driver[] = [
   {
     name: "Isack Hadjar",
     color: RED_BULL_HEX,
-    points: [null, null, null, null, null, null, null, 51, 122],
+    points: [null, null, null, null, null, null, null, 51, 126],
     standings: [null, null, null, null, null, null, null, 12, 8],
   },
   {
     name: "Lewis Hamilton",
     color: FERRARI_HEX,
-    points: [408, 413, 347, 387.5, 240, 234, 223, 156, 267],
-    standings: [1, 1, 1, 2, 6, 3, 7, 6, 3],
+    points: [408, 413, 347, 387.5, 240, 234, 223, 156, 275],
+    standings: [1, 1, 1, 2, 6, 3, 7, 6, 4],
   },
   {
     name: "Brendon Hartley",
@@ -203,13 +203,13 @@ const drivers: Driver[] = [
   {
     name: "Liam Lawson",
     color: RB_HEX,
-    points: [null, null, null, null, null, 2, 4, 38, 89],
+    points: [null, null, null, null, null, 2, 4, 38, 91],
     standings: [null, null, null, null, null, 20, 21, 14, 9],
   },
   {
     name: "Charles Leclerc",
     color: FERRARI_HEX,
-    points: [39, 264, 98, 159, 308, 206, 356, 242, 250],
+    points: [39, 264, 98, 159, 308, 206, 356, 242, 256],
     standings: [13, 4, 8, 7, 2, 5, 3, 5, 6],
   },
   {
@@ -233,7 +233,7 @@ const drivers: Driver[] = [
   {
     name: "Lando Norris",
     color: MCLAREN_HEX,
-    points: [null, 49, 97, 160, 122, 205, 374, 423, 264],
+    points: [null, 49, 97, 160, 122, 205, 374, 423, 274],
     standings: [null, 11, 9, 6, 7, 6, 2, 1, 5],
   },
   {
@@ -251,7 +251,7 @@ const drivers: Driver[] = [
   {
     name: "Oscar Piastri",
     color: MCLAREN_HEX,
-    points: [null, null, null, null, null, 97, 292, 410, 167],
+    points: [null, null, null, null, null, 97, 292, 410, 182],
     standings: [null, null, null, null, null, 9, 4, 3, 7],
   },
   {
@@ -269,8 +269,8 @@ const drivers: Driver[] = [
   {
     name: "George Russell",
     color: MERCEDES_HEX,
-    points: [null, 0, 3, 16, 275, 175, 245, 319, 264],
-    standings: [null, 20, 18, 15, 4, 8, 6, 4, 4],
+    points: [null, 0, 3, 16, 275, 175, 245, 319, 282],
+    standings: [null, 20, 18, 15, 4, 8, 6, 4, 3],
   },
   {
     name: "Carlos Sainz",
@@ -317,7 +317,7 @@ const drivers: Driver[] = [
   {
     name: "Max Verstappen",
     color: RED_BULL_HEX,
-    points: [249, 278, 214, 395.5, 454, 575, 437, 421, 304],
+    points: [249, 278, 214, 395.5, 454, 575, 437, 421, 316],
     standings: [4, 3, 3, 1, 1, 1, 1, 2, 2],
   },
   {
@@ -350,6 +350,19 @@ interface Constructor {
   standings: (number | null)[];
 }
 
+/*
+ * Team-name lineages. Charts draw series in array order (later = on top), so
+ * after sorting current teams we re-insert predecessors immediately after each
+ * successor: newest name underneath, then each older name stacked above it.
+ * Example: Audi → Kick Sauber → Alfa Romeo → Sauber (top).
+ */
+const CONSTRUCTOR_LINEAGES: Record<string, readonly string[]> = {
+  Audi: ["Kick Sauber", "Alfa Romeo", "Sauber"],
+  "Aston Martin": ["Racing Point", "Force India"],
+  "Racing Bulls": ["AlphaTauri", "Toro Rosso"],
+  Alpine: ["Renault"],
+};
+
 // Audi History
 const sauberPoints = [48];
 const sauberStandings = [8];
@@ -375,25 +388,25 @@ const constructors: Constructor[] = [
   {
     name: "McLaren",
     color: MCLAREN_HEX,
-    points: [62, 145, 202, 275, 159, 302, 666, 833, 431],
+    points: [62, 145, 202, 275, 159, 302, 666, 833, 456],
     standings: [6, 4, 3, 4, 5, 4, 1, 1, 4],
   },
   {
     name: "Mercedes",
     color: MERCEDES_HEX,
-    points: [655, 739, 573, 613.5, 515, 409, 468, 469, 666],
+    points: [655, 739, 573, 613.5, 515, 409, 468, 469, 709],
     standings: [1, 1, 1, 1, 3, 2, 4, 2, 1],
   },
   {
     name: "Red Bull Racing",
     color: RED_BULL_HEX,
-    points: [419, 417, 319, 585.5, 759, 860, 589, 451, 440],
+    points: [419, 417, 319, 585.5, 759, 860, 589, 451, 456],
     standings: [3, 3, 2, 2, 1, 1, 3, 3, 3],
   },
   {
     name: "Ferrari",
     color: FERRARI_HEX,
-    points: [571, 504, 131, 323.5, 554, 406, 652, 398, 517],
+    points: [571, 504, 131, 323.5, 554, 406, 652, 398, 531],
     standings: [2, 2, 6, 3, 2, 3, 2, 4, 2],
   },
   {
@@ -405,7 +418,7 @@ const constructors: Constructor[] = [
   {
     name: "Racing Bulls",
     color: RB_HEX,
-    points: [...alphaTauriPoints, 46, 92, 114],
+    points: [...alphaTauriPoints, 46, 92, 116],
     standings: [...alphaTauriStandings, 8, 6, 5],
   },
   {
@@ -423,7 +436,7 @@ const constructors: Constructor[] = [
   {
     name: "Audi",
     color: AUDI_HEX,
-    points: [...kickSauberPoints, 28],
+    points: [...kickSauberPoints, 29],
     standings: [...kickSauberStandings, 8],
   },
   {
@@ -439,6 +452,7 @@ const constructors: Constructor[] = [
     standings: [null, null, null, null, null, null, null, null, 11],
   },
   // ----------     3nd Replacement     ---------- //
+  // Predecessor names (stacked above their current team after sort)
   {
     name: "Kick Sauber",
     color: K_SAUBER_HEX,
@@ -491,17 +505,47 @@ const constructors: Constructor[] = [
   },
 ];
 
-const constructorPointsData: ChartEntry[] = [];
-const constructorStandingsData: ChartEntry[] = [];
+const predecessorNames = new Set(
+  Object.values(CONSTRUCTOR_LINEAGES).flatMap((names) => names),
+);
 
-constructors.forEach((constructor) => {
-  const { name, color, points, standings } = constructor;
-  constructorPointsData.push({ data: points, name, color });
-  constructorStandingsData.push({ data: standings, name, color });
-});
+/** Sort current teams, then stack each lineage: successor first, oldest last. */
+const stackConstructorLineages = (
+  entries: ChartEntry[],
+  sort: (a: ChartEntry, b: ChartEntry) => number,
+): ChartEntry[] => {
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  const current = entries
+    .filter((entry) => !predecessorNames.has(entry.name))
+    .sort(sort);
 
-constructorPointsData.sort(pointSort);
-constructorStandingsData.sort(standingSort);
+  return current.flatMap((entry) => {
+    const lineage = CONSTRUCTOR_LINEAGES[entry.name] ?? [];
+    return [
+      entry,
+      ...lineage.flatMap((name) => {
+        const predecessor = byName.get(name);
+        return predecessor ? [predecessor] : [];
+      }),
+    ];
+  });
+};
+
+const constructorChartEntries: ChartEntry[] = constructors.map(
+  ({ name, color, points }) => ({ data: points, name, color }),
+);
+const constructorStandingEntries: ChartEntry[] = constructors.map(
+  ({ name, color, standings }) => ({ data: standings, name, color }),
+);
+
+const constructorPointsData = stackConstructorLineages(
+  constructorChartEntries,
+  pointSort,
+);
+const constructorStandingsData = stackConstructorLineages(
+  constructorStandingEntries,
+  standingSort,
+);
 
 export { constructorPointsData, constructorStandingsData };
 
@@ -515,6 +559,7 @@ export interface ContractData {
 }
 
 export const contractData: ContractData[] = [
+  // ----------     Antonelli     ---------- //
   {
     color: MERCEDES_HEX,
     team: "Mercedes - Antonelli 🥇",
@@ -522,65 +567,7 @@ export const contractData: ContractData[] = [
     end: dateObj("2027-12"),
     inverted: true,
   },
-  {
-    color: WILLIAMS_HEX,
-    team: "Williams - Russell",
-    start: dateObj("2019"),
-    end: dateObj("2022"), // full 2021 Season
-  },
-  {
-    color: MERCEDES_HEX,
-    team: "Mercedes - Russell",
-    start: dateObj("2022"),
-    end: dateObj("2027-12"),
-    inverted: true,
-  },
-  {
-    color: MCLAREN_HEX,
-    team: "07-12 McLaren 🥇",
-    start: dateObj("2012"), // actually 2007, shorten for better display
-    end: dateObj("2013"), // full 2012 Season
-    inverted: true,
-  },
-  {
-    color: MERCEDES_HEX,
-    team: "Mercedes - Hamilton 🥇🥇🥇🥇🥇🥇",
-    start: dateObj("2013"),
-    end: dateObj("2025"), // full 2024 Season
-    inverted: true,
-  },
-  {
-    color: FERRARI_HEX,
-    team: "Ferrari - Hamilton",
-    start: dateObj("2025"),
-    end: dateObj("2028-12"),
-  },
-  {
-    color: SAUBER_HEX,
-    team: "Sauber",
-    start: dateObj("2018"),
-    end: dateObj("2019"), // full 2018 Season
-  },
-  {
-    color: FERRARI_HEX,
-    team: "Ferrari - Leclerc",
-    start: dateObj("2019"),
-    end: dateObj("2029-12"),
-  },
-  {
-    color: MCLAREN_HEX,
-    team: "McLaren - Norris 🥇",
-    start: dateObj("2019"),
-    end: dateObj("2030-12"),
-    inverted: true,
-  },
-  {
-    color: MCLAREN_HEX,
-    team: "McLaren - Piastri",
-    start: dateObj("2023"),
-    end: dateObj("2028-12"),
-    inverted: true,
-  },
+  // ----------     Verstappen     ---------- //
   {
     color: TR_HEX,
     team: "Torro Rosso",
@@ -593,6 +580,71 @@ export const contractData: ContractData[] = [
     start: dateObj("2016-05"),
     end: dateObj("2030-12"),
   },
+  // ----------     Russell     ---------- //
+  {
+    color: WILLIAMS_HEX,
+    team: "Williams",
+    start: dateObj("2019"),
+    end: dateObj("2022"), // full 2021 Season
+  },
+  {
+    color: MERCEDES_HEX,
+    team: "Mercedes - Russell",
+    start: dateObj("2022"),
+    end: dateObj("2027-12"),
+    inverted: true,
+  },
+  // ----------     Hamilton     ---------- //
+  {
+    color: MCLAREN_HEX,
+    team: "7-12 McL 🥇",
+    start: dateObj("2012"), // actually 2007, shorten for better display
+    end: dateObj("2013"), // full 2012 Season
+    inverted: true,
+  },
+  {
+    color: MERCEDES_HEX,
+    team: "Mercedes 🥇🥇🥇🥇🥇🥇",
+    start: dateObj("2013"),
+    end: dateObj("2025"), // full 2024 Season
+    inverted: true,
+  },
+  {
+    color: FERRARI_HEX,
+    team: "Ferrari - Hamilton",
+    start: dateObj("2025"),
+    end: dateObj("2028-12"),
+  },
+  // ----------     Norris     ---------- //
+  {
+    color: MCLAREN_HEX,
+    team: "McLaren - Norris 🥇",
+    start: dateObj("2019"),
+    end: dateObj("2030-12"),
+    inverted: true,
+  },
+  // ----------     Leclerc     ---------- //
+  {
+    color: SAUBER_HEX,
+    team: "Sauber",
+    start: dateObj("2018"),
+    end: dateObj("2019"), // full 2018 Season
+  },
+  {
+    color: FERRARI_HEX,
+    team: "Ferrari - Leclerc",
+    start: dateObj("2019"),
+    end: dateObj("2029-12"),
+  },
+  // ----------     Piastri     ---------- //
+  {
+    color: MCLAREN_HEX,
+    team: "McLaren - Piastri",
+    start: dateObj("2023"),
+    end: dateObj("2028-12"),
+    inverted: true,
+  },
+  // ----------     Hadjar     ---------- //
   {
     color: RB_HEX,
     team: "Racing Bulls",
@@ -602,7 +654,7 @@ export const contractData: ContractData[] = [
   },
   {
     color: RED_BULL_HEX,
-    team: "Red Bull - Isack Hadjar",
+    team: "Red Bull - Hadjar",
     start: dateObj("2026"),
     end: dateObj("2028-12"),
   },

@@ -4,7 +4,7 @@ import {
   getTooltipFormatter,
 } from "@/components/common/highcharts/tests/highchartsMocks";
 import { describe, it, expect, vi } from "vitest";
-import { screen, fireEvent } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { green, indigo } from "@mui/material/colors";
@@ -80,6 +80,7 @@ describe("LiePie", () => {
   });
 
   it("renders demon selection for S&V", async () => {
+    const user = userEvent.setup();
     renderWithHydratedAtoms(
       <LiePie
         numPlayers={10}
@@ -101,16 +102,18 @@ describe("LiePie", () => {
     expect(fangGuButton).toHaveAttribute("aria-pressed", "true");
     expect(vortoxButton).toHaveAttribute("aria-pressed", "false");
 
-    fireEvent.click(vortoxButton);
+    await user.click(vortoxButton);
     expect(vortoxButton).toHaveAttribute("aria-pressed", "true");
     expect(fangGuButton).toHaveAttribute("aria-pressed", "false");
 
-    fireEvent.click(fangGuButton);
+    await user.click(fangGuButton);
     expect(fangGuButton).toHaveAttribute("aria-pressed", "true");
     expect(vortoxButton).toHaveAttribute("aria-pressed", "false");
 
-    const user = userEvent.setup();
-    vortoxButton.focus();
+    // Bare .focus() updates MUI focusVisible outside act(); wrap it.
+    act(() => {
+      vortoxButton.focus();
+    });
     await user.keyboard("{Enter}");
     expect(vortoxButton).toHaveAttribute("aria-pressed", "true");
     expect(fangGuButton).toHaveAttribute("aria-pressed", "false");

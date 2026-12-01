@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import type { ComponentProps } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import RoleSection from "./RoleSection";
@@ -574,7 +574,10 @@ describe("RoleSection", () => {
     mockOnRoleClick.mockClear();
 
     const werewolfButton = screen.getByRole("button", { name: "Werewolf" });
-    werewolfButton.focus();
+    // Bare .focus() updates MUI focusVisible outside act(); wrap it.
+    act(() => {
+      werewolfButton.focus();
+    });
     await user.keyboard("{Enter}");
 
     expect(mockOnRoleClick).not.toHaveBeenCalled();

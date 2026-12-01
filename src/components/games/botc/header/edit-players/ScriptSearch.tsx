@@ -41,8 +41,7 @@ const getSelectedOption = (
   }
   return (
     (BASE_SCRIPT_OPTIONS.find((o) => o.index === script.index) as
-      | ScriptOption
-      | undefined) ?? null
+      ScriptOption | undefined) ?? null
   );
 };
 

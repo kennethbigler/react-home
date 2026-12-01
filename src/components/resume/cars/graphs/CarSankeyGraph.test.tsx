@@ -67,8 +67,7 @@ describe("resume | cars | graphs | CarSankeyGraph", () => {
 
     expect(screen.getByTestId("highcharts-series")).toBeInTheDocument();
     const nodes = getSeriesByName("Cars")?.nodes as
-      | Array<{ id: string }>
-      | undefined;
+      Array<{ id: string }> | undefined;
     expect(nodes?.some((node) => node.id === "Porsche")).toBe(true);
     expect(nodes).toEqual(buildCarSankeyNodes());
   });
