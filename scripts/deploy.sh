@@ -3,7 +3,10 @@ source ./scripts/common.sh
 
 function deployCode() {
   echo "Building react-home"
-  rm -rf ./docs/assets &&
+  # mv won't replace non-empty destination dirs (e.g. docs/sudoku from public/).
+  for path in ./dist/*; do
+    rm -rf "./docs/$(basename "$path")"
+  done &&
   mv ./dist/* ./docs &&
   rm -rf ./dist || throwError "deploy code"
   echo $LINE
