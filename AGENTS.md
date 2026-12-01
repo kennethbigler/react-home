@@ -82,7 +82,7 @@ scripts/  public/  docs/ (🚫 generated)
 | `testing` | Writing/reviewing tests |
 | `react-maintenance` | Refactors, dedupe, memoization |
 | `a11y-checklist` | A11y audits and fixes |
-| `sayc-bridge` | Any bridge bidding/convention question |
+| `sayc-bridge` | Bridge bidding/convention questions; Bid Advisor SAYC audits |
 
 Skills are the single source of truth — don't copy their content elsewhere. Add a skill only for task-specific guidance; keep this file short and universal.
 

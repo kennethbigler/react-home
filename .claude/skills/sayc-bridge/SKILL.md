@@ -6,13 +6,16 @@ description: >-
   rebids, slam bidding, competitive auctions, conventions (Stayman, transfers,
   Blackwood/RKC, Jacoby 2NT, Michaels, unusual 2NT, negative doubles, Bergen,
   splinters, and more), defense to opponents' conventions, and opening leads
-  and signals. Use this skill WHENEVER the user asks anything about bridge
+  and signals. Also covers auditing/fixing the react-home Bridge Bid Advisor
+  for SAYC compliance (recommended bid, Why This Bid / Hand Analysis copy,
+  partner-tells text, and bid i-icon meanings) via sim-audit and seat-by-seat
+  simulation. Use this skill WHENEVER the user asks anything about bridge
   bidding, what to bid with a given hand, what a bid or auction "means", how a
   convention works, opening leads, defensive signals, hand evaluation / point
-  count, or anything related to a bridge bidding app, convention card, or SAYC.
+  count, a bridge bidding app / Bid Advisor audit, convention card, or SAYC.
   Trigger even if the user does not say "SAYC" explicitly — any contract-bridge
-  bidding, auction, or convention question should consult this skill rather than
-  answering from memory or searching the web.
+  bidding, auction, convention, or Bid Advisor audit question should consult
+  this skill rather than answering from memory or searching the web.
 ---
 
 # SAYC Bridge Bidding
@@ -26,16 +29,20 @@ as authoritative for this domain.
 ## How to use this skill
 
 1. Identify what kind of question it is (opening? response? competitive? slam?
-   convention? lead?) and open the matching reference file below. Each file is
-   self-contained and has a table of contents at the top.
+   convention? lead? **Bid Advisor audit?**) and open the matching reference
+   file below. Each file is self-contained and has a table of contents at the
+   top.
 2. For a fast bid→meaning lookup or to reason programmatically (e.g. inside a
    bidding app), use `references/bid-tables.md`, which holds the same
    information in compact, grep-friendly structured tables.
-3. State the **SAYC default** clearly. Where a treatment has competing popular
+3. For auditing or fixing the **react-home Bridge Bid Advisor**, open
+   `references/app-audit.md` **first**, then use the other references to judge
+   each call. Do not invent a separate audit process.
+4. State the **SAYC default** clearly. Where a treatment has competing popular
    variants (weak-2 ranges, forcing vs semi-forcing NT, Blackwood vs RKC 1430
    vs 0314), name the default and briefly note the major alternative so you can
    adapt to a different convention card.
-4. Always show your reasoning in terms of **HCP + distribution, fit, and the
+5. Always show your reasoning in terms of **HCP + distribution, fit, and the
    captaincy/forcing status of the auction** — that is how bridge experts
    actually decide, and it lets you handle hands the rote tables don't cover.
 
@@ -43,6 +50,7 @@ as authoritative for this domain.
 
 | File | Use it for |
 |------|-----------|
+| `references/app-audit.md` | Auditing/fixing react-home Bid Advisor: sim-audit, seat-by-seat loop, explanation panels, i-icon meanings, pass criteria |
 | `references/hand-evaluation.md` | HCP, distribution points, Rule of 20/15/22, quick tricks, losing-trick count, re-evaluation after a fit |
 | `references/opening-bids.md` | All opening bids: 1-of-a-suit, 1NT/2NT/3NT, strong 2♣, weak 2s, preempts, 3rd/4th seat openings, choosing between suits |
 | `references/responses-1level-suit.md` | Responding to 1♣/1♦/1♥/1♠: raises, new suits, NT responses, forcing 1NT, limit/jump raises, Jacoby 2NT, splinters, Bergen raises |
@@ -86,3 +94,12 @@ nuanced lives in the references.
 
 When a question goes beyond these basics — and most will — open the relevant
 reference file and quote the specific treatment, ranges, and follow-up auctions.
+
+## Bridge Bid Advisor audits (react-home)
+
+If the user asks to audit, simulate, or verify the Bid Advisor / bidding app:
+
+1. Open **`references/app-audit.md`** and follow it (sim-audit first, then
+   fogged seat-by-seat review of bid + explanation panels + i-icon text).
+2. Use this skill’s other references as the SAYC source of truth for each call.
+3. Fix engine/copy bugs as found; pass only after **3 consecutive clean deals**.
