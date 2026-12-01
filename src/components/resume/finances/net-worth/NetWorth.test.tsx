@@ -1,4 +1,7 @@
 import "../../../common/highcharts/tests/highchartsMocks";
+// Warm chart chunks so Graphs' guardChart lazy imports resolve under full-suite load.
+import "./graphs/NetWorthGraph";
+import "./graphs/BreakdownGraph";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { beforeEach, describe, expect, it } from "vitest";

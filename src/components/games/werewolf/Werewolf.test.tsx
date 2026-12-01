@@ -83,7 +83,9 @@ function getCategoryToggle(name: "Villagers" | "Outsiders" | "Wolves") {
 function ensureCategoryExpanded(name: "Villagers" | "Outsiders" | "Wolves") {
   const toggle = getCategoryToggle(name);
   if (toggle.getAttribute("aria-expanded") === "false") {
-    fireEvent.click(toggle);
+    act(() => {
+      fireEvent.click(toggle);
+    });
   }
 }
 
@@ -102,12 +104,14 @@ describe("games | werewolf", () => {
 
     const villagersToggle = getCategoryToggle("Villagers");
     expect(villagersToggle).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(villagersToggle);
+    await user.click(villagersToggle);
     expect(villagersToggle).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(villagersToggle);
+    await user.click(villagersToggle);
     expect(villagersToggle).toHaveAttribute("aria-expanded", "true");
 
-    villagersToggle.focus();
+    act(() => {
+      villagersToggle.focus();
+    });
     await user.keyboard("{Enter}");
     expect(villagersToggle).toHaveAttribute("aria-expanded", "false");
     await user.keyboard(" ");

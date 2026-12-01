@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import { axe } from "jest-axe";
 import { afterEach, beforeEach, vi } from "vitest";
 import TimelineCard from "../TimelineCard";
@@ -175,7 +175,9 @@ describe("resume | f1 | timeline-card | TimelineCard", () => {
     render(<TimelineCard data={data} />);
 
     const redBull = screen.getByRole("button", { name: "Red Bull" });
-    redBull.focus();
+    act(() => {
+      redBull.focus();
+    });
     expect(redBull).toHaveFocus();
 
     fireEvent.keyDown(redBull, { key: "Enter", code: "Enter" });

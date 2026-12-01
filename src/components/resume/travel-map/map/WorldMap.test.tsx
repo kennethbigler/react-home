@@ -10,8 +10,7 @@ import WorldMap from "./WorldMap";
 const capturedMap = vi.hoisted(() => ({
   chartOptions: undefined as Highcharts.Options | undefined,
   seriesOptions: undefined as
-    | (Highcharts.SeriesMapOptions & { nullInteraction?: boolean })
-    | undefined,
+    (Highcharts.SeriesMapOptions & { nullInteraction?: boolean }) | undefined,
 }));
 
 vi.mock("@highcharts/react/Maps", () => ({

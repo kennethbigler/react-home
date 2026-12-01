@@ -16,17 +16,15 @@ type ChartTestState = {
   yAxes: Array<Record<string, unknown>>;
 };
 
-const chartTestState = vi.hoisted(
-  (): ChartTestState => ({
-    chartOptions: {},
-    series: [],
-    tooltipFollowTouchMove: undefined,
-    tooltipFormatter: null,
-    pointClickHandler: null,
-    sankeyPointClickHandler: null,
-    yAxes: [],
-  }),
-);
+const chartTestState = vi.hoisted((): ChartTestState => ({
+  chartOptions: {},
+  series: [],
+  tooltipFollowTouchMove: undefined,
+  tooltipFormatter: null,
+  pointClickHandler: null,
+  sankeyPointClickHandler: null,
+  yAxes: [],
+}));
 
 export const resetCapturedChartConfig = () => {
   chartTestState.chartOptions = {};

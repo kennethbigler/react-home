@@ -66,11 +66,9 @@ export const netWorthRead = atom((get) => {
     total: categories.reduce((sum, cat) => sum + (entry.amounts[cat] ?? 0), 0),
   }));
 
-  return withTotals.map(
-    ({ total }, i): NetWorthCalcEntry => ({
-      total,
-      netDiff: i === 0 ? 0 : total - withTotals[i - 1].total,
-    }),
-  );
+  return withTotals.map(({ total }, i): NetWorthCalcEntry => ({
+    total,
+    netDiff: i === 0 ? 0 : total - withTotals[i - 1].total,
+  }));
 });
 netWorthRead.debugLabel = "netWorthRead";

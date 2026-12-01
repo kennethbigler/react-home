@@ -741,11 +741,10 @@ export function getRebidAfterNT(
           Boolean,
         ) as string[]
       )
-        .map(
-          (sym) =>
-            BID_ORDER.find(
-              (b, i) => i > BID_ORDER.indexOf(oppFloorBid) && b.endsWith(sym),
-            )!,
+        .map((sym) =>
+          BID_ORDER.find(
+            (b, i) => i > BID_ORDER.indexOf(oppFloorBid) && b.endsWith(sym),
+          )!,
         )
         .sort((a, b) => BID_ORDER.indexOf(a) - BID_ORDER.indexOf(b))[0];
       if (liftedAns && hcp >= 17 && parseInt(liftedAns[0]) <= 3) {

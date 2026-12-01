@@ -105,11 +105,12 @@ const travelDays: TravelDay[] = [
   { year: 2023, vacation: 66, work: 11 },
   { year: 2024, vacation: 84, work: 23 },
   { year: 2025, vacation: 78, work: 34 },
+  { year: 2026, vacation: 94, work: 14 },
   {
-    // updated 10/1
-    year: 2026,
-    vacation: 72,
-    work: 14,
+    // updated 1/4
+    year: 2027,
+    vacation: 4,
+    work: 0,
   },
 ];
 
