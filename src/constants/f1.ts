@@ -570,7 +570,7 @@ export const contractData: ContractData[] = [
   // ----------     Verstappen     ---------- //
   {
     color: TR_HEX,
-    team: "Torro Rosso",
+    team: "Toro Rosso",
     start: dateObj("2015"),
     end: dateObj("2016-05"),
   },
