@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import {
   Chart,
-  Credits,
   Legend,
   PlotOptions,
   Title,
@@ -16,9 +15,9 @@ import { AreaSeries } from "@highcharts/react/series/Area";
 import { SplineSeries } from "@highcharts/react/series/Spline";
 import "@/components/common/highcharts/coreHighcharts";
 import type { CompCalcEntry, CompEntry } from "@/jotai/comp-calc-atom";
-import ChartFigure from "@/components/resume/finances/shared/ChartFigure";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
 import { formatCompactAxisCurrency } from "@/components/resume/finances/shared/chartHelpers";
-import useChartTextColor from "@/components/resume/finances/shared/useChartTextColor";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import {
   BONUS,
   INFL,
@@ -31,7 +30,7 @@ import {
 } from "./compGraphHelpers";
 
 const staticOptions: ChartOptions = {
-  chart: { type: "area", backgroundColor: "transparent" },
+  chart: { type: "area" },
 };
 
 interface CompChartProps {
@@ -97,15 +96,14 @@ const CompChart = ({
   };
 
   return (
-    <ChartFigure>
+    <ChartShell>
       {/* Remount when entry data/theme changes so markers stay visible.
           Omit startIdx so clicking a point only updates the inflation series. */}
       <Chart
         key={JSON.stringify([color, compEntries, compCalcEntries])}
         options={options}
       >
-        <Accessibility enabled={true} />
-        <Credits enabled={false} />
+        <Accessibility />
         <Legend enabled={false} />
         <Title style={{ color }}>Total Comp</Title>
         <XAxis type="datetime" visible={false} />
@@ -139,7 +137,7 @@ const CompChart = ({
           data={compChartData[INFL]}
         />
       </Chart>
-    </ChartFigure>
+    </ChartShell>
   );
 };
 

@@ -1,43 +1,20 @@
 import { memo } from "react";
-import {
-  Chart,
-  Credits,
-  Legend,
-  PlotOptions,
-  Title,
-  Tooltip,
-  XAxis,
-  YAxis,
-  type ChartOptions,
-} from "@highcharts/react";
-import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import { LineSeries } from "@highcharts/react/series/Line";
-import "@/components/common/highcharts/sankeyHighcharts";
+import { YAxis } from "@highcharts/react";
 import { driverStandingsData } from "@/constants/f1";
-import { standingsTTFormatter, xAxisLabelFormatter } from "./helpers";
+import { standingsTTFormatter } from "./helpers";
+import F1LineChart from "./F1LineChart";
 
 interface DriverStandingsLineProps {
   color: string;
 }
 
-const options: ChartOptions = {
-  chart: { type: "line", backgroundColor: "transparent" },
-};
-
 const DriverStandingsLine = memo(({ color }: DriverStandingsLineProps) => (
-  <figure style={{ margin: 0, width: "100%" }}>
-    <Chart options={options}>
-      <Accessibility enabled={true} />
-      <Credits enabled={false} />
-      <Legend enabled={false} />
-      <Tooltip useHTML={true} formatter={standingsTTFormatter} />
-      <Title style={{ color }}>F1 Drivers Standings</Title>
-      <XAxis
-        labels={{
-          style: { color },
-          formatter: xAxisLabelFormatter,
-        }}
-      />
+  <F1LineChart
+    color={color}
+    title="F1 Drivers Standings"
+    series={driverStandingsData}
+    tooltipFormatter={standingsTTFormatter}
+    yAxis={
       <YAxis
         labels={{ style: { color } }}
         tickPositions={[1, 5, 10, 15, 20, 25]}
@@ -45,18 +22,9 @@ const DriverStandingsLine = memo(({ color }: DriverStandingsLineProps) => (
         title={{ text: undefined }}
         gridLineDashStyle="Dot"
       />
-      <PlotOptions
-        series={{ lineWidth: 4, marker: { radius: 5, symbol: "circle" } }}
-      />
-      {driverStandingsData.map((s) => (
-        <LineSeries
-          key={s.name}
-          options={{ name: s.name, color: s.color }}
-          data={s.data}
-        />
-      ))}
-    </Chart>
-  </figure>
+    }
+    plotOptions={{ lineWidth: 4, marker: { radius: 5, symbol: "circle" } }}
+  />
 ));
 
 DriverStandingsLine.displayName = "Driver Standings";

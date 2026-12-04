@@ -32,20 +32,13 @@ function deferStylesheetPlugin(): Plugin {
 // https://vitejs.dev/config/
 export default defineConfig({
   resolve: {
-    alias: [
-      {
-        find: "@",
-        replacement: fileURLToPath(new URL("./src", import.meta.url)),
-      },
-      // @highcharts/react still imports es-modules/masters; rewrite to the
-      // self-contained esm bundles that resolve series dependencies correctly.
-      {
-        find: /^highcharts\/es-modules\/masters\/(.+)$/,
-        replacement: "highcharts/esm/$1",
-      },
-    ],
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
   },
-  // Highcharts ESM breaks when Vite pre-bundles modules into one dep in dev.
+  // Highcharts masters ESM breaks when Vite pre-bundles modules into one dep
+  // in dev (wrong init order). Keep each module loading directly.
+  // See: https://www.highcharts.com/docs/react/v5-migration-guide
   optimizeDeps: {
     exclude: ["highcharts"],
   },
@@ -83,8 +76,10 @@ export default defineConfig({
               includeDependenciesRecursively: false,
             },
             {
+              // Fold lazy seriesModules stubs into charts-core so unused
+              // Aroon/MACD/etc. don't become dozens of tiny dist chunks.
               name: "charts-core",
-              test: /node_modules\/highcharts\//,
+              test: /node_modules\/(?:highcharts\/|@highcharts\/react\/seriesModules\/)/,
               includeDependenciesRecursively: false,
             },
           ],

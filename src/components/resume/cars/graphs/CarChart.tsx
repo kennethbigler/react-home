@@ -1,6 +1,5 @@
 import {
   Chart,
-  Credits,
   Legend,
   PlotOptions,
   Title,
@@ -10,8 +9,9 @@ import {
   type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
 import { SplineSeries } from "@highcharts/react/series/Spline";
-import "@/components/common/highcharts/sankeyHighcharts";
+import "@/components/common/highcharts/coreHighcharts";
 import { processData, type CarEntry } from "@/constants/cars";
 
 interface CarChartProps {
@@ -20,17 +20,16 @@ interface CarChartProps {
 }
 
 const options: ChartOptions = {
-  chart: { type: "spline", backgroundColor: "transparent", height: 600 },
+  chart: { type: "spline", height: 600 },
 };
 
 const CarChart = ({ data, color }: CarChartProps) => {
   const { horsepower, weight, powerToWeight, zTo60, xAxis } = processData(data);
 
   return (
-    <figure style={{ margin: 0, width: "100%" }}>
+    <ChartShell>
       <Chart options={options}>
-        <Accessibility enabled={true} />
-        <Credits enabled={false} />
+        <Accessibility />
         <Legend enabled={false} />
         <Tooltip valueSuffix="%" />
         <Title style={{ color }}>Car Data</Title>
@@ -51,7 +50,7 @@ const CarChart = ({ data, color }: CarChartProps) => {
           data={powerToWeight}
         />
       </Chart>
-    </figure>
+    </ChartShell>
   );
 };
 

@@ -1,13 +1,13 @@
 import { memo, useMemo } from "react";
 import {
   Chart,
-  Credits,
   Title,
   XAxis,
   YAxis,
   type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
 import { SankeySeries } from "@highcharts/react/series/Sankey";
 import "@/components/common/highcharts/sankeyHighcharts";
 import type { CarEntry } from "@/constants/cars";
@@ -25,7 +25,6 @@ const options: ChartOptions = {
   chart: {
     type: "sankey",
     height: 600,
-    backgroundColor: "transparent",
     animation: { duration: 900, easing: "easeInOutSine" },
   },
   plotOptions: {
@@ -86,19 +85,17 @@ const CarSankeyGraph = memo(({ color, data }: CarSankeyGraphProps) => {
   const sankeyData = useMemo(() => buildCarSankeyFromCars(data), [data]);
 
   return (
-    <figure style={{ margin: 0, width: "100%" }}>
+    <ChartShell>
       {/* Remount when the flows change. chart.update diffs series data and
           leaves the previous sankey links and labels on the chart. */}
       <Chart key={JSON.stringify(sankeyData)} options={options}>
         <Accessibility
-          enabled={true}
           point={{
             // DEFAULT: {highcharts-id}, from: {point.from}, to: {point.to}, weight: {point.weight}.
             valueDescriptionFormat:
               "{point.to} has {point.weight} from {point.from}.",
           }}
         />
-        <Credits enabled={false} />
         <Title style={{ color }}>Cars</Title>
         <XAxis visible={false} />
         <YAxis visible={false} />
@@ -111,7 +108,7 @@ const CarSankeyGraph = memo(({ color, data }: CarSankeyGraphProps) => {
           data={sankeyData}
         />
       </Chart>
-    </figure>
+    </ChartShell>
   );
 });
 

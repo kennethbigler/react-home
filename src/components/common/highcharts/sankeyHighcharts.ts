@@ -1,6 +1,5 @@
 import Highcharts from "./coreHighcharts";
-import "highcharts/esm/highcharts-more.src.js";
-import "highcharts/esm/modules/sankey.src.js";
+import "highcharts/es-modules/masters/modules/sankey.src.js";
 
 type SankeyNode = {
   options: { order?: number };
@@ -29,7 +28,7 @@ const getSankeyPrototype = (): SankeySeriesPrototype | null => {
   if (!sankey?.prototype) {
     // Soft-fail so chart routes still mount; ChartErrorBoundary shows a warning.
     console.warn(
-      "Highcharts sankey series is not registered. Check that highcharts-more and modules/sankey load with the same Highcharts instance as coreHighcharts.",
+      "Highcharts sankey series is not registered. Check that modules/sankey loads with the same Highcharts instance as coreHighcharts.",
     );
     return null;
   }

@@ -1,32 +1,38 @@
-const setHighcharts = vi.fn();
-const { setOptions } = vi.hoisted(() => ({ setOptions: vi.fn() }));
+const { mapsGetHighcharts, mapsSetOptions } = vi.hoisted(() => {
+  const mapsSetOptions = vi.fn();
+  return {
+    mapsSetOptions,
+    mapsGetHighcharts: vi.fn(() => ({
+      __mapsBrand: "highmaps",
+      setOptions: mapsSetOptions,
+    })),
+  };
+});
 
 vi.mock("@highcharts/react/Maps", () => ({
-  setHighcharts,
-}));
-
-vi.mock("highcharts/esm/highmaps.src.js", () => ({
-  default: { __mapsBrand: "highmaps", setOptions },
+  getHighcharts: mapsGetHighcharts,
 }));
 
 describe("common | highcharts | mapsHighcharts", () => {
-  it("registers the maps Highcharts instance with @highcharts/react/Maps", async () => {
+  it("uses the Maps Highcharts singleton from @highcharts/react/Maps", async () => {
     vi.resetModules();
-    setHighcharts.mockClear();
+    mapsGetHighcharts.mockClear();
 
     const mod = await import("../mapsHighcharts");
 
-    expect(setHighcharts).toHaveBeenCalledWith(mod.default);
+    expect(mapsGetHighcharts).toHaveBeenCalled();
     expect(mod.default).toMatchObject({ __mapsBrand: "highmaps" });
   });
 
-  it("limits accessibility landmarks to the chart container", async () => {
+  it("applies site-wide chart defaults on the Maps singleton", async () => {
     vi.resetModules();
-    setOptions.mockClear();
+    mapsSetOptions.mockClear();
 
     await import("../mapsHighcharts");
 
-    expect(setOptions).toHaveBeenCalledWith({
+    expect(mapsSetOptions).toHaveBeenCalledWith({
+      credits: { enabled: false },
+      chart: { backgroundColor: "transparent" },
       accessibility: { landmarkVerbosity: "one" },
     });
   });

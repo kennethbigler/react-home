@@ -46,7 +46,7 @@ describe("LiePie", () => {
 
   it("renders in light mode (covers theme.mode === 'light' branch at line 50)", () => {
     // Override to lightTheme — LiePie reads this and evaluates
-    // `theme.mode === "light" ? "black" : "white"` → "black"
+    // light theme → useChartTextColor resolves palette.text.primary
     renderWithHydratedAtoms(
       <LiePie
         numPlayers={8}

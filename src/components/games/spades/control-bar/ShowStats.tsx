@@ -1,7 +1,7 @@
 import { useAtomValue } from "jotai";
 import InfoPopup from "@/components/common/info-popover/InfoPopup";
 import { guardChart } from "@/components/common/highcharts/guardChart";
-import themeAtom from "@/jotai/theme-atom";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import { getChipColor } from "../helpers/getChipColor";
 import spadesAtom from "@/jotai/spades-atom";
 import { Avatar, Chip, Typography } from "@mui/material";
@@ -21,10 +21,9 @@ interface ShowStatsProps {
 }
 
 const ShowStats = ({ initials }: ShowStatsProps) => {
-  const theme = useAtomValue(themeAtom);
   const { total1, total2, nils, lifeBags, missedBids } =
     useAtomValue(spadesAtom);
-  const color = theme.mode === "light" ? "black" : "white";
+  const color = useChartTextColor();
 
   return (
     <InfoPopup title="Stats" buttonVariant="outlined" buttonColor="success">

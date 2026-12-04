@@ -1,6 +1,7 @@
 import { memo } from "react";
-import { Chart, Credits, Title, type ChartOptions } from "@highcharts/react";
+import { Chart, Title, type ChartOptions } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
 import { SankeySeries } from "@highcharts/react/series/Sankey";
 import "@/components/common/highcharts/sankeyHighcharts";
 import { budgetData } from "@/constants/f1";
@@ -13,7 +14,6 @@ const options: ChartOptions = {
   chart: {
     type: "sankey",
     height: 920,
-    backgroundColor: "transparent",
     // Smooth entrance animation
     animation: { duration: 900, easing: "easeInOutSine" },
   },
@@ -72,10 +72,9 @@ const options: ChartOptions = {
 };
 
 const BudgetSankey = memo(({ color }: BudgetSankeyProps) => (
-  <figure style={{ margin: 0, width: "100%" }}>
+  <ChartShell>
     <Chart options={options}>
-      <Accessibility enabled={true} />
-      <Credits enabled={false} />
+      <Accessibility />
       <Title style={{ color }}>Budget</Title>
       <SankeySeries
         options={{
@@ -86,7 +85,7 @@ const BudgetSankey = memo(({ color }: BudgetSankeyProps) => (
         data={budgetData.data}
       />
     </Chart>
-  </figure>
+  </ChartShell>
 ));
 
 BudgetSankey.displayName = "BudgetSankey";

@@ -1,6 +1,5 @@
 import {
   Chart,
-  Credits,
   Legend,
   PlotOptions,
   Title,
@@ -10,6 +9,7 @@ import {
   type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
 import { ColumnSeries } from "@highcharts/react/series/Column";
 import { SplineSeries } from "@highcharts/react/series/Spline";
 import "@/components/common/highcharts/coreHighcharts";
@@ -25,7 +25,6 @@ const options: ChartOptions = {
   chart: {
     zooming: { type: "xy" },
     height: 340,
-    backgroundColor: "transparent",
   },
   plotOptions: { column: { pointPadding: 0 } },
 };
@@ -39,10 +38,9 @@ const StatsBagsChart = ({
   const expBid = Math.round(lifeBags[lifeBags.length - 1]);
 
   return (
-    <figure style={{ margin: 0, width: "100%" }}>
+    <ChartShell>
       <Chart options={options}>
-        <Accessibility enabled={true} />
-        <Credits enabled={false} />
+        <Accessibility />
         <Legend enabled={false} />
         <Title style={{ color }}>Bags</Title>
         <Tooltip shared={true} />
@@ -67,7 +65,7 @@ const StatsBagsChart = ({
           data={[expBid, expBid, expBid, expBid]}
         />
       </Chart>
-    </figure>
+    </ChartShell>
   );
 };
 

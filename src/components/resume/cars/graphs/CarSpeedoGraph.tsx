@@ -1,17 +1,18 @@
 import { memo } from "react";
 import {
   Chart,
-  Credits,
   Title,
   Tooltip,
   YAxis,
   type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
 import { GaugeSeries } from "@highcharts/react/series/Gauge";
-import "@/components/common/highcharts/sankeyHighcharts";
+import "@/components/common/highcharts/moreHighcharts";
 import { green, grey, red } from "@mui/material/colors";
 import { Grid } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 
 interface CarSpeedoGraphProps {
   val: number;
@@ -19,13 +20,13 @@ interface CarSpeedoGraphProps {
   maxVal: number;
   label: string;
   title: string;
-  color: "black" | "white";
+  color: string;
   endGreenVal: number;
   startRedVal: number;
 }
 
 const options: ChartOptions = {
-  chart: { type: "gauge", backgroundColor: "transparent" },
+  chart: { type: "gauge" },
   pane: { startAngle: -150, endAngle: 150, background: undefined },
 };
 
@@ -40,15 +41,16 @@ const CarSpeedoGraph = memo(
     title,
     name,
   }: CarSpeedoGraphProps) => {
+    const { palette } = useTheme();
     const min = 0;
     const greenEnd = Math.max(min, endGreenVal);
+    const midBand = palette.mode === "dark" ? grey[800] : grey[200];
 
     return (
       <Grid size={{ xs: 12, sm: 4, lg: 2, xxxl: 1 }}>
-        <figure style={{ margin: 0, width: "100%" }}>
+        <ChartShell>
           <Chart options={options}>
-            <Accessibility enabled={true} />
-            <Credits enabled={false} />
+            <Accessibility />
             <Tooltip valueSuffix={` ${label}`} />
             <Title style={{ color }}>
               {name} {title}
@@ -65,7 +67,7 @@ const CarSpeedoGraph = memo(
                 {
                   from: greenEnd,
                   to: startRedVal,
-                  color: color === "white" ? grey[800] : grey[200],
+                  color: midBand,
                 },
               ]}
             />
@@ -80,7 +82,7 @@ const CarSpeedoGraph = memo(
               data={[val]}
             />
           </Chart>
-        </figure>
+        </ChartShell>
       </Grid>
     );
   },

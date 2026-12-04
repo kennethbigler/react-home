@@ -4,7 +4,7 @@ import { groupedChart } from "@/components/common/highcharts/guardChart";
 const CarSpeedoGraph = groupedChart(() => import("./CarSpeedoGraph"));
 
 interface CurrentCarStatsProps {
-  color: "black" | "white";
+  color: string;
   name: string;
   zTo60: number;
   horsepower: number;

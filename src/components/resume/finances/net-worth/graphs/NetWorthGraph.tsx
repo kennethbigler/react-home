@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import {
   Chart,
-  Credits,
   Legend,
   PlotOptions,
   Title,
@@ -16,9 +15,9 @@ import { AreaSeries } from "@highcharts/react/series/Area";
 import { SplineSeries } from "@highcharts/react/series/Spline";
 import "@/components/common/highcharts/coreHighcharts";
 import type { NetWorthCalcEntry, NetWorthEntry } from "@/jotai/net-worth-atom";
-import ChartFigure from "@/components/resume/finances/shared/ChartFigure";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
 import { formatCompactAxisCurrency } from "@/components/resume/finances/shared/chartHelpers";
-import useChartTextColor from "@/components/resume/finances/shared/useChartTextColor";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import {
   categoryChartColors,
   getCategoryColor,
@@ -29,7 +28,7 @@ import {
 } from "./netWorthGraphHelpers";
 
 const staticOptions: ChartOptions = {
-  chart: { type: "area", backgroundColor: "transparent" },
+  chart: { type: "area" },
 };
 
 interface NetWorthChartProps {
@@ -103,15 +102,14 @@ const NetWorthChart = ({
   };
 
   return (
-    <ChartFigure>
+    <ChartShell>
       {/* Remount when entry data/theme changes so markers stay visible.
           Omit startIdx so clicking a point only updates the inflation series. */}
       <Chart
         key={JSON.stringify([color, entries, calcEntries, categories])}
         options={options}
       >
-        <Accessibility enabled={true} />
-        <Credits enabled={false} />
+        <Accessibility />
         <Legend />
         <Title style={{ color }}>Total Net Worth</Title>
         <XAxis type="datetime" visible={false} />
@@ -151,7 +149,7 @@ const NetWorthChart = ({
           data={chartData.inflation}
         />
       </Chart>
-    </ChartFigure>
+    </ChartShell>
   );
 };
 

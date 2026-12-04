@@ -1,9 +1,8 @@
-import { useAtomValue } from "jotai";
 import type { CarEntry } from "@/constants/cars";
 import { groupedChart } from "@/components/common/highcharts/guardChart";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import { ChartSection } from "@/components/common/highcharts/ChartSection";
 import ExpandableCard from "@/components/common/expandable-card";
-import themeAtom from "@/jotai/theme-atom";
 import CurrentCarStats from "./CurrentCarStats";
 import { red } from "@mui/material/colors";
 import { Grid } from "@mui/material";
@@ -17,8 +16,7 @@ interface CarGraphsProps {
 }
 
 const CarGraphs = ({ data, active }: CarGraphsProps) => {
-  const theme = useAtomValue(themeAtom);
-  const color = theme.mode === "light" ? "black" : "white";
+  const color = useChartTextColor();
 
   return (
     <ExpandableCard title="Car Graphs" backgroundColor={red.A700}>

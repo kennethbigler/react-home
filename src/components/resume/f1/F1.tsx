@@ -1,12 +1,11 @@
 import { Typography, Grid } from "@mui/material";
-import { useAtomValue } from "jotai";
 import {
   guardChart,
   groupedChart,
 } from "@/components/common/highcharts/guardChart";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import { ChartSection } from "@/components/common/highcharts/ChartSection";
 import ExpandableCard from "@/components/common/expandable-card";
-import themeAtom from "@/jotai/theme-atom";
 import {
   RED_BULL_HEX,
   MCLAREN_HEX,
@@ -31,8 +30,7 @@ const DriverStandingsLine = groupedChart(
 );
 
 const F1 = () => {
-  const theme = useAtomValue(themeAtom);
-  const color = theme.mode === "light" ? "black" : "white";
+  const color = useChartTextColor();
 
   return (
     <>

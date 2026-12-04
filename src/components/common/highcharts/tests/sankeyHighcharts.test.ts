@@ -13,8 +13,7 @@ const { originalCreateNodeColumns } = vi.hoisted(() => ({
   originalCreateNodeColumns: vi.fn(),
 }));
 
-vi.mock("highcharts/esm/highcharts-more.src.js", () => ({}));
-vi.mock("highcharts/esm/modules/sankey.src.js", () => ({}));
+vi.mock("highcharts/es-modules/masters/modules/sankey.src.js", () => ({}));
 
 vi.mock("../coreHighcharts", () => ({
   default: {

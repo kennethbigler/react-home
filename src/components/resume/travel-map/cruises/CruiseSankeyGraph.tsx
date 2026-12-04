@@ -1,17 +1,16 @@
 import { memo } from "react";
-import { useAtomValue } from "jotai";
-import { Chart, Credits, Title, type ChartOptions } from "@highcharts/react";
+import { Chart, Title, type ChartOptions } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import { SankeySeries } from "@highcharts/react/series/Sankey";
 import "@/components/common/highcharts/sankeyHighcharts";
-import themeAtom from "@/jotai/theme-atom";
 import { cruiseData } from "@/constants/cruises";
 
 const options: ChartOptions = {
   chart: {
     type: "sankey",
     height: 1000,
-    backgroundColor: "transparent",
     animation: { duration: 900, easing: "easeInOutSine" },
   },
   plotOptions: {
@@ -67,21 +66,18 @@ const options: ChartOptions = {
 };
 
 const CruiseSankeyGraph = memo(() => {
-  const theme = useAtomValue(themeAtom);
-  const color = theme.mode === "light" ? "black" : "white";
+  const color = useChartTextColor();
 
   return (
-    <figure style={{ margin: 0, width: "100%" }}>
+    <ChartShell>
       <Chart options={options}>
         <Accessibility
-          enabled={true}
           point={{
             // DEFAULT: {highcharts-id}, from: {point.from}, to: {point.to}, weight: {point.weight}.
             valueDescriptionFormat:
               "{point.weight} {point.from} cruises have been on {point.to}.",
           }}
         />
-        <Credits enabled={false} />
         <Title style={{ color }}>Cruises</Title>
         <SankeySeries
           options={{
@@ -92,7 +88,7 @@ const CruiseSankeyGraph = memo(() => {
           data={cruiseData.data}
         />
       </Chart>
-    </figure>
+    </ChartShell>
   );
 });
 

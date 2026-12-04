@@ -3,7 +3,7 @@ import { useAtomValue } from "jotai";
 import themeAtom from "@/jotai/theme-atom";
 
 /** Text color for Highcharts labels against the current app theme. */
-const useChartTextColor = (): string => {
+export const useChartTextColor = (): string => {
   const { palette } = useTheme();
   const appTheme = useAtomValue(themeAtom);
 
@@ -14,5 +14,3 @@ const useChartTextColor = (): string => {
   // Tests may set themeAtom without a matching ThemeProvider.
   return createTheme({ palette: { mode: appTheme.mode } }).palette.text.primary;
 };
-
-export default useChartTextColor;

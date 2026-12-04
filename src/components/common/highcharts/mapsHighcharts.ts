@@ -1,16 +1,13 @@
-import { setHighcharts } from "@highcharts/react/Maps";
-import HighchartsRuntime from "highcharts/esm/highmaps.src.js";
+import { getHighcharts } from "@highcharts/react/Maps";
 
-type HighchartsInstance = NonNullable<Parameters<typeof setHighcharts>[0]>;
+// Same Maps singleton @highcharts/react/Maps already loaded (separate from core).
+const Highcharts = getHighcharts();
 
-// Runtime esm/*.src + types aligned with @highcharts/react/Maps (separate
-// global from the core Chart package).
-const Highcharts = HighchartsRuntime as unknown as HighchartsInstance;
-
-// See coreHighcharts: avoid duplicate series landmarks (axe landmark-unique).
-// Accessibility module loads via <Accessibility /> on WorldMap.
-Highcharts.setOptions({ accessibility: { landmarkVerbosity: "one" } });
-
-setHighcharts(Highcharts);
+// Mirror coreHighcharts defaults on the Maps instance.
+Highcharts.setOptions({
+  credits: { enabled: false },
+  chart: { backgroundColor: "transparent" },
+  accessibility: { landmarkVerbosity: "one" },
+});
 
 export default Highcharts;

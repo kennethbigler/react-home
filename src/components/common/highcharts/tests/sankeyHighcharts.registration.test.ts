@@ -1,8 +1,7 @@
 const REGISTRATION_WARN =
-  /Highcharts sankey series is not registered\. Check that highcharts-more and modules\/sankey load with the same Highcharts instance as coreHighcharts\./;
+  /Highcharts sankey series is not registered\. Check that modules\/sankey loads with the same Highcharts instance as coreHighcharts\./;
 
-vi.mock("highcharts/esm/highcharts-more.src.js", () => ({}));
-vi.mock("highcharts/esm/modules/sankey.src.js", () => ({}));
+vi.mock("highcharts/es-modules/masters/modules/sankey.src.js", () => ({}));
 
 describe("common | highcharts | sankeyHighcharts | registration", () => {
   it("imports without throwing when seriesTypes.sankey is missing", async () => {
