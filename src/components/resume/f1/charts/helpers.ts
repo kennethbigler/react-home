@@ -1,4 +1,4 @@
-import type Highcharts from "highcharts/highcharts.src";
+import type { Highcharts } from "@highcharts/react";
 import { colorToCss } from "@/components/common/highcharts/colorToCss";
 import { xAxisYears } from "@/constants/f1";
 

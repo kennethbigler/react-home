@@ -39,7 +39,7 @@
   "dependencies": {
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.1",
-    "@highcharts/react": "5.4.0",
+    "@highcharts/react": "5.5.0",
     "@mui/icons-material": "9.6.0",
     "@mui/material": "9.6.0",
     "highcharts": "13.1.1",

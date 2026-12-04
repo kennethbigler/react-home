@@ -1,7 +1,16 @@
 import { useTheme } from "@mui/material/styles";
-import { Chart, Credits, Series, Title, XAxis, YAxis } from "@highcharts/react";
+import {
+  Chart,
+  Credits,
+  Title,
+  XAxis,
+  YAxis,
+  type ChartOptions,
+  type Highcharts,
+} from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/sankeyHighcharts";
+import { SankeySeries } from "@highcharts/react/series/Sankey";
+import "@/components/common/highcharts/sankeyHighcharts";
 import usDollar from "@/apis/usDollar";
 import ChartFigure from "@/components/resume/finances/shared/ChartFigure";
 import useChartTextColor from "@/components/resume/finances/shared/useChartTextColor";
@@ -50,7 +59,7 @@ const CLEAR_SELECTION_NODE_IDS = new Set<string>([
  * Values that differ from Highcharts defaults are intentional styling;
  * `borderWidth` is omitted (default is already 0).
  */
-const chartOptions: Highcharts.Options = {
+const chartOptions: ChartOptions = {
   chart: {
     type: "sankey",
     backgroundColor: "transparent",
@@ -143,7 +152,7 @@ const BudgetSankeyGraph = ({
   );
 
   const outflowNodeCount = nodes.filter(({ column }) => column === 2).length;
-  const options: Highcharts.Options = {
+  const options: ChartOptions = {
     ...chartOptions,
     chart: {
       ...chartOptions.chart,
@@ -194,7 +203,6 @@ const BudgetSankeyGraph = ({
       <Chart
         // Highcharts sankey duplicates node labels on in-place updates; remount on data change.
         key={JSON.stringify(data)}
-        highcharts={Highcharts}
         options={options}
       >
         <Accessibility enabled={true} />
@@ -202,14 +210,13 @@ const BudgetSankeyGraph = ({
         <Title style={{ color: titleColor }}>Budget Flow (Annual)</Title>
         <XAxis visible={false} />
         <YAxis visible={false} />
-        <Series
+        <SankeySeries
           options={{
             name: "Budget Flow (Annual)",
             keys: ["from", "to", "weight"],
             nodes: seriesNodes,
           }}
           data={seriesData}
-          type="sankey"
         />
       </Chart>
     </ChartFigure>

@@ -4,14 +4,15 @@ import {
   Chart,
   Credits,
   Legend,
-  Series,
   Title,
   Tooltip,
   XAxis,
   YAxis,
+  type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/sankeyHighcharts";
+import { ColumnSeries } from "@highcharts/react/series/Column";
+import "@/components/common/highcharts/sankeyHighcharts";
 import themeAtom from "@/jotai/theme-atom";
 import {
   loyaltySeries,
@@ -19,7 +20,7 @@ import {
   loyaltyNames,
 } from "@/constants/cruises";
 
-const options: Highcharts.Options = {
+const options: ChartOptions = {
   colors: loyaltyColors,
   pane: { size: "100%", innerSize: "20%", endAngle: 330 },
   chart: {
@@ -46,7 +47,7 @@ const LoyaltyCharts = memo(() => {
 
   return (
     <figure style={{ margin: 0, width: "100%" }}>
-      <Chart highcharts={Highcharts} options={options}>
+      <Chart options={options}>
         <Accessibility enabled={true} />
         <Credits enabled={false} />
         <Legend itemStyle={{ color }} />
@@ -69,7 +70,7 @@ const LoyaltyCharts = memo(() => {
           labels={{ enabled: false }}
         />
         {loyaltySeries.map((s) => (
-          <Series key={s.name} {...s} options={{ name: s.name }} />
+          <ColumnSeries key={s.name} name={s.name} data={s.data} />
         ))}
       </Chart>
     </figure>

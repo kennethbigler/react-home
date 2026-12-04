@@ -4,12 +4,13 @@ import {
   Credits,
   Legend,
   PlotOptions,
-  Series,
   Title,
   Tooltip,
+  type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/coreHighcharts";
+import { PieSeries } from "@highcharts/react/series/Pie";
+import "@/components/common/highcharts/coreHighcharts";
 import ChartFigure from "./ChartFigure";
 import useChartTextColor from "./useChartTextColor";
 
@@ -33,7 +34,7 @@ const BreakdownPie = ({ title, data, colors, chartKey }: BreakdownPieProps) => {
   const color = useChartTextColor();
 
   const options = useMemo(
-    (): Highcharts.Options => ({
+    (): ChartOptions => ({
       colors,
       chart: { type: "pie", backgroundColor: "transparent" },
     }),
@@ -42,7 +43,7 @@ const BreakdownPie = ({ title, data, colors, chartKey }: BreakdownPieProps) => {
 
   return (
     <ChartFigure>
-      <Chart key={chartKey} highcharts={Highcharts} options={options}>
+      <Chart key={chartKey} options={options}>
         <Accessibility enabled={true} />
         <Credits enabled={false} />
         <Legend enabled={false} />
@@ -63,7 +64,7 @@ const BreakdownPie = ({ title, data, colors, chartKey }: BreakdownPieProps) => {
             ],
           }}
         />
-        <Series type="pie" data={data} />
+        <PieSeries data={data} />
       </Chart>
     </ChartFigure>
   );

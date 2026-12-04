@@ -4,12 +4,13 @@ import {
   Credits,
   Legend,
   PlotOptions,
-  Series,
   Title,
   Tooltip,
+  type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/coreHighcharts";
+import { PieSeries } from "@highcharts/react/series/Pie";
+import "@/components/common/highcharts/coreHighcharts";
 import usDollar from "@/apis/usDollar";
 import ChartFigure from "@/components/resume/finances/shared/ChartFigure";
 import useChartTextColor from "@/components/resume/finances/shared/useChartTextColor";
@@ -34,7 +35,7 @@ const CategoryBreakdownPie = ({ data, title }: CategoryBreakdownPieProps) => {
   }));
 
   const options = useMemo(
-    () => ({
+    (): ChartOptions => ({
       chart: {
         type: "pie",
         backgroundColor: "transparent",
@@ -52,7 +53,6 @@ const CategoryBreakdownPie = ({ data, title }: CategoryBreakdownPieProps) => {
       {/* Remount when selection / hide-taxes changes so the pie re-animates. */}
       <Chart
         key={JSON.stringify({ title, data: seriesData })}
-        highcharts={Highcharts}
         options={options}
       >
         <Accessibility enabled={true} />
@@ -74,7 +74,7 @@ const CategoryBreakdownPie = ({ data, title }: CategoryBreakdownPieProps) => {
             ],
           }}
         />
-        <Series type="pie" data={seriesData} />
+        <PieSeries data={seriesData} />
       </Chart>
     </ChartFigure>
   );

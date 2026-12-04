@@ -169,11 +169,9 @@ describe("LiePie", () => {
     expect(formatter).toBeTruthy();
 
     const drunkTooltip = formatTooltip({
-      point: {
-        name: "🍺",
-        y: 3,
-        roles: ["Sailor", "Philosopher", "Drunk"],
-      },
+      name: "🍺",
+      y: 3,
+      roles: ["Sailor", "Philosopher", "Drunk"],
     } as never);
 
     expect(drunkTooltip).toContain("🍺: <b>3</b>");

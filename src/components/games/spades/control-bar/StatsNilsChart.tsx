@@ -2,13 +2,14 @@ import {
   Chart,
   Credits,
   Legend,
-  Series,
   Title,
   XAxis,
   YAxis,
+  type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/coreHighcharts";
+import { ColumnSeries } from "@highcharts/react/series/Column";
+import "@/components/common/highcharts/coreHighcharts";
 import type { NilMetrics } from "@/jotai/spades-atom";
 interface StatsNilChartProps {
   color: string;
@@ -16,7 +17,7 @@ interface StatsNilChartProps {
   nils: NilMetrics;
 }
 
-const options: Highcharts.Options = {
+const options: ChartOptions = {
   chart: {
     type: "column",
     height: 340,
@@ -27,7 +28,7 @@ const options: Highcharts.Options = {
 
 const StatsNilChart = ({ color, initials, nils }: StatsNilChartProps) => (
   <figure style={{ margin: 0, width: "100%" }}>
-    <Chart highcharts={Highcharts} options={options}>
+    <Chart options={options}>
       <Accessibility enabled={true} />
       <Credits enabled={false} />
       <Title style={{ color }}>Nils</Title>
@@ -45,18 +46,15 @@ const StatsNilChart = ({ color, initials, nils }: StatsNilChartProps) => (
         lineColor={color}
         labels={{ style: { color } }}
       />
-      <Series
-        type="column"
+      <ColumnSeries
         options={{ name: "🚫", stack: "Nils" }}
         data={nils.map((n) => n[0] - n[1])}
       />
-      <Series
-        type="column"
+      <ColumnSeries
         options={{ name: "🦮", stack: "Nils" }}
         data={nils.map((n) => n[1])}
       />
-      <Series
-        type="column"
+      <ColumnSeries
         options={{ name: "🏅", stack: "Wins" }}
         data={nils.map((n) => n[2])}
       />

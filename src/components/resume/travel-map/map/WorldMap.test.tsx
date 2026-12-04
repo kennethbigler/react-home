@@ -1,16 +1,17 @@
-import "../../../common/highcharts/tests/highchartsMocks";
+import {
+  getChartOptions,
+  getSeriesByName,
+} from "../../../common/highcharts/tests/highchartsMocks";
 import { screen, waitFor } from "@testing-library/react";
 import { blue, green } from "@mui/material/colors";
-import type Highcharts from "highcharts/esm/highmaps.src.js";
+import type { ChartOptions, Highcharts } from "@highcharts/react/Maps";
 import { numCountries } from "@/constants/travel";
 import themeAtom, { darkTheme } from "@/jotai/theme-atom";
 import { renderWithHydratedAtoms } from "@/test-utils/renderWithHydratedAtoms";
 import WorldMap from "./WorldMap";
 
 const capturedMap = vi.hoisted(() => ({
-  chartOptions: undefined as Highcharts.Options | undefined,
-  seriesOptions: undefined as
-    (Highcharts.SeriesMapOptions & { nullInteraction?: boolean }) | undefined,
+  chartOptions: undefined as ChartOptions | undefined,
 }));
 
 vi.mock("@highcharts/react/Maps", () => ({
@@ -19,18 +20,10 @@ vi.mock("@highcharts/react/Maps", () => ({
     options,
   }: {
     children: React.ReactNode;
-    options?: Highcharts.Options;
+    options?: ChartOptions;
   }) => {
     capturedMap.chartOptions = options;
     return <div data-testid="highcharts-maps-chart">{children}</div>;
-  },
-  MapsSeries: ({
-    options,
-  }: {
-    options?: Highcharts.SeriesMapOptions & { nullInteraction?: boolean };
-  }) => {
-    capturedMap.seriesOptions = options;
-    return <div data-testid="highcharts-map-series" />;
   },
 }));
 
@@ -92,13 +85,16 @@ describe("resume | travel-map | map | WorldMap", () => {
     renderWithHydratedAtoms(<WorldMap />);
 
     await waitFor(() => {
-      expect(screen.getByTestId("highcharts-map-series")).toBeInTheDocument();
+      expect(screen.getByTestId("highcharts-series")).toBeInTheDocument();
     });
 
-    expect(capturedMap.seriesOptions?.nullColor).toBe(blue[900]);
-    expect(capturedMap.seriesOptions?.nullInteraction).toBe(true);
+    const seriesOptions = getSeriesByName("Visited")?.options;
+    expect(seriesOptions?.nullColor).toBe(blue[900]);
+    expect(seriesOptions?.nullInteraction).toBe(true);
 
-    const formatter = capturedMap.chartOptions?.tooltip?.formatter;
+    const formatter =
+      capturedMap.chartOptions?.tooltip?.formatter ??
+      getChartOptions().tooltip?.formatter;
     expect(formatter).toEqual(expect.any(Function));
 
     const unvisited = formatter?.call(

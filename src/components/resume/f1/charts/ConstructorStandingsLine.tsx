@@ -4,14 +4,15 @@ import {
   Credits,
   Legend,
   PlotOptions,
-  Series,
   Title,
   Tooltip,
   XAxis,
   YAxis,
+  type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/sankeyHighcharts";
+import { LineSeries } from "@highcharts/react/series/Line";
+import "@/components/common/highcharts/sankeyHighcharts";
 import { constructorStandingsData } from "@/constants/f1";
 import { standingsTTFormatter, xAxisLabelFormatter } from "./helpers";
 
@@ -19,14 +20,14 @@ interface ConstructorStandingsLineProps {
   color: string;
 }
 
-const options: Highcharts.Options = {
+const options: ChartOptions = {
   chart: { type: "line", backgroundColor: "transparent" },
 };
 
 const ConstructorStandingsLine = memo(
   ({ color }: ConstructorStandingsLineProps) => (
     <figure style={{ margin: 0, width: "100%" }}>
-      <Chart highcharts={Highcharts} options={options}>
+      <Chart options={options}>
         <Accessibility enabled={true} />
         <Credits enabled={false} />
         <Legend enabled={false} />
@@ -60,7 +61,7 @@ const ConstructorStandingsLine = memo(
           }}
         />
         {constructorStandingsData.map((s) => (
-          <Series
+          <LineSeries
             key={s.name}
             options={{ name: s.name, color: s.color }}
             data={s.data}

@@ -1,7 +1,15 @@
 import { memo, useMemo } from "react";
-import { Chart, Credits, Series, Title, XAxis, YAxis } from "@highcharts/react";
+import {
+  Chart,
+  Credits,
+  Title,
+  XAxis,
+  YAxis,
+  type ChartOptions,
+} from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/sankeyHighcharts";
+import { SankeySeries } from "@highcharts/react/series/Sankey";
+import "@/components/common/highcharts/sankeyHighcharts";
 import type { CarEntry } from "@/constants/cars";
 import {
   buildCarSankeyFromCars,
@@ -13,7 +21,7 @@ interface CarSankeyGraphProps {
   data: CarEntry[];
 }
 
-const options: Highcharts.Options = {
+const options: ChartOptions = {
   chart: {
     type: "sankey",
     height: 600,
@@ -81,11 +89,7 @@ const CarSankeyGraph = memo(({ color, data }: CarSankeyGraphProps) => {
     <figure style={{ margin: 0, width: "100%" }}>
       {/* Remount when the flows change. chart.update diffs series data and
           leaves the previous sankey links and labels on the chart. */}
-      <Chart
-        key={JSON.stringify(sankeyData)}
-        highcharts={Highcharts}
-        options={options}
-      >
+      <Chart key={JSON.stringify(sankeyData)} options={options}>
         <Accessibility
           enabled={true}
           point={{
@@ -98,14 +102,13 @@ const CarSankeyGraph = memo(({ color, data }: CarSankeyGraphProps) => {
         <Title style={{ color }}>Cars</Title>
         <XAxis visible={false} />
         <YAxis visible={false} />
-        <Series
+        <SankeySeries
           options={{
             name: "Cars",
             keys: ["from", "to", "weight"],
             nodes: carSankeyNodes,
           }}
           data={sankeyData}
-          type="sankey"
         />
       </Chart>
     </figure>

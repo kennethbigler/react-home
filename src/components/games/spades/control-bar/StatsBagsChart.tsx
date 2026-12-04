@@ -3,14 +3,16 @@ import {
   Credits,
   Legend,
   PlotOptions,
-  Series,
   Title,
   Tooltip,
   XAxis,
   YAxis,
+  type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/coreHighcharts";
+import { ColumnSeries } from "@highcharts/react/series/Column";
+import { SplineSeries } from "@highcharts/react/series/Spline";
+import "@/components/common/highcharts/coreHighcharts";
 
 interface StatsBagsChartProps {
   initials: string;
@@ -19,7 +21,7 @@ interface StatsBagsChartProps {
   color: string;
 }
 
-const options: Highcharts.Options = {
+const options: ChartOptions = {
   chart: {
     zooming: { type: "xy" },
     height: 340,
@@ -38,7 +40,7 @@ const StatsBagsChart = ({
 
   return (
     <figure style={{ margin: 0, width: "100%" }}>
-      <Chart highcharts={Highcharts} options={options}>
+      <Chart options={options}>
         <Accessibility enabled={true} />
         <Credits enabled={false} />
         <Legend enabled={false} />
@@ -58,14 +60,9 @@ const StatsBagsChart = ({
           lineColor={color}
           labels={{ style: { color } }}
         />
-        <Series
-          type="column"
-          options={{ name: "💰" }}
-          data={lifeBags.slice(0, -1)}
-        />
-        <Series type="column" options={{ name: "🎰" }} data={missedBids} />
-        <Series
-          type="spline"
+        <ColumnSeries options={{ name: "💰" }} data={lifeBags.slice(0, -1)} />
+        <ColumnSeries options={{ name: "🎰" }} data={missedBids} />
+        <SplineSeries
           options={{ name: "✅", color, lineWidth: 5 }}
           data={[expBid, expBid, expBid, expBid]}
         />

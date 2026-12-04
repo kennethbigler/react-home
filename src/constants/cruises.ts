@@ -8,7 +8,7 @@ import {
   grey,
   blueGrey,
 } from "@mui/material/colors";
-import type { SeriesOptionsType } from "highcharts/highcharts.src";
+import type { Highcharts } from "@highcharts/react";
 import dateObj, { type DateObj } from "../apis/DateHelper";
 
 enum Lines {
@@ -567,7 +567,7 @@ export const loyaltyNames = [
   "Royal 🌙",
 ];
 
-export const loyaltySeries: SeriesOptionsType[] = [
+export const loyaltySeries: Highcharts.SeriesColumnOptions[] = [
   {
     type: "column",
     name: "None",

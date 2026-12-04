@@ -1,7 +1,7 @@
 const setHighcharts = vi.fn();
 const { setOptions } = vi.hoisted(() => ({ setOptions: vi.fn() }));
 
-vi.mock("@highcharts/react", () => ({
+vi.mock("@highcharts/react/Maps", () => ({
   setHighcharts,
 }));
 
@@ -9,12 +9,8 @@ vi.mock("highcharts/esm/highmaps.src.js", () => ({
   default: { __mapsBrand: "highmaps", setOptions },
 }));
 
-vi.mock("highcharts/esm/modules/accessibility.src.js", () => ({
-  default: vi.fn(),
-}));
-
 describe("common | highcharts | mapsHighcharts", () => {
-  it("registers the maps Highcharts instance with @highcharts/react", async () => {
+  it("registers the maps Highcharts instance with @highcharts/react/Maps", async () => {
     vi.resetModules();
     setHighcharts.mockClear();
 
