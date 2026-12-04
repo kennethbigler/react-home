@@ -5,18 +5,19 @@ import {
   Credits,
   Legend,
   PlotOptions,
-  Series,
   Title,
   Tooltip,
   XAxis,
   YAxis,
+  type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/sankeyHighcharts";
+import { AreaSplineSeries } from "@highcharts/react/series/AreaSpline";
+import "@/components/common/highcharts/sankeyHighcharts";
 import themeAtom from "@/jotai/theme-atom";
 import { vacationDays, workDays } from "@/constants/travel";
 
-const options: Highcharts.Options = {
+const options: ChartOptions = {
   chart: { type: "areaspline", backgroundColor: "transparent" },
   plotOptions: { areaspline: { stacking: "normal" } },
 };
@@ -27,7 +28,7 @@ const TravelDaysGraph = memo(() => {
 
   return (
     <figure style={{ margin: 0, width: "100%" }}>
-      <Chart highcharts={Highcharts} options={options}>
+      <Chart options={options}>
         <Accessibility enabled={true} />
         <Credits enabled={false} />
         <Legend enabled={false} />
@@ -38,12 +39,8 @@ const TravelDaysGraph = memo(() => {
         <YAxis labels={{ style: { color } }} title={{ style: { color } }}>
           Days
         </YAxis>
-        <Series
-          type="areaspline"
-          options={{ name: "Vacation" }}
-          data={vacationDays}
-        />
-        <Series type="areaspline" options={{ name: "Work" }} data={workDays} />
+        <AreaSplineSeries options={{ name: "Vacation" }} data={vacationDays} />
+        <AreaSplineSeries options={{ name: "Work" }} data={workDays} />
       </Chart>
     </figure>
   );

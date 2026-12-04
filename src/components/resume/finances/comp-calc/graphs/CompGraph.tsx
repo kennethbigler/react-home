@@ -4,14 +4,17 @@ import {
   Credits,
   Legend,
   PlotOptions,
-  Series,
   Title,
   Tooltip,
   XAxis,
   YAxis,
+  type ChartOptions,
+  type Highcharts,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/coreHighcharts";
+import { AreaSeries } from "@highcharts/react/series/Area";
+import { SplineSeries } from "@highcharts/react/series/Spline";
+import "@/components/common/highcharts/coreHighcharts";
 import type { CompCalcEntry, CompEntry } from "@/jotai/comp-calc-atom";
 import ChartFigure from "@/components/resume/finances/shared/ChartFigure";
 import { formatCompactAxisCurrency } from "@/components/resume/finances/shared/chartHelpers";
@@ -27,7 +30,7 @@ import {
   formatCompTooltip,
 } from "./compGraphHelpers";
 
-const staticOptions: Highcharts.Options = {
+const staticOptions: ChartOptions = {
   chart: { type: "area", backgroundColor: "transparent" },
 };
 
@@ -53,7 +56,7 @@ const CompChart = ({
       compEntries,
     );
 
-    const chartOptions: Highcharts.Options = {
+    const chartOptions: ChartOptions = {
       ...staticOptions,
       colors: [...compSeriesColors, color],
       plotOptions: {
@@ -99,7 +102,6 @@ const CompChart = ({
           Omit startIdx so clicking a point only updates the inflation series. */}
       <Chart
         key={JSON.stringify([color, compEntries, compCalcEntries])}
-        highcharts={Highcharts}
         options={options}
       >
         <Accessibility enabled={true} />
@@ -128,28 +130,11 @@ const CompChart = ({
             point: { events: { click: handlePointClick } },
           }}
         />
-        <Series
-          type="area"
-          options={{ name: "Stock" }}
-          data={compChartData[STOCK]}
-        />
-        <Series
-          type="area"
-          options={{ name: "Bonus" }}
-          data={compChartData[BONUS]}
-        />
-        <Series
-          type="area"
-          options={{ name: "Salary" }}
-          data={compChartData[SALARY]}
-        />
-        <Series
-          type="spline"
-          options={{ name: "Total" }}
-          data={compChartData[TOTAL]}
-        />
-        <Series
-          type="spline"
+        <AreaSeries options={{ name: "Stock" }} data={compChartData[STOCK]} />
+        <AreaSeries options={{ name: "Bonus" }} data={compChartData[BONUS]} />
+        <AreaSeries options={{ name: "Salary" }} data={compChartData[SALARY]} />
+        <SplineSeries options={{ name: "Total" }} data={compChartData[TOTAL]} />
+        <SplineSeries
           options={{ name: "Inflation" }}
           data={compChartData[INFL]}
         />

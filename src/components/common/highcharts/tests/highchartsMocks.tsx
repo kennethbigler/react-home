@@ -1,14 +1,17 @@
 import { act, type CSSProperties, type ReactNode } from "react";
-import type Highcharts from "highcharts/highcharts.src";
+import type { ChartOptions, Highcharts } from "@highcharts/react";
+
+type CapturedSeries = {
+  type?: string;
+  name?: string;
+  data?: unknown;
+  nodes?: unknown;
+  options?: Record<string, unknown>;
+};
 
 type ChartTestState = {
-  chartOptions: Highcharts.Options;
-  series: Array<{
-    type?: string;
-    name?: string;
-    data?: unknown;
-    nodes?: unknown;
-  }>;
+  chartOptions: ChartOptions;
+  series: CapturedSeries[];
   tooltipFollowTouchMove: boolean | undefined;
   tooltipFormatter: Highcharts.TooltipFormatterCallbackFunction | null;
   pointClickHandler: Highcharts.PointClickCallbackFunction | null;
@@ -16,15 +19,48 @@ type ChartTestState = {
   yAxes: Array<Record<string, unknown>>;
 };
 
-const chartTestState = vi.hoisted((): ChartTestState => ({
-  chartOptions: {},
-  series: [],
-  tooltipFollowTouchMove: undefined,
-  tooltipFormatter: null,
-  pointClickHandler: null,
-  sankeyPointClickHandler: null,
-  yAxes: [],
-}));
+type SeriesMockProps = {
+  data?: unknown;
+  name?: string;
+  options?: { name?: string; nodes?: unknown } & Record<string, unknown>;
+};
+
+const { chartTestState, captureSeries } = vi.hoisted(() => {
+  const state: ChartTestState = {
+    chartOptions: {},
+    series: [],
+    tooltipFollowTouchMove: undefined,
+    tooltipFormatter: null,
+    pointClickHandler: null,
+    sankeyPointClickHandler: null,
+    yAxes: [],
+  };
+
+  const capture = (type: string) => {
+    const SeriesMock = ({ data, options, name }: SeriesMockProps) => {
+      const seriesName = options?.name ?? name;
+      state.series.push({
+        type,
+        data,
+        name: seriesName,
+        nodes: options?.nodes,
+        options,
+      });
+      return (
+        <div
+          data-testid="highcharts-series"
+          data-name={seriesName}
+          data-type={type}
+          data-length={Array.isArray(data) ? data.length : 0}
+        />
+      );
+    };
+    SeriesMock.displayName = `Mock${type}Series`;
+    return SeriesMock;
+  };
+
+  return { chartTestState: state, captureSeries: capture };
+});
 
 export const resetCapturedChartConfig = () => {
   chartTestState.chartOptions = {};
@@ -109,7 +145,7 @@ vi.mock("highcharts/esm/modules/accessibility.src.js", () => ({
   default: vi.fn(),
 }));
 
-vi.mock("highcharts/highcharts.src", () => ({
+vi.mock("highcharts/highcharts.js", () => ({
   default: {},
 }));
 
@@ -121,7 +157,7 @@ vi.mock("@highcharts/react", () => ({
     options,
   }: {
     children: ReactNode;
-    options?: Highcharts.Options;
+    options?: ChartOptions;
   }) => {
     chartTestState.chartOptions = options ?? {};
 
@@ -147,30 +183,14 @@ vi.mock("@highcharts/react", () => ({
     }
     return null;
   },
+  // Keep generic Series for any leftover callers during migration.
   Series: ({
     type,
     data,
     options,
-  }: {
-    type?: string;
-    data?: unknown;
-    options?: { name?: string; nodes?: unknown };
-  }) => {
-    chartTestState.series.push({
-      type,
-      data,
-      name: options?.name,
-      nodes: options?.nodes,
-    });
-    return (
-      <div
-        data-testid="highcharts-series"
-        data-name={options?.name}
-        data-type={type}
-        data-length={Array.isArray(data) ? data.length : 0}
-      />
-    );
-  },
+    name,
+  }: SeriesMockProps & { type?: string }) =>
+    captureSeries(type ?? "line")({ data, options, name }),
   Title: ({
     children,
     style,
@@ -204,4 +224,40 @@ vi.mock("@highcharts/react", () => ({
 
 vi.mock("@highcharts/react/modules/Accessibility", () => ({
   Accessibility: () => null,
+}));
+
+vi.mock("@highcharts/react/series/Area", () => ({
+  AreaSeries: captureSeries("area"),
+}));
+
+vi.mock("@highcharts/react/series/AreaSpline", () => ({
+  AreaSplineSeries: captureSeries("areaspline"),
+}));
+
+vi.mock("@highcharts/react/series/Column", () => ({
+  ColumnSeries: captureSeries("column"),
+}));
+
+vi.mock("@highcharts/react/series/Gauge", () => ({
+  GaugeSeries: captureSeries("gauge"),
+}));
+
+vi.mock("@highcharts/react/series/Line", () => ({
+  LineSeries: captureSeries("line"),
+}));
+
+vi.mock("@highcharts/react/series/Pie", () => ({
+  PieSeries: captureSeries("pie"),
+}));
+
+vi.mock("@highcharts/react/series/Sankey", () => ({
+  SankeySeries: captureSeries("sankey"),
+}));
+
+vi.mock("@highcharts/react/series/Spline", () => ({
+  SplineSeries: captureSeries("spline"),
+}));
+
+vi.mock("@highcharts/react/series/Map", () => ({
+  MapSeries: captureSeries("map"),
 }));

@@ -8,6 +8,7 @@ import {
   resetCapturedChartConfig,
   selectChartPoint,
 } from "@/components/common/highcharts/tests/highchartsMocks";
+import type { Highcharts } from "@highcharts/react";
 import { createTheme } from "@mui/material/styles";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";

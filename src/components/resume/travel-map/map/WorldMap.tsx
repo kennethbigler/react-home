@@ -1,15 +1,20 @@
 import { useState, useEffect, useMemo, memo } from "react";
 import { useAtomValue } from "jotai";
-import { MapsChart, MapsSeries } from "@highcharts/react/Maps";
+import {
+  MapsChart,
+  type ChartOptions,
+  type Highcharts,
+} from "@highcharts/react/Maps";
 import { Credits, Title } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { MapSeries } from "@highcharts/react/series/Map";
 import { Typography } from "@mui/material";
 import { colorToCss } from "@/components/common/highcharts/colorToCss";
+import "@/components/common/highcharts/mapsHighcharts";
 import themeAtom from "@/jotai/theme-atom";
 import countries, { numCountries } from "@/constants/travel";
 import { blue } from "@mui/material/colors";
 import LoadingSpinner from "@/components/common/loading-spinner";
-import Highcharts from "@/components/common/highcharts/mapsHighcharts";
 
 type MapTooltipPoint = Highcharts.Point & {
   isNull?: boolean;
@@ -26,18 +31,15 @@ const formatTravelTooltip: Highcharts.TooltipFormatterCallbackFunction =
     return `<span style="color:${colorToCss(point.color)}">\u25CF</span> <span style="font-size: 0.8em"> ${status}</span><br/>${detail}`;
   };
 
-const staticOptions: Highcharts.Options = {
+const staticOptions: ChartOptions = {
   chart: { backgroundColor: "transparent", height: "60%" },
   tooltip: { formatter: formatTravelTooltip },
 };
 
-const mapSeriesOptions: Highcharts.SeriesMapOptions & {
-  nullInteraction: boolean;
-} = {
-  type: "map",
+const mapSeriesOptions = {
   name: "Visited",
   states: { hover: { color: blue[100] } },
-  joinBy: ["name", "name"],
+  joinBy: ["name", "name"] as [string, string],
   showInLegend: false,
   nullColor: blue[900],
   nullInteraction: true,
@@ -65,7 +67,7 @@ const WorldMap = memo(() => {
     return () => controller.abort();
   }, []);
 
-  const options = useMemo<Highcharts.Options>(
+  const options = useMemo<ChartOptions>(
     () => ({
       ...staticOptions,
       chart: { ...staticOptions.chart, map: topology },
@@ -86,13 +88,13 @@ const WorldMap = memo(() => {
 
   return (
     <figure style={{ margin: 0, width: "100%" }}>
-      <MapsChart highcharts={Highcharts} options={options}>
+      <MapsChart options={options}>
         <Accessibility enabled={true} />
         <Credits enabled={false} />
         <Title style={{ color }}>
           Travel Map: {numCountries} Countries Visited
         </Title>
-        <MapsSeries type="map" options={mapSeriesOptions} data={countries} />
+        <MapSeries options={mapSeriesOptions} data={countries} />
       </MapsChart>
     </figure>
   );

@@ -1,4 +1,4 @@
-import type Highcharts from "highcharts/highcharts.src";
+import type { Highcharts } from "@highcharts/react";
 import {
   constructorPointsTTFormatter,
   currentPointsTTFormatter,

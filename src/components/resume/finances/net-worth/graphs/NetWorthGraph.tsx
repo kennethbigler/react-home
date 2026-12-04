@@ -4,14 +4,17 @@ import {
   Credits,
   Legend,
   PlotOptions,
-  Series,
   Title,
   Tooltip,
   XAxis,
   YAxis,
+  type ChartOptions,
+  type Highcharts,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/coreHighcharts";
+import { AreaSeries } from "@highcharts/react/series/Area";
+import { SplineSeries } from "@highcharts/react/series/Spline";
+import "@/components/common/highcharts/coreHighcharts";
 import type { NetWorthCalcEntry, NetWorthEntry } from "@/jotai/net-worth-atom";
 import ChartFigure from "@/components/resume/finances/shared/ChartFigure";
 import { formatCompactAxisCurrency } from "@/components/resume/finances/shared/chartHelpers";
@@ -25,7 +28,7 @@ import {
   formatNetWorthTooltip,
 } from "./netWorthGraphHelpers";
 
-const staticOptions: Highcharts.Options = {
+const staticOptions: ChartOptions = {
   chart: { type: "area", backgroundColor: "transparent" },
 };
 
@@ -54,7 +57,7 @@ const NetWorthChart = ({
       categories,
     );
 
-    const chartOptions: Highcharts.Options = {
+    const chartOptions: ChartOptions = {
       ...staticOptions,
       colors: [...categoryChartColors, color],
       legend: {
@@ -105,7 +108,6 @@ const NetWorthChart = ({
           Omit startIdx so clicking a point only updates the inflation series. */}
       <Chart
         key={JSON.stringify([color, entries, calcEntries, categories])}
-        highcharts={Highcharts}
         options={options}
       >
         <Accessibility enabled={true} />
@@ -138,15 +140,13 @@ const NetWorthChart = ({
           }}
         />
         {categories.map((category, i) => (
-          <Series
+          <AreaSeries
             key={category}
-            type="area"
             options={{ name: category, color: getCategoryColor(i) }}
             data={chartData.categorySeries[i]}
           />
         ))}
-        <Series
-          type="spline"
+        <SplineSeries
           options={{ name: "Inflation", color }}
           data={chartData.inflation}
         />

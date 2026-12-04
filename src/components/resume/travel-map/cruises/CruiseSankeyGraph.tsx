@@ -1,12 +1,13 @@
 import { memo } from "react";
 import { useAtomValue } from "jotai";
-import { Chart, Credits, Series, Title } from "@highcharts/react";
+import { Chart, Credits, Title, type ChartOptions } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/sankeyHighcharts";
+import { SankeySeries } from "@highcharts/react/series/Sankey";
+import "@/components/common/highcharts/sankeyHighcharts";
 import themeAtom from "@/jotai/theme-atom";
 import { cruiseData } from "@/constants/cruises";
 
-const options: Highcharts.Options = {
+const options: ChartOptions = {
   chart: {
     type: "sankey",
     height: 1000,
@@ -71,7 +72,7 @@ const CruiseSankeyGraph = memo(() => {
 
   return (
     <figure style={{ margin: 0, width: "100%" }}>
-      <Chart highcharts={Highcharts} options={options}>
+      <Chart options={options}>
         <Accessibility
           enabled={true}
           point={{
@@ -82,14 +83,13 @@ const CruiseSankeyGraph = memo(() => {
         />
         <Credits enabled={false} />
         <Title style={{ color }}>Cruises</Title>
-        <Series
+        <SankeySeries
           options={{
             name: "Cruises",
             keys: ["from", "to", "weight"],
             nodes: cruiseData.nodes,
           }}
           data={cruiseData.data}
-          type="sankey"
         />
       </Chart>
     </figure>

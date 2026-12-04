@@ -2,13 +2,14 @@ import { memo } from "react";
 import {
   Chart,
   Credits,
-  Series,
   Title,
   Tooltip,
   YAxis,
+  type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
-import Highcharts from "@/components/common/highcharts/sankeyHighcharts";
+import { GaugeSeries } from "@highcharts/react/series/Gauge";
+import "@/components/common/highcharts/sankeyHighcharts";
 import { green, grey, red } from "@mui/material/colors";
 import { Grid } from "@mui/material";
 
@@ -23,7 +24,7 @@ interface CarSpeedoGraphProps {
   startRedVal: number;
 }
 
-const options: Highcharts.Options = {
+const options: ChartOptions = {
   chart: { type: "gauge", backgroundColor: "transparent" },
   pane: { startAngle: -150, endAngle: 150, background: undefined },
 };
@@ -45,7 +46,7 @@ const CarSpeedoGraph = memo(
     return (
       <Grid size={{ xs: 12, sm: 4, lg: 2, xxxl: 1 }}>
         <figure style={{ margin: 0, width: "100%" }}>
-          <Chart highcharts={Highcharts} options={options}>
+          <Chart options={options}>
             <Accessibility enabled={true} />
             <Credits enabled={false} />
             <Tooltip valueSuffix={` ${label}`} />
@@ -68,7 +69,7 @@ const CarSpeedoGraph = memo(
                 },
               ]}
             />
-            <Series
+            <GaugeSeries
               options={{
                 name,
                 tooltip: { valueSuffix: ` ${label}` },
@@ -77,7 +78,6 @@ const CarSpeedoGraph = memo(
                 pivot: { backgroundColor: color },
               }}
               data={[val]}
-              type="gauge"
             />
           </Chart>
         </figure>
