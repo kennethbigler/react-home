@@ -1,8 +1,6 @@
 import { memo } from "react";
-import { useAtomValue } from "jotai";
 import {
   Chart,
-  Credits,
   Legend,
   Title,
   Tooltip,
@@ -11,9 +9,10 @@ import {
   type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import { ColumnSeries } from "@highcharts/react/series/Column";
-import "@/components/common/highcharts/sankeyHighcharts";
-import themeAtom from "@/jotai/theme-atom";
+import "@/components/common/highcharts/moreHighcharts";
 import {
   loyaltySeries,
   loyaltyColors,
@@ -27,7 +26,6 @@ const options: ChartOptions = {
     type: "column",
     inverted: true,
     polar: true,
-    backgroundColor: "transparent",
     style: { marginLeft: "auto", marginRight: "auto" },
   },
   plotOptions: {
@@ -42,14 +40,12 @@ const options: ChartOptions = {
 };
 
 const LoyaltyCharts = memo(() => {
-  const theme = useAtomValue(themeAtom);
-  const color = theme.mode === "light" ? "black" : "white";
+  const color = useChartTextColor();
 
   return (
-    <figure style={{ margin: 0, width: "100%" }}>
+    <ChartShell>
       <Chart options={options}>
-        <Accessibility enabled={true} />
-        <Credits enabled={false} />
+        <Accessibility />
         <Legend itemStyle={{ color }} />
         <Tooltip valueSuffix="%" />
         <Title style={{ color }}>Cruise Loyalty</Title>
@@ -73,7 +69,7 @@ const LoyaltyCharts = memo(() => {
           <ColumnSeries key={s.name} name={s.name} data={s.data} />
         ))}
       </Chart>
-    </figure>
+    </ChartShell>
   );
 });
 

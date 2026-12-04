@@ -1,7 +1,6 @@
 import { useTheme } from "@mui/material/styles";
 import {
   Chart,
-  Credits,
   Title,
   XAxis,
   YAxis,
@@ -12,8 +11,8 @@ import { Accessibility } from "@highcharts/react/modules/Accessibility";
 import { SankeySeries } from "@highcharts/react/series/Sankey";
 import "@/components/common/highcharts/sankeyHighcharts";
 import usDollar from "@/apis/usDollar";
-import ChartFigure from "@/components/resume/finances/shared/ChartFigure";
-import useChartTextColor from "@/components/resume/finances/shared/useChartTextColor";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import type { BudgetFlow, CategoryTotal } from "@/apis/budget";
 import {
   buildBudgetSankeyData,
@@ -62,7 +61,6 @@ const CLEAR_SELECTION_NODE_IDS = new Set<string>([
 const chartOptions: ChartOptions = {
   chart: {
     type: "sankey",
-    backgroundColor: "transparent",
     animation: { duration: 900, easing: "easeInOutSine" },
   },
   plotOptions: {
@@ -199,14 +197,13 @@ const BudgetSankeyGraph = ({
   });
 
   return (
-    <ChartFigure>
+    <ChartShell>
       <Chart
         // Highcharts sankey duplicates node labels on in-place updates; remount on data change.
         key={JSON.stringify(data)}
         options={options}
       >
-        <Accessibility enabled={true} />
-        <Credits enabled={false} />
+        <Accessibility />
         <Title style={{ color: titleColor }}>Budget Flow (Annual)</Title>
         <XAxis visible={false} />
         <YAxis visible={false} />
@@ -219,7 +216,7 @@ const BudgetSankeyGraph = ({
           data={seriesData}
         />
       </Chart>
-    </ChartFigure>
+    </ChartShell>
   );
 };
 

@@ -1,6 +1,5 @@
 import {
   Chart,
-  Credits,
   Legend,
   Title,
   XAxis,
@@ -8,6 +7,7 @@ import {
   type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
 import { ColumnSeries } from "@highcharts/react/series/Column";
 import "@/components/common/highcharts/coreHighcharts";
 import type { NilMetrics } from "@/jotai/spades-atom";
@@ -21,16 +21,14 @@ const options: ChartOptions = {
   chart: {
     type: "column",
     height: 340,
-    backgroundColor: "transparent",
   },
   plotOptions: { column: { stacking: "normal", pointPadding: 0 } },
 };
 
 const StatsNilChart = ({ color, initials, nils }: StatsNilChartProps) => (
-  <figure style={{ margin: 0, width: "100%" }}>
+  <ChartShell>
     <Chart options={options}>
-      <Accessibility enabled={true} />
-      <Credits enabled={false} />
+      <Accessibility />
       <Title style={{ color }}>Nils</Title>
       <Legend itemStyle={{ color }} padding={0} />
       <XAxis
@@ -59,7 +57,7 @@ const StatsNilChart = ({ color, initials, nils }: StatsNilChartProps) => (
         data={nils.map((n) => n[2])}
       />
     </Chart>
-  </figure>
+  </ChartShell>
 );
 
 export default StatsNilChart;

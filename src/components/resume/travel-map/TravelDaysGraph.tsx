@@ -1,8 +1,6 @@
 import { memo } from "react";
-import { useAtomValue } from "jotai";
 import {
   Chart,
-  Credits,
   Legend,
   PlotOptions,
   Title,
@@ -12,25 +10,24 @@ import {
   type ChartOptions,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import { AreaSplineSeries } from "@highcharts/react/series/AreaSpline";
-import "@/components/common/highcharts/sankeyHighcharts";
-import themeAtom from "@/jotai/theme-atom";
+import "@/components/common/highcharts/coreHighcharts";
 import { vacationDays, workDays } from "@/constants/travel";
 
 const options: ChartOptions = {
-  chart: { type: "areaspline", backgroundColor: "transparent" },
+  chart: { type: "areaspline" },
   plotOptions: { areaspline: { stacking: "normal" } },
 };
 
 const TravelDaysGraph = memo(() => {
-  const theme = useAtomValue(themeAtom);
-  const color = theme.mode === "light" ? "black" : "white";
+  const color = useChartTextColor();
 
   return (
-    <figure style={{ margin: 0, width: "100%" }}>
+    <ChartShell>
       <Chart options={options}>
-        <Accessibility enabled={true} />
-        <Credits enabled={false} />
+        <Accessibility />
         <Legend enabled={false} />
         <Tooltip shared={true} headerFormat="<b>{point.key}</b><br>" />
         <Title style={{ color }}>Travel Days</Title>
@@ -42,7 +39,7 @@ const TravelDaysGraph = memo(() => {
         <AreaSplineSeries options={{ name: "Vacation" }} data={vacationDays} />
         <AreaSplineSeries options={{ name: "Work" }} data={workDays} />
       </Chart>
-    </figure>
+    </ChartShell>
   );
 });
 

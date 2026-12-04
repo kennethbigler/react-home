@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { useAtomValue } from "jotai";
 import { useTheme } from "@mui/material/styles";
 import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
@@ -7,16 +6,16 @@ import { outlinedContrastSx } from "@/apis/outlinedButtonSx";
 import { Button, ButtonGroup } from "@mui/material";
 import {
   Chart,
-  Credits,
   Title,
   Tooltip,
   type ChartOptions,
   type Highcharts,
 } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import { PieSeries } from "@highcharts/react/series/Pie";
 import "@/components/common/highcharts/coreHighcharts";
-import themeAtom from "@/jotai/theme-atom";
 import { formatRoleList, getLieSeries } from "./botcHelpers";
 import type { ActiveScript } from "@/jotai/botc-atom";
 import { MISINFO, getRoleBySlug } from "@/constants/botc-slug-map";
@@ -34,7 +33,6 @@ const staticOptions: ChartOptions = {
   chart: {
     type: "pie",
     inverted: true,
-    backgroundColor: "transparent",
     style: { marginLeft: "auto", marginRight: "auto" },
   },
   plotOptions: {
@@ -54,8 +52,7 @@ const staticOptions: ChartOptions = {
 
 const LiePie = ({ numPlayers, numTravelers, script }: LiePieProps) => {
   const muiTheme = useTheme();
-  const theme = useAtomValue(themeAtom);
-  const color = theme.mode === "light" ? "black" : "white";
+  const color = useChartTextColor();
 
   const demonSlugs = useMemo(() => getScriptDemonSlugs(script), [script]);
   const [selectedDemon, setSelectedDemon] = useState("");
@@ -149,18 +146,17 @@ const LiePie = ({ numPlayers, numTravelers, script }: LiePieProps) => {
         </Grid>
       ) : null}
       <Grid size={{ xs: 12, sm: 12, md: showDemonSelection ? 6 : 12 }}>
-        <figure style={{ margin: 0, width: "100%" }}>
+        <ChartShell>
           <Typography variant="h5" component="h2" align="center" sx={{ color }}>
             Metrics
           </Typography>
           <Chart options={staticOptions}>
-            <Accessibility enabled={true} />
-            <Credits enabled={false} />
+            <Accessibility />
             <Tooltip useHTML={true} formatter={lieTooltipFormatter} />
             <Title style={{ color }}>Who is lying?</Title>
             <PieSeries options={{ name: "⛽️🔥❓" }} data={pieData} />
           </Chart>
-        </figure>
+        </ChartShell>
       </Grid>
     </Grid>
   );

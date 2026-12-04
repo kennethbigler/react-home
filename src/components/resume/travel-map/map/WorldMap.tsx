@@ -1,17 +1,17 @@
 import { useState, useEffect, useMemo, memo } from "react";
-import { useAtomValue } from "jotai";
 import {
   MapsChart,
   type ChartOptions,
   type Highcharts,
 } from "@highcharts/react/Maps";
-import { Credits, Title } from "@highcharts/react";
+import { Title } from "@highcharts/react";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import { MapSeries } from "@highcharts/react/series/Map";
 import { Typography } from "@mui/material";
 import { colorToCss } from "@/components/common/highcharts/colorToCss";
 import "@/components/common/highcharts/mapsHighcharts";
-import themeAtom from "@/jotai/theme-atom";
 import countries, { numCountries } from "@/constants/travel";
 import { blue } from "@mui/material/colors";
 import LoadingSpinner from "@/components/common/loading-spinner";
@@ -32,7 +32,7 @@ const formatTravelTooltip: Highcharts.TooltipFormatterCallbackFunction =
   };
 
 const staticOptions: ChartOptions = {
-  chart: { backgroundColor: "transparent", height: "60%" },
+  chart: { height: "60%" },
   tooltip: { formatter: formatTravelTooltip },
 };
 
@@ -48,8 +48,7 @@ const mapSeriesOptions = {
 const WorldMap = memo(() => {
   const [topology, setTopology] = useState<Highcharts.GeoJSON>();
   const [error, setError] = useState(false);
-  const theme = useAtomValue(themeAtom);
-  const color = theme.mode === "light" ? "black" : "white";
+  const color = useChartTextColor();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -87,16 +86,15 @@ const WorldMap = memo(() => {
   }
 
   return (
-    <figure style={{ margin: 0, width: "100%" }}>
+    <ChartShell>
       <MapsChart options={options}>
-        <Accessibility enabled={true} />
-        <Credits enabled={false} />
+        <Accessibility />
         <Title style={{ color }}>
           Travel Map: {numCountries} Countries Visited
         </Title>
         <MapSeries options={mapSeriesOptions} data={countries} />
       </MapsChart>
-    </figure>
+    </ChartShell>
   );
 });
 

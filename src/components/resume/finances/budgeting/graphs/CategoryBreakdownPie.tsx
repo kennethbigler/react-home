@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import {
   Chart,
-  Credits,
   Legend,
   PlotOptions,
   Title,
@@ -12,8 +11,8 @@ import { Accessibility } from "@highcharts/react/modules/Accessibility";
 import { PieSeries } from "@highcharts/react/series/Pie";
 import "@/components/common/highcharts/coreHighcharts";
 import usDollar from "@/apis/usDollar";
-import ChartFigure from "@/components/resume/finances/shared/ChartFigure";
-import useChartTextColor from "@/components/resume/finances/shared/useChartTextColor";
+import { ChartShell } from "@/components/common/highcharts/ChartShell";
+import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import type { PiePoint } from "./types";
 
 interface CategoryBreakdownPieProps {
@@ -38,7 +37,6 @@ const CategoryBreakdownPie = ({ data, title }: CategoryBreakdownPieProps) => {
     (): ChartOptions => ({
       chart: {
         type: "pie",
-        backgroundColor: "transparent",
         animation: allowAnimation,
       },
       plotOptions: {
@@ -49,14 +47,13 @@ const CategoryBreakdownPie = ({ data, title }: CategoryBreakdownPieProps) => {
   );
 
   return (
-    <ChartFigure>
+    <ChartShell>
       {/* Remount when selection / hide-taxes changes so the pie re-animates. */}
       <Chart
         key={JSON.stringify({ title, data: seriesData })}
         options={options}
       >
-        <Accessibility enabled={true} />
-        <Credits enabled={false} />
+        <Accessibility />
         <Legend enabled={false} />
         <Title style={{ color }}>{title}</Title>
         <Tooltip pointFormat="<b>{point.yFormatted}</b>" />
@@ -76,7 +73,7 @@ const CategoryBreakdownPie = ({ data, title }: CategoryBreakdownPieProps) => {
         />
         <PieSeries data={seriesData} />
       </Chart>
-    </ChartFigure>
+    </ChartShell>
   );
 };
 

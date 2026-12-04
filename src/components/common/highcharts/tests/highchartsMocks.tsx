@@ -129,24 +129,16 @@ vi.mock("../sankeyHighcharts", () => ({
   default: {},
 }));
 
+vi.mock("../moreHighcharts", () => ({
+  default: {},
+}));
+
 vi.mock("../mapsHighcharts", () => ({
   default: {},
 }));
 
-vi.mock("highcharts/esm/highcharts.src.js", () => ({
-  default: {},
-}));
-
-vi.mock("highcharts/esm/highmaps.src.js", () => ({
-  default: {},
-}));
-
-vi.mock("highcharts/esm/modules/accessibility.src.js", () => ({
+vi.mock("highcharts/es-modules/masters/modules/accessibility.src.js", () => ({
   default: vi.fn(),
-}));
-
-vi.mock("highcharts/highcharts.js", () => ({
-  default: {},
 }));
 
 vi.mock("highcharts/modules/accessibility", () => ({ default: vi.fn() }));
@@ -183,14 +175,6 @@ vi.mock("@highcharts/react", () => ({
     }
     return null;
   },
-  // Keep generic Series for any leftover callers during migration.
-  Series: ({
-    type,
-    data,
-    options,
-    name,
-  }: SeriesMockProps & { type?: string }) =>
-    captureSeries(type ?? "line")({ data, options, name }),
   Title: ({
     children,
     style,
@@ -219,6 +203,7 @@ vi.mock("@highcharts/react", () => ({
     chartTestState.yAxes.push(props);
     return <>{children}</>;
   },
+  getHighcharts: () => ({ setOptions: vi.fn() }),
   setHighcharts: vi.fn(),
 }));
 
