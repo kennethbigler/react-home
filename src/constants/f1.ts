@@ -71,13 +71,13 @@ const drivers: Driver[] = [
   {
     name: "Kimi Antonelli",
     color: MERCEDES_HEX,
-    points: [null, null, null, null, null, null, null, 150, 427],
+    points: [null, null, null, null, null, null, null, 150, 442],
     standings: [null, null, null, null, null, null, null, 7, 1],
   },
   {
     name: "Oliver Bearman",
     color: HAAS_HEX,
-    points: [null, null, null, null, null, null, 7, 41, 23],
+    points: [null, null, null, null, null, null, 7, 41, 24],
     standings: [null, null, null, null, null, null, 18, 13, 13],
   },
   {
@@ -125,7 +125,7 @@ const drivers: Driver[] = [
   {
     name: "Pierre Gasly",
     color: ALPINE_HEX,
-    points: [29, 95, 75, 110, 23, 62, 42, 22, 52],
+    points: [29, 95, 75, 110, 23, 62, 42, 22, 54],
     standings: [15, 7, 10, 9, 14, 11, 10, 18, 10],
   },
   {
@@ -155,14 +155,14 @@ const drivers: Driver[] = [
   {
     name: "Isack Hadjar",
     color: RED_BULL_HEX,
-    points: [null, null, null, null, null, null, null, 51, 126],
+    points: [null, null, null, null, null, null, null, 51, 130],
     standings: [null, null, null, null, null, null, null, 12, 8],
   },
   {
     name: "Lewis Hamilton",
     color: FERRARI_HEX,
-    points: [408, 413, 347, 387.5, 240, 234, 223, 156, 275],
-    standings: [1, 1, 1, 2, 6, 3, 7, 6, 4],
+    points: [408, 413, 347, 387.5, 240, 234, 223, 156, 283],
+    standings: [1, 1, 1, 2, 6, 3, 7, 6, 5],
   },
   {
     name: "Brendon Hartley",
@@ -209,7 +209,7 @@ const drivers: Driver[] = [
   {
     name: "Charles Leclerc",
     color: FERRARI_HEX,
-    points: [39, 264, 98, 159, 308, 206, 356, 242, 256],
+    points: [39, 264, 98, 159, 308, 206, 356, 242, 262],
     standings: [13, 4, 8, 7, 2, 5, 3, 5, 6],
   },
   {
@@ -233,8 +233,8 @@ const drivers: Driver[] = [
   {
     name: "Lando Norris",
     color: MCLAREN_HEX,
-    points: [null, 49, 97, 160, 122, 205, 374, 423, 274],
-    standings: [null, 11, 9, 6, 7, 6, 2, 1, 5],
+    points: [null, 49, 97, 160, 122, 205, 374, 423, 284],
+    standings: [null, 11, 9, 6, 7, 6, 2, 1, 4],
   },
   {
     name: "Esteban Ocon",
@@ -251,7 +251,7 @@ const drivers: Driver[] = [
   {
     name: "Oscar Piastri",
     color: MCLAREN_HEX,
-    points: [null, null, null, null, null, 97, 292, 410, 182],
+    points: [null, null, null, null, null, 97, 292, 410, 200],
     standings: [null, null, null, null, null, 9, 4, 3, 7],
   },
   {
@@ -269,7 +269,7 @@ const drivers: Driver[] = [
   {
     name: "George Russell",
     color: MERCEDES_HEX,
-    points: [null, 0, 3, 16, 275, 175, 245, 319, 282],
+    points: [null, 0, 3, 16, 275, 175, 245, 319, 294],
     standings: [null, 20, 18, 15, 4, 8, 6, 4, 3],
   },
   {
@@ -317,7 +317,7 @@ const drivers: Driver[] = [
   {
     name: "Max Verstappen",
     color: RED_BULL_HEX,
-    points: [249, 278, 214, 395.5, 454, 575, 437, 421, 316],
+    points: [249, 278, 214, 395.5, 454, 575, 437, 421, 341],
     standings: [4, 3, 3, 1, 1, 1, 1, 2, 2],
   },
   {
@@ -388,25 +388,25 @@ const constructors: Constructor[] = [
   {
     name: "McLaren",
     color: MCLAREN_HEX,
-    points: [62, 145, 202, 275, 159, 302, 666, 833, 456],
+    points: [62, 145, 202, 275, 159, 302, 666, 833, 484],
     standings: [6, 4, 3, 4, 5, 4, 1, 1, 4],
   },
   {
     name: "Mercedes",
     color: MERCEDES_HEX,
-    points: [655, 739, 573, 613.5, 515, 409, 468, 469, 709],
+    points: [655, 739, 573, 613.5, 515, 409, 468, 469, 736],
     standings: [1, 1, 1, 1, 3, 2, 4, 2, 1],
   },
   {
     name: "Red Bull Racing",
     color: RED_BULL_HEX,
-    points: [419, 417, 319, 585.5, 759, 860, 589, 451, 456],
+    points: [419, 417, 319, 585.5, 759, 860, 589, 451, 485],
     standings: [3, 3, 2, 2, 1, 1, 3, 3, 3],
   },
   {
     name: "Ferrari",
     color: FERRARI_HEX,
-    points: [571, 504, 131, 323.5, 554, 406, 652, 398, 531],
+    points: [571, 504, 131, 323.5, 554, 406, 652, 398, 545],
     standings: [2, 2, 6, 3, 2, 3, 2, 4, 2],
   },
   {
@@ -430,7 +430,7 @@ const constructors: Constructor[] = [
   {
     name: "Haas",
     color: HAAS_HEX,
-    points: [93, 28, 3, 0, 37, 12, 58, 79, 31],
+    points: [93, 28, 3, 0, 37, 12, 58, 79, 32],
     standings: [5, 9, 9, 10, 8, 10, 7, 8, 7],
   },
   {
@@ -442,7 +442,7 @@ const constructors: Constructor[] = [
   {
     name: "Alpine",
     color: ALPINE_HEX,
-    points: [...renaultPoints, 155, 173, 120, 65, 22, 87],
+    points: [...renaultPoints, 155, 173, 120, 65, 22, 89],
     standings: [...renaultStandings, 5, 4, 6, 6, 10, 6],
   },
   {
@@ -594,6 +594,14 @@ export const contractData: ContractData[] = [
     end: dateObj("2027-12"),
     inverted: true,
   },
+  // ----------     Norris     ---------- //
+  {
+    color: MCLAREN_HEX,
+    team: "McLaren - Norris 🥇",
+    start: dateObj("2019"),
+    end: dateObj("2030-12"),
+    inverted: true,
+  },
   // ----------     Hamilton     ---------- //
   {
     color: MCLAREN_HEX,
@@ -614,14 +622,6 @@ export const contractData: ContractData[] = [
     team: "Ferrari - Hamilton",
     start: dateObj("2025"),
     end: dateObj("2028-12"),
-  },
-  // ----------     Norris     ---------- //
-  {
-    color: MCLAREN_HEX,
-    team: "McLaren - Norris 🥇",
-    start: dateObj("2019"),
-    end: dateObj("2030-12"),
-    inverted: true,
   },
   // ----------     Leclerc     ---------- //
   {
