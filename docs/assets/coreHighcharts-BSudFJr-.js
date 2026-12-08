@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-CNOWq4Kh.js";import{Lt as t,Rt as n,n as r}from"./charts-core-37E6nw6B.js";import{r as i,x as a}from"./Accessibility-DJ-bW7gN.js";var o;function s(){return(s=e((()=>{n(),r(),i(),t.setOptions({accessibility:{landmarkVerbosity:`one`}}),a(t),o=t})))()}export{s as n,o as t};
