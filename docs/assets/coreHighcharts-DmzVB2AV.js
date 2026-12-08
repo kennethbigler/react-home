@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CGguqr29.js";import{a as t,y as n}from"./ChartShell-DeIUm6-X.js";var r;function i(){return(i=e((()=>{t(),r=n(),r.setOptions({credits:{enabled:!1},chart:{backgroundColor:`transparent`},accessibility:{landmarkVerbosity:`one`}})})))()}export{i as n,r as t};

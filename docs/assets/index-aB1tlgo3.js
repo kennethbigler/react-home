@@ -1,0 +1,1 @@
+import{t as e}from"./react-home-CCZqAKvS.js";e();
