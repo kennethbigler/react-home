@@ -28,7 +28,7 @@ import ConfirmDeleteDialog from "@/components/resume/finances/shared/ConfirmDele
 import dialogFormControlProps from "@/components/resume/finances/shared/dialogFormControlProps";
 import dialogTextFieldProps from "@/components/resume/finances/shared/dialogTextFieldProps";
 import useConfirmDelete from "@/components/resume/finances/shared/useConfirmDelete";
-import CategoryColorSelect from "./CategoryColorSelect";
+import ColorSelect from "../../shared/ColorSelect";
 
 interface CategoryEntryDialogProps {
   open: boolean;
@@ -102,7 +102,7 @@ const CategoryEntryDialog = ({
               ))}
             </Select>
           </FormControl>
-          <CategoryColorSelect value={color} onChange={setColor} />
+          <ColorSelect value={color} onChange={setColor} />
         </DialogContent>
         <DialogActions>
           {category && onDelete ? (

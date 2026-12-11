@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useAtom } from "jotai";
 import { Box, Button } from "@mui/material";
 import type { CompEntry } from "@/jotai/comp-calc-atom";
-import stockAtom from "@/jotai/stock-atom";
+import stockAtom, { stockColorsAtom } from "@/jotai/stock-atom";
+import type { ExpenseEntryColor } from "@/apis/budget";
 import type { EntryDialogState } from "../shared/useEntryDialog";
 import CompEntryDialog from "./CompEntryDialog";
 import StockDialog from "./StockDialog";
@@ -22,6 +23,7 @@ const CompActions = ({
   removeCompEntry,
 }: CompActionsProps) => {
   const [stockEntries, setStockEntries] = useAtom(stockAtom);
+  const [stockColors, setStockColors] = useAtom(stockColorsAtom);
   const [openStock, setOpenStock] = useState(false);
   const [editStockTick, setEditStockTick] = useState("");
 
@@ -36,20 +38,35 @@ const CompActions = ({
     setOpenStock(true);
   };
 
-  const addStockEntry = (stock: string, price: number) => {
+  const addStockEntry = (
+    stock: string,
+    price: number,
+    color?: ExpenseEntryColor,
+  ) => {
     const newStockEntries = { ...stockEntries };
+    const newStockColors = { ...stockColors };
     if (editStockTick && editStockTick !== stock) {
       delete newStockEntries[editStockTick];
+      delete newStockColors[editStockTick];
     }
     newStockEntries[stock] = price;
+    if (color) {
+      newStockColors[stock] = color;
+    } else {
+      delete newStockColors[stock];
+    }
     setStockEntries(newStockEntries);
+    setStockColors(newStockColors);
     closeStockModal();
   };
 
   const removeStockEntry = (stock: string) => () => {
     const newStockEntries = { ...stockEntries };
     delete newStockEntries[stock];
+    const newStockColors = { ...stockColors };
+    delete newStockColors[stock];
     setStockEntries(newStockEntries);
+    setStockColors(newStockColors);
     closeStockModal();
   };
 
@@ -72,6 +89,7 @@ const CompActions = ({
         </Box>
         <StockDisplay
           stockEntries={stockEntries}
+          stockColors={stockColors}
           openStockModal={openEditStock}
         />
       </Box>
@@ -80,6 +98,7 @@ const CompActions = ({
           open={openStock}
           price={editStockTick ? stockEntries[editStockTick] : undefined}
           stock={editStockTick}
+          color={editStockTick ? stockColors[editStockTick] : undefined}
           onClose={closeStockModal}
           addStockEntry={addStockEntry}
           removeStockEntry={removeStockEntry}

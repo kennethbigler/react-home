@@ -7,6 +7,7 @@ import {
   Grid,
   Typography,
 } from "@mui/material";
+import type { ExpenseEntryColor } from "@/apis/budget";
 import type { CompCalcEntry, CompEntry } from "@/jotai/comp-calc-atom";
 import dateObj from "@/apis/DateHelper";
 import usDollar from "@/apis/usDollar";
@@ -15,6 +16,7 @@ interface CompEntryCardProps {
   compEntry: CompEntry;
   compCalcEntry: CompCalcEntry;
   compEntryCount: number;
+  stockColor?: ExpenseEntryColor;
   adjustedValueDescriptionId?: string;
   onClick: () => void;
 }
@@ -39,6 +41,7 @@ const CompEntryCard = ({
     grantNow,
   },
   compEntryCount,
+  stockColor,
   adjustedValueDescriptionId,
   onClick,
 }: CompEntryCardProps) => (
@@ -113,12 +116,12 @@ const CompEntryCard = ({
               <CardContent>
                 <Typography sx={{ display: "inline" }}>Ticker:</Typography>
                 <Typography
-                  color="primary"
                   sx={{
                     fontWeight: "fontWeightBold",
                     display: "inline",
                     marginLeft: 1,
                   }}
+                  {...(stockColor ? { color: stockColor } : {})}
                 >
                   {stockTick}
                 </Typography>

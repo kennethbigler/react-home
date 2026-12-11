@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   FormControl,
   InputLabel,
@@ -19,14 +20,13 @@ const categoryColorOptions: ReadonlyArray<{
   })),
 ];
 
-interface CategoryColorSelectProps {
+interface ColorSelectProps {
   value?: ExpenseEntryColor;
   onChange: (color?: ExpenseEntryColor) => void;
 }
 
-const labelId = "category-color-label";
-
-const CategoryColorSelect = ({ value, onChange }: CategoryColorSelectProps) => {
+const ColorSelect = ({ value, onChange }: ColorSelectProps) => {
+  const labelId = useId();
   const handleChange = (event: SelectChangeEvent) => {
     const nextColor = event.target.value as ExpenseEntryColor | "";
     onChange(nextColor || undefined);
@@ -51,4 +51,4 @@ const CategoryColorSelect = ({ value, onChange }: CategoryColorSelectProps) => {
   );
 };
 
-export default CategoryColorSelect;
+export default ColorSelect;
