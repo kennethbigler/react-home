@@ -52,6 +52,33 @@ describe("resume | finances | comp-calc | CompEntryCard", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it("colors the ticker only when a stock color is provided", () => {
+    const { rerender } = render(
+      <CompEntryCard
+        compEntry={baseCompEntry}
+        compCalcEntry={baseCompCalcEntry}
+        compEntryCount={3}
+        onClick={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("AAPL")).not.toHaveStyle({
+      color: "rgb(46, 125, 50)",
+    });
+
+    rerender(
+      <CompEntryCard
+        compEntry={baseCompEntry}
+        compCalcEntry={baseCompCalcEntry}
+        compEntryCount={3}
+        stockColor="success"
+        onClick={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("AAPL")).toHaveStyle({
+      color: "rgb(46, 125, 50)",
+    });
+  });
+
   it("renders negative net diff with error styling branch", () => {
     render(
       <CompEntryCard

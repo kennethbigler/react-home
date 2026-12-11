@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import CategoryColorSelect from "./CategoryColorSelect";
+import ColorSelect from "./ColorSelect";
 
-describe("resume | finances | budgeting | CategoryColorSelect", () => {
+describe("resume | finances | shared | ColorSelect", () => {
   it("forwards selected palette colors", () => {
     const onChange = vi.fn();
 
-    render(<CategoryColorSelect value="success" onChange={onChange} />);
+    render(<ColorSelect value="success" onChange={onChange} />);
 
     fireEvent.mouseDown(screen.getByLabelText("Color (Optional)"));
     fireEvent.click(screen.getByRole("option", { name: "Warning" }));
@@ -17,7 +17,7 @@ describe("resume | finances | budgeting | CategoryColorSelect", () => {
   it("clears the color when default is selected", () => {
     const onChange = vi.fn();
 
-    render(<CategoryColorSelect value="success" onChange={onChange} />);
+    render(<ColorSelect value="success" onChange={onChange} />);
 
     fireEvent.mouseDown(screen.getByLabelText("Color (Optional)"));
     fireEvent.click(screen.getByRole("option", { name: "Default (None)" }));
