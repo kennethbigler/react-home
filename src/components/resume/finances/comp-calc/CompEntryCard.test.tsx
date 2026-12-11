@@ -61,7 +61,9 @@ describe("resume | finances | comp-calc | CompEntryCard", () => {
         onClick={vi.fn()}
       />,
     );
-    expect(screen.getByText("AAPL").className).not.toMatch(/colorSuccess/);
+    expect(screen.getByText("AAPL")).not.toHaveStyle({
+      color: "rgb(46, 125, 50)",
+    });
 
     rerender(
       <CompEntryCard

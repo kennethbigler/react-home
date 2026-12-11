@@ -8,6 +8,7 @@ import {
   Typography,
 } from "@mui/material";
 import type { ExpenseEntryColor } from "@/apis/budget";
+import readableTextColor from "../shared/readableTextColor";
 import type { CompCalcEntry, CompEntry } from "@/jotai/comp-calc-atom";
 import dateObj from "@/apis/DateHelper";
 import usDollar from "@/apis/usDollar";
@@ -116,12 +117,14 @@ const CompEntryCard = ({
               <CardContent>
                 <Typography sx={{ display: "inline" }}>Ticker:</Typography>
                 <Typography
-                  sx={{
+                  sx={(theme) => ({
                     fontWeight: "fontWeightBold",
                     display: "inline",
                     marginLeft: 1,
-                  }}
-                  {...(stockColor ? { color: stockColor } : {})}
+                    ...(stockColor
+                      ? { color: readableTextColor(theme, stockColor) }
+                      : {}),
+                  })}
                 >
                   {stockTick}
                 </Typography>
