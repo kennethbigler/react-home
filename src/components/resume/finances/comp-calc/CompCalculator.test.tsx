@@ -67,9 +67,15 @@ describe("resume | comp-calc | CompCalculator", () => {
     fireEvent.change(screen.getByLabelText("Price Now"), {
       target: { value: 666 },
     });
+    fireEvent.mouseDown(screen.getByLabelText("Color (Optional)"));
+    fireEvent.click(screen.getByRole("option", { name: "Error" }));
     fireEvent.click(screen.getByText("Add"));
     await waitFor(() => expect(screen.queryByText("Add")).toBeNull());
     expect(screen.getByText("TSLA: $666.00")).toBeInTheDocument();
+    // chip uses the selected color
+    expect(
+      screen.getByRole("button", { name: "Edit TSLA: $666.00" }),
+    ).toHaveClass("MuiChip-colorError");
 
     // open edit stock modal
     expect(screen.queryByText("Edit Stock Entry")).toBeNull();

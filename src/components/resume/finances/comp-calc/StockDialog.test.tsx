@@ -33,7 +33,32 @@ describe("resume | finances | comp-calc | StockDialog", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
-    expect(addStockEntry).toHaveBeenCalledWith("TSLA", 123.45);
+    expect(addStockEntry).toHaveBeenCalledWith("TSLA", 123.45, undefined);
+  });
+
+  it("submits the selected color", () => {
+    const { addStockEntry } = renderStockDialog();
+
+    fireEvent.change(screen.getByLabelText("Stock"), {
+      target: { value: "tsla" },
+    });
+    fireEvent.mouseDown(screen.getByLabelText("Color (Optional)"));
+    fireEvent.click(screen.getByRole("option", { name: "Warning" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(addStockEntry).toHaveBeenCalledWith("TSLA", 0, "warning");
+  });
+
+  it("prefills the existing color when editing", () => {
+    const { addStockEntry } = renderStockDialog({
+      stock: "AAPL",
+      price: 100,
+      color: "success",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Update" }));
+
+    expect(addStockEntry).toHaveBeenCalledWith("AAPL", 100, "success");
   });
 
   it("rejects an empty ticker", () => {

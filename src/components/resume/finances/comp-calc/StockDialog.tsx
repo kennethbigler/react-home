@@ -8,6 +8,8 @@ import {
   DialogTitle,
   TextField,
 } from "@mui/material";
+import type { ExpenseEntryColor } from "@/apis/budget";
+import ColorSelect from "../shared/ColorSelect";
 import ConfirmDeleteDialog from "../shared/ConfirmDeleteDialog";
 import dialogTextFieldProps from "../shared/dialogTextFieldProps";
 import useConfirmDelete from "../shared/useConfirmDelete";
@@ -22,8 +24,9 @@ interface StockDialogProps {
   open: boolean;
   price?: number;
   stock?: string;
+  color?: ExpenseEntryColor;
   onClose: () => void;
-  addStockEntry: (s: string, n: number) => void;
+  addStockEntry: (s: string, n: number, color?: ExpenseEntryColor) => void;
   removeStockEntry: (s: string) => () => void;
 }
 
@@ -44,12 +47,14 @@ const StockDialog = ({
   open,
   price: exPrice,
   stock: exStock,
+  color: exColor,
   onClose,
   addStockEntry,
   removeStockEntry,
 }: StockDialogProps) => {
   const [price, setPrice] = useState(exPrice || 0);
   const [stock, setStock] = useState(exStock || "");
+  const [color, setColor] = useState<ExpenseEntryColor | undefined>(exColor);
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const confirmDelete = useConfirmDelete(() => {
     if (exStock) {
@@ -85,7 +90,7 @@ const StockDialog = ({
       return;
     }
 
-    addStockEntry(normalizedStock, price);
+    addStockEntry(normalizedStock, price, color);
   };
 
   return (
@@ -113,6 +118,7 @@ const StockDialog = ({
               {...dialogTextFieldProps}
               {...(fieldError === "price" ? { error: true } : {})}
             />
+            <ColorSelect value={color} onChange={setColor} />
             {errorMessage ? (
               <Alert id={VALIDATION_ERROR_ID} severity="error">
                 {errorMessage}

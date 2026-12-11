@@ -1,20 +1,25 @@
 import { Chip } from "@mui/material";
 import usDollar from "@/apis/usDollar";
-import type { StockState } from "@/jotai/stock-atom";
+import type { StockColors, StockState } from "@/jotai/stock-atom";
 
 interface StockEntryProps {
   stockEntries: StockState;
+  stockColors: StockColors;
   openStockModal: (s: string) => () => void;
 }
 
-const StockDisplay = ({ stockEntries, openStockModal }: StockEntryProps) => (
+const StockDisplay = ({
+  stockEntries,
+  stockColors,
+  openStockModal,
+}: StockEntryProps) => (
   <div>
     {Object.keys(stockEntries).map((stockKey) => {
       const label = `${stockKey}: ${usDollar.format(stockEntries[stockKey])}`;
       return (
         <Chip
           key={stockKey}
-          color="primary"
+          color={stockColors[stockKey] ?? "default"}
           label={label}
           aria-label={`Edit ${label}`}
           onClick={openStockModal(stockKey)}
