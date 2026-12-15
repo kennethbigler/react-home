@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 import type { ExpenseEntryColor } from "@/apis/budget";
 import type { NetWorthCategoryColors } from "@/jotai/net-worth-atom";
+import { getOwnColor } from "../shared/chartPalette";
 import ColorSelect from "../shared/ColorSelect";
 import {
   resolveCategoryMerges,
@@ -73,7 +74,7 @@ const CategoriesDialog = ({
           id: nextId(),
           name,
           previousName: name,
-          color: categoryColors[name],
+          color: getOwnColor(categoryColors, name),
         }))
       : [{ id: nextId(), name: "" }],
   );

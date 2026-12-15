@@ -55,8 +55,10 @@ const useNetWorthEntries = (): NetWorthEntriesState => {
   ) => {
     const merged = mergeNetWorthCategoryAmounts(entries, merges);
     setCategories(nextCategories);
-    setCategoryColors(nextColors);
+    // Entries must follow the renames before colors are written, so a color
+    // write failure never leaves entries keyed by stale category names.
     persistEntries(syncNetWorthEntryAmounts(merged, mappings));
+    setCategoryColors(nextColors);
   };
 
   return {

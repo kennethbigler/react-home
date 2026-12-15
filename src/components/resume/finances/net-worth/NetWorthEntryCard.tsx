@@ -14,6 +14,7 @@ import type {
 } from "@/jotai/net-worth-atom";
 import FinanceMetricRow from "../shared/FinanceMetricRow";
 import { financeEntryCardSx } from "../shared/financeLayout";
+import { getOwnColor } from "../shared/chartPalette";
 import readableTextColor from "../shared/readableTextColor";
 import dateObj from "@/apis/DateHelper";
 import usDollar from "@/apis/usDollar";
@@ -56,7 +57,7 @@ const NetWorthEntryCard = ({
                 <Typography
                   component="span"
                   sx={(theme) => {
-                    const named = categoryColors[category];
+                    const named = getOwnColor(categoryColors, category);
                     return named
                       ? { color: readableTextColor(theme, named) }
                       : {};
