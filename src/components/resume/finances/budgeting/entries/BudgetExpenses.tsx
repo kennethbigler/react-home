@@ -34,7 +34,13 @@ import CategoryEntryDialog from "./CategoryEntryDialog";
 import ExpenseEntryDialog from "./ExpenseEntryDialog";
 import useBudgetEntries from "./useBudgetEntries";
 import useEntryDialog from "@/components/resume/finances/shared/useEntryDialog";
+import {
+  financeToolbarControlsSx,
+  financeToolbarGroupSx,
+  financeToolbarSx,
+} from "@/components/resume/finances/shared/financeLayout";
 import { finiteOr } from "@/components/resume/finances/shared/numbers";
+import ExpandableCard from "@/components/common/expandable-card";
 
 const partnerTfProps: TextFieldProps = {
   variant: "standard",
@@ -151,137 +157,139 @@ const BudgetExpenses = () => {
   };
 
   return (
-    <>
-      <Stack
-        direction="row"
-        spacing={2}
-        useFlexGap
-        sx={{
-          mb: 2,
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-        }}
-      >
-        <Stack direction="row" spacing={1}>
-          <Button onClick={categoryDialog.openNew}>+ Category</Button>
-          <Button onClick={entryDialog.openNew}>+ Expense</Button>
-        </Stack>
+    <ExpandableCard title="Budgets">
+      <Grid size={12}>
         <Stack
           direction="row"
           spacing={2}
           useFlexGap
-          sx={{
-            ml: "auto",
-            alignItems: "center",
-            flexWrap: "wrap",
-          }}
+          sx={{ ...financeToolbarSx, mb: 2 }}
         >
-          <FormControlLabel
-            control={
-              <Switch
-                checked={recommendedView}
-                onChange={(event) => setRecommendedView(event.target.checked)}
-                slotProps={{
-                  input: { "aria-label": "Show recommended budget" },
-                }}
-              />
-            }
-            label="Recommended"
-          />
-          <Stack
-            direction="row"
-            spacing={2}
-            useFlexGap
-            sx={{
-              alignItems: "center",
-              flexWrap: "wrap",
-              ...(itemizeDeductions ? toggleGroupActiveSx : {}),
-            }}
-          >
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={itemizeDeductions}
-                  onChange={(event) =>
-                    setItemizeDeductions(event.target.checked)
-                  }
-                  slotProps={{ input: { "aria-label": "Itemize Deductions" } }}
-                />
-              }
-              label="Deductions"
-            />
-            {itemizeDeductions ? (
-              <TextField
-                label="Deductions"
-                value={itemizedDeduction}
-                onChange={handleItemizedDeductionChange}
-                error={deductionBelowStandard}
-                helperText={
-                  deductionBelowStandard ? "Use Standard Deduction" : undefined
-                }
-                {...partnerTfProps}
-              />
-            ) : null}
+          <Stack direction="row" spacing={1}>
+            <Button onClick={categoryDialog.openNew}>+ Category</Button>
+            <Button onClick={entryDialog.openNew}>+ Expense</Button>
           </Stack>
           <Stack
             direction="row"
             spacing={2}
             useFlexGap
-            sx={{
-              alignItems: "center",
-              flexWrap: "wrap",
-              ...(filingJointly ? toggleGroupActiveSx : {}),
-            }}
+            sx={financeToolbarControlsSx}
           >
             <FormControlLabel
               control={
                 <Switch
-                  checked={filingJointly}
-                  onChange={(event) => setFilingJointly(event.target.checked)}
-                  slotProps={{ input: { "aria-label": "Filing jointly MFJ" } }}
+                  checked={recommendedView}
+                  onChange={(event) => setRecommendedView(event.target.checked)}
+                  slotProps={{
+                    input: { "aria-label": "Show recommended budget" },
+                  }}
                 />
               }
-              label="MFJ"
+              label="Recommended"
             />
-            {filingJointly ? (
-              <>
+            <Stack
+              direction="row"
+              spacing={2}
+              useFlexGap
+              sx={{
+                ...financeToolbarGroupSx,
+                ...(itemizeDeductions ? toggleGroupActiveSx : {}),
+              }}
+            >
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={itemizeDeductions}
+                    onChange={(event) =>
+                      setItemizeDeductions(event.target.checked)
+                    }
+                    slotProps={{
+                      input: { "aria-label": "Itemize Deductions" },
+                    }}
+                  />
+                }
+                label="Deductions"
+              />
+              {itemizeDeductions ? (
                 <TextField
-                  label="Partner Salary"
-                  value={partnerIncome.salary}
-                  onChange={handlePartnerChange("salary")}
+                  label="Deductions"
+                  value={itemizedDeduction}
+                  onChange={handleItemizedDeductionChange}
+                  error={deductionBelowStandard}
+                  helperText={
+                    deductionBelowStandard
+                      ? "Use Standard Deduction"
+                      : undefined
+                  }
                   {...partnerTfProps}
                 />
-                <TextField
-                  label="Partner Bonus"
-                  value={partnerIncome.bonus}
-                  onChange={handlePartnerChange("bonus")}
-                  {...partnerTfProps}
-                />
-                <TextField
-                  label="Partner Stock"
-                  value={partnerIncome.stock}
-                  onChange={handlePartnerChange("stock")}
-                  {...partnerTfProps}
-                />
-              </>
-            ) : null}
+              ) : null}
+            </Stack>
+            <Stack
+              direction="row"
+              spacing={2}
+              useFlexGap
+              sx={{
+                ...financeToolbarGroupSx,
+                ...(filingJointly ? toggleGroupActiveSx : {}),
+              }}
+            >
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={filingJointly}
+                    onChange={(event) => setFilingJointly(event.target.checked)}
+                    slotProps={{
+                      input: { "aria-label": "Filing jointly MFJ" },
+                    }}
+                  />
+                }
+                label="MFJ"
+              />
+              {filingJointly ? (
+                <>
+                  <TextField
+                    label="Partner Salary"
+                    value={partnerIncome.salary}
+                    onChange={handlePartnerChange("salary")}
+                    {...partnerTfProps}
+                  />
+                  <TextField
+                    label="Partner Bonus"
+                    value={partnerIncome.bonus}
+                    onChange={handlePartnerChange("bonus")}
+                    {...partnerTfProps}
+                  />
+                  <TextField
+                    label="Partner Stock"
+                    value={partnerIncome.stock}
+                    onChange={handlePartnerChange("stock")}
+                    {...partnerTfProps}
+                  />
+                </>
+              ) : null}
+            </Stack>
           </Stack>
         </Stack>
-      </Stack>
+      </Grid>
 
       {!hasCompData && hasPercentageExpenses ? (
-        <Alert severity="warning" sx={{ mb: 2 }}>
-          Add a comp entry to calculate percentage-based expense amounts.
-        </Alert>
+        <Grid size={12}>
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            Add a comp entry to calculate percentage-based expense amounts.
+          </Alert>
+        </Grid>
       ) : null}
 
       {recommendedView && !recommended ? (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          Add a comp entry to see recommended budget targets.
-        </Alert>
+        <Grid size={12}>
+          <Alert severity="info" sx={{ mb: 2 }}>
+            Add a comp entry to see recommended budget targets.
+          </Alert>
+        </Grid>
       ) : null}
-      <Grid container spacing={2}>
+
+      <Grid container spacing={2} size={12}>
         {categories.map((category) => (
           <BudgetCategorySection
             key={category.categoryKey}
@@ -329,7 +337,7 @@ const BudgetExpenses = () => {
           onDelete={editingCategory ? handleCategoryDelete : undefined}
         />
       ) : null}
-    </>
+    </ExpandableCard>
   );
 };
 

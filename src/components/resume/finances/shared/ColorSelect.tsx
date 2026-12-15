@@ -5,6 +5,8 @@ import {
   MenuItem,
   Select,
   type SelectChangeEvent,
+  type SxProps,
+  type Theme,
   Typography,
 } from "@mui/material";
 import { type ExpenseEntryColor, expenseEntryColors } from "@/apis/budget";
@@ -23,9 +25,16 @@ const categoryColorOptions: ReadonlyArray<{
 interface ColorSelectProps {
   value?: ExpenseEntryColor;
   onChange: (color?: ExpenseEntryColor) => void;
+  label?: string;
+  sx?: SxProps<Theme>;
 }
 
-const ColorSelect = ({ value, onChange }: ColorSelectProps) => {
+const ColorSelect = ({
+  value,
+  onChange,
+  label = "Color (Optional)",
+  sx,
+}: ColorSelectProps) => {
   const labelId = useId();
   const handleChange = (event: SelectChangeEvent) => {
     const nextColor = event.target.value as ExpenseEntryColor | "";
@@ -33,12 +42,12 @@ const ColorSelect = ({ value, onChange }: ColorSelectProps) => {
   };
 
   return (
-    <FormControl size="small" fullWidth sx={{ mt: 2, mb: 1 }}>
-      <InputLabel id={labelId}>Color (Optional)</InputLabel>
+    <FormControl size="small" fullWidth sx={{ mt: 2, mb: 1, ...sx }}>
+      <InputLabel id={labelId}>{label}</InputLabel>
       <Select
         labelId={labelId}
         value={value ?? ""}
-        label="Color (Optional)"
+        label={label}
         onChange={handleChange}
       >
         {categoryColorOptions.map(({ value: optionValue, label }) => (

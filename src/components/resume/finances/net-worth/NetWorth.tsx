@@ -1,50 +1,56 @@
-import { Alert } from "@mui/material";
 import NetWorthActions from "./NetWorthActions";
 import Graphs from "./graphs/Graphs";
 import NetWorthEntryDisplay from "./NetWorthEntryDisplay";
 import useNetWorthEntries from "./useNetWorthEntries";
+import FinanceEntriesSection from "../shared/FinanceEntriesSection";
 
 const NetWorth = () => {
   const {
     entries,
     calcEntries,
     categories,
+    categoryColors,
     entryDialog,
     saveEntry,
     removeEntry,
     saveCategories,
   } = useNetWorthEntries();
 
+  const hasEntries = entries.length > 0;
+
   return (
-    <>
-      {entries.length > 0 ? (
+    <FinanceEntriesSection
+      emptyMessage="Add a net worth entry to see net worth data."
+      hasEntries={hasEntries}
+      graphs={
         <Graphs
           entries={entries}
           calcEntries={calcEntries}
           categories={categories}
+          categoryColors={categoryColors}
         />
-      ) : (
-        <Alert severity="warning" sx={{ mb: 2 }}>
-          Add a net worth entry to see net worth data.
-        </Alert>
-      )}
-      <NetWorthActions
-        entries={entries}
-        categories={categories}
-        entryDialog={entryDialog}
-        saveEntry={saveEntry}
-        removeEntry={removeEntry}
-        saveCategories={saveCategories}
-      />
-      {entries.length > 0 && (
+      }
+      actions={
+        <NetWorthActions
+          entries={entries}
+          categories={categories}
+          categoryColors={categoryColors}
+          entryDialog={entryDialog}
+          saveEntry={saveEntry}
+          removeEntry={removeEntry}
+          saveCategories={saveCategories}
+        />
+      }
+      display={
         <NetWorthEntryDisplay
           entries={entries}
           calcEntries={calcEntries}
           categories={categories}
+          categoryColors={categoryColors}
           onClick={entryDialog.openEdit}
         />
-      )}
-    </>
+      }
+    />
   );
 };
 

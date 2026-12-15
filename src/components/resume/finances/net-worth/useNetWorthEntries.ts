@@ -2,10 +2,12 @@ import { useMemo } from "react";
 import { useAtom } from "jotai";
 import {
   type NetWorthCalcEntry,
+  type NetWorthCategoryColors,
   type NetWorthEntry,
   mergeNetWorthCategoryAmounts,
   netWorthAtom,
   netWorthCategoriesAtom,
+  netWorthCategoryColorsAtom,
   netWorthRead,
   syncNetWorthEntryAmounts,
 } from "@/jotai/net-worth-atom";
@@ -21,11 +23,13 @@ interface NetWorthEntriesState extends FinanceEntriesState<
 > {
   /** Categories sorted by the latest entry's amounts (largest first). */
   categories: string[];
+  categoryColors: NetWorthCategoryColors;
   /** Persists renamed/merged categories and re-syncs entry amounts. */
   saveCategories: (
     nextCategories: string[],
     mappings: { name: string; previousName?: string }[],
     merges: CategoryMerge[],
+    nextColors: NetWorthCategoryColors,
   ) => void;
 }
 
@@ -34,6 +38,9 @@ const useNetWorthEntries = (): NetWorthEntriesState => {
   const financeEntries = useFinanceEntries(netWorthAtom, netWorthRead);
   const { entries, persistEntries } = financeEntries;
   const [rawCategories, setCategories] = useAtom(netWorthCategoriesAtom);
+  const [categoryColors, setCategoryColors] = useAtom(
+    netWorthCategoryColorsAtom,
+  );
 
   const categories = useMemo(
     () => sortCategoriesByFinalEntry(rawCategories, entries),
@@ -44,13 +51,20 @@ const useNetWorthEntries = (): NetWorthEntriesState => {
     nextCategories: string[],
     mappings: { name: string; previousName?: string }[],
     merges: CategoryMerge[],
+    nextColors: NetWorthCategoryColors,
   ) => {
     const merged = mergeNetWorthCategoryAmounts(entries, merges);
     setCategories(nextCategories);
+    setCategoryColors(nextColors);
     persistEntries(syncNetWorthEntryAmounts(merged, mappings));
   };
 
-  return { ...financeEntries, categories, saveCategories };
+  return {
+    ...financeEntries,
+    categories,
+    categoryColors,
+    saveCategories,
+  };
 };
 
 export default useNetWorthEntries;

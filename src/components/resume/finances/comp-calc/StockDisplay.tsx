@@ -1,4 +1,4 @@
-import { Chip } from "@mui/material";
+import { Chip, Stack } from "@mui/material";
 import usDollar from "@/apis/usDollar";
 import type { StockColors, StockState } from "@/jotai/stock-atom";
 
@@ -13,7 +13,7 @@ const StockDisplay = ({
   stockColors,
   openStockModal,
 }: StockEntryProps) => (
-  <div>
+  <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap" }}>
     {Object.keys(stockEntries).map((stockKey) => {
       const label = `${stockKey}: ${usDollar.format(stockEntries[stockKey])}`;
       return (
@@ -23,11 +23,11 @@ const StockDisplay = ({
           label={label}
           aria-label={`Edit ${label}`}
           onClick={openStockModal(stockKey)}
-          sx={{ margin: 0.5, fontWeight: "bold" }}
+          sx={{ fontWeight: "bold" }}
         />
       );
     })}
-  </div>
+  </Stack>
 );
 
 export default StockDisplay;

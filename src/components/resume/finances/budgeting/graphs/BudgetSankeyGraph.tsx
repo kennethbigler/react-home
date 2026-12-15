@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTheme } from "@mui/material/styles";
 import {
   Chart,
@@ -12,6 +13,7 @@ import { SankeySeries } from "@highcharts/react/series/Sankey";
 import "@/components/common/highcharts/sankeyHighcharts";
 import usDollar from "@/apis/usDollar";
 import { ChartShell } from "@/components/common/highcharts/ChartShell";
+import useChartRemountKey from "@/components/common/highcharts/useChartRemountKey";
 import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import type { BudgetFlow, CategoryTotal } from "@/apis/budget";
 import {
@@ -144,10 +146,11 @@ const BudgetSankeyGraph = ({
   const muiTheme = useTheme();
   const titleColor = useChartTextColor();
 
-  const { nodes, data } = buildBudgetSankeyData(
-    flow,
-    getBudgetSankeyNodeColors(muiTheme),
+  const { nodes, data } = useMemo(
+    () => buildBudgetSankeyData(flow, getBudgetSankeyNodeColors(muiTheme)),
+    [flow, muiTheme],
   );
+  const remountKey = useChartRemountKey(data);
 
   const outflowNodeCount = nodes.filter(({ column }) => column === 2).length;
   const options: ChartOptions = {
@@ -200,7 +203,7 @@ const BudgetSankeyGraph = ({
     <ChartShell>
       <Chart
         // Highcharts sankey duplicates node labels on in-place updates; remount on data change.
-        key={JSON.stringify(data)}
+        key={remountKey}
         options={options}
       >
         <Accessibility />

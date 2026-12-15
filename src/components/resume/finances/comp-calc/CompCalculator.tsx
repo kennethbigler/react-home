@@ -1,6 +1,6 @@
-import { Alert } from "@mui/material";
 import compCalcAtom, { compCalcRead } from "@/jotai/comp-calc-atom";
 import useFinanceEntries from "../shared/useFinanceEntries";
+import FinanceEntriesSection from "../shared/FinanceEntriesSection";
 import CompActions from "./CompActions";
 import Graphs from "./graphs/Graphs";
 import CompEntryDisplay from "./CompEntryDisplay";
@@ -14,29 +14,31 @@ const CompCalculator = () => {
     removeEntry,
   } = useFinanceEntries(compCalcAtom, compCalcRead);
 
+  const hasEntries = compEntries.length > 0;
+
   return (
-    <>
-      {compEntries.length > 0 ? (
+    <FinanceEntriesSection
+      emptyMessage="Add a comp entry to see compensation data."
+      hasEntries={hasEntries}
+      graphs={
         <Graphs compEntries={compEntries} compCalcEntries={compCalcEntries} />
-      ) : (
-        <Alert severity="warning">
-          Add a comp entry to see compensation data.
-        </Alert>
-      )}
-      <CompActions
-        compEntries={compEntries}
-        entryDialog={entryDialog}
-        saveCompEntry={saveEntry}
-        removeCompEntry={removeEntry}
-      />
-      {compEntries.length > 0 && (
+      }
+      actions={
+        <CompActions
+          compEntries={compEntries}
+          entryDialog={entryDialog}
+          saveCompEntry={saveEntry}
+          removeCompEntry={removeEntry}
+        />
+      }
+      display={
         <CompEntryDisplay
           compEntries={compEntries}
           compCalcEntries={compCalcEntries}
           onClick={entryDialog.openEdit}
         />
-      )}
-    </>
+      }
+    />
   );
 };
 

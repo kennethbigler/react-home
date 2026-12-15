@@ -12,6 +12,7 @@ import { PieSeries } from "@highcharts/react/series/Pie";
 import "@/components/common/highcharts/coreHighcharts";
 import usDollar from "@/apis/usDollar";
 import { ChartShell } from "@/components/common/highcharts/ChartShell";
+import useChartRemountKey from "@/components/common/highcharts/useChartRemountKey";
 import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import type { PiePoint } from "./types";
 
@@ -28,10 +29,15 @@ const CategoryBreakdownPie = ({ data, title }: CategoryBreakdownPieProps) => {
   const color = useChartTextColor();
   const allowAnimation = !prefersReducedMotion();
 
-  const seriesData = data.map((point) => ({
-    ...point,
-    yFormatted: usDollar.format(point.y),
-  }));
+  const seriesData = useMemo(
+    () =>
+      data.map((point) => ({
+        ...point,
+        yFormatted: usDollar.format(point.y),
+      })),
+    [data],
+  );
+  const chartKey = useChartRemountKey(title, seriesData);
 
   const options = useMemo(
     (): ChartOptions => ({
@@ -49,10 +55,7 @@ const CategoryBreakdownPie = ({ data, title }: CategoryBreakdownPieProps) => {
   return (
     <ChartShell>
       {/* Remount when selection / hide-taxes changes so the pie re-animates. */}
-      <Chart
-        key={JSON.stringify({ title, data: seriesData })}
-        options={options}
-      >
+      <Chart key={chartKey} options={options}>
         <Accessibility />
         <Legend enabled={false} />
         <Title style={{ color }}>{title}</Title>

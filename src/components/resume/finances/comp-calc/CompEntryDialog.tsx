@@ -12,15 +12,25 @@ import {
 import type { CompEntry } from "@/jotai/comp-calc-atom";
 import ConfirmDeleteDialog from "../shared/ConfirmDeleteDialog";
 import MonthYearSelect from "../shared/MonthYearSelect";
+import dialogFieldA11y from "../shared/dialogFieldA11y";
 import dialogTextFieldProps from "../shared/dialogTextFieldProps";
 import useConfirmDelete from "../shared/useConfirmDelete";
 import useMonthYear from "../shared/useMonthYear";
+import {
+  parseNumericInput,
+  toNumber,
+  type NumericValue,
+} from "../shared/numericInput";
 
 const VALIDATION_ERROR_ID = "comp-entry-validation-error";
 
-type NumericValue = number | "";
+type CompError = "value" | "duration" | "ticker";
 
-const toNumber = (value: NumericValue): number => (value === "" ? 0 : value);
+const ERROR_MESSAGES: Record<CompError, string> = {
+  value: "Compensation values must be zero or greater.",
+  duration: "Grant duration must be greater than zero.",
+  ticker: "Enter a stock ticker when grant quantity is greater than zero.",
+};
 
 interface CompEntryDialogProps {
   open: boolean;
@@ -50,20 +60,18 @@ const CompEntryDialog = ({
   const [grantQty, setGrantQty] = useState<NumericValue>(
     compEntry?.grantQty ?? 0,
   );
-  const [error, setError] = useState("");
+  const [error, setError] = useState<CompError | null>(null);
   const confirmDelete = useConfirmDelete(() => onDelete?.());
 
   const handleChange =
     (setValue: (n: NumericValue) => void) =>
     (e: ChangeEvent<HTMLInputElement>) => {
-      const { value } = e.target;
-      const parsed = parseFloat(value);
-      setValue(value !== "" && Number.isFinite(parsed) ? parsed : "");
-      setError("");
+      setValue(parseNumericInput(e.target.value));
+      setError(null);
     };
   const handleStockTick = (e: ChangeEvent<HTMLInputElement>) => {
     setStockTick(e.target.value);
-    setError("");
+    setError(null);
   };
 
   const handleSubmit = () => {
@@ -72,17 +80,15 @@ const CompEntryDialog = ({
         (value) => typeof value === "number" && value < 0,
       )
     ) {
-      setError("Compensation values must be zero or greater.");
+      setError("value");
       return;
     }
     if (toNumber(grantDuration) <= 0) {
-      setError("Grant duration must be greater than zero.");
+      setError("duration");
       return;
     }
     if (toNumber(grantQty) > 0 && !stockTick.trim()) {
-      setError(
-        "Enter a stock ticker when grant quantity is greater than zero.",
-      );
+      setError("ticker");
       return;
     }
 
@@ -97,25 +103,11 @@ const CompEntryDialog = ({
     });
   };
 
-  const isCompValueError =
-    error === "Compensation values must be zero or greater.";
-  const isGrantDurationError =
-    error === "Grant duration must be greater than zero.";
-  const isStockTickError =
-    error === "Enter a stock ticker when grant quantity is greater than zero.";
+  const isCompValueError = error === "value";
+  const isGrantDurationError = error === "duration";
+  const isStockTickError = error === "ticker";
 
-  const fieldA11y = (invalid: boolean) =>
-    invalid
-      ? {
-          error: true as const,
-          slotProps: {
-            htmlInput: {
-              "aria-invalid": true as const,
-              "aria-describedby": VALIDATION_ERROR_ID,
-            },
-          },
-        }
-      : {};
+  const moneySlotProps = { input: { startAdornment: "$" } };
 
   return (
     <>
@@ -134,18 +126,24 @@ const CompEntryDialog = ({
             value={salary}
             type="number"
             onChange={handleChange(setSalary)}
-            slotProps={{ input: { startAdornment: "$" } }}
             {...dialogTextFieldProps}
-            {...fieldA11y(isCompValueError)}
+            {...dialogFieldA11y(
+              isCompValueError,
+              VALIDATION_ERROR_ID,
+              moneySlotProps,
+            )}
           />
           <TextField
             label="Bonus"
             value={bonus}
             type="number"
             onChange={handleChange(setBonus)}
-            slotProps={{ input: { startAdornment: "$" } }}
             {...dialogTextFieldProps}
-            {...fieldA11y(isCompValueError)}
+            {...dialogFieldA11y(
+              isCompValueError,
+              VALIDATION_ERROR_ID,
+              moneySlotProps,
+            )}
           />
           <DialogContentText variant="h6" component="h4" sx={{ marginTop: 7 }}>
             Stock
@@ -155,7 +153,7 @@ const CompEntryDialog = ({
             value={stockTick}
             onChange={handleStockTick}
             {...dialogTextFieldProps}
-            {...fieldA11y(isStockTickError)}
+            {...dialogFieldA11y(isStockTickError, VALIDATION_ERROR_ID)}
           />
           <TextField
             label="Grant Quantity"
@@ -163,7 +161,7 @@ const CompEntryDialog = ({
             type="number"
             onChange={handleChange(setGrantQty)}
             {...dialogTextFieldProps}
-            {...fieldA11y(isCompValueError)}
+            {...dialogFieldA11y(isCompValueError, VALIDATION_ERROR_ID)}
           />
           <TextField
             label="Grant Duration"
@@ -171,16 +169,19 @@ const CompEntryDialog = ({
             type="number"
             onChange={handleChange(setGrantDuration)}
             {...dialogTextFieldProps}
-            {...fieldA11y(isGrantDurationError)}
+            {...dialogFieldA11y(isGrantDurationError, VALIDATION_ERROR_ID)}
           />
           <TextField
             label="Stock Price Then"
             value={priceThen}
             type="number"
             onChange={handleChange(setPriceThen)}
-            slotProps={{ input: { startAdornment: "$" } }}
             {...dialogTextFieldProps}
-            {...fieldA11y(isCompValueError)}
+            {...dialogFieldA11y(
+              isCompValueError,
+              VALIDATION_ERROR_ID,
+              moneySlotProps,
+            )}
           />
           {error ? (
             <Alert
@@ -188,7 +189,7 @@ const CompEntryDialog = ({
               severity="error"
               sx={{ marginTop: 1 }}
             >
-              {error}
+              {ERROR_MESSAGES[error]}
             </Alert>
           ) : null}
         </DialogContent>

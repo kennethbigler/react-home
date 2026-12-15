@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { describe, expect, it, vi } from "vitest";
+import readableTextColor from "../shared/readableTextColor";
 import NetWorthEntryCard from "./NetWorthEntryCard";
 
 describe("resume | finances | net-worth | NetWorthEntryCard", () => {
@@ -19,9 +21,11 @@ describe("resume | finances | net-worth | NetWorthEntryCard", () => {
     );
 
     expect(screen.getByText("June 2021")).toBeInTheDocument();
-    expect(screen.getByText("Cash: $1,000.00")).toBeInTheDocument();
-    expect(screen.getByText("Investments: $5,000.00")).toBeInTheDocument();
-    expect(screen.queryByText("Home: $0.00")).not.toBeInTheDocument();
+    expect(screen.getByText("Cash:")).toBeInTheDocument();
+    expect(screen.getByText("$1,000.00")).toBeInTheDocument();
+    expect(screen.getByText("Investments:")).toBeInTheDocument();
+    expect(screen.getByText("$5,000.00")).toBeInTheDocument();
+    expect(screen.queryByText("Home:")).not.toBeInTheDocument();
     expect(screen.getByText("Total:")).toBeInTheDocument();
     expect(screen.getByText("$6,000.00")).toBeInTheDocument();
     expect(screen.getByText("Net:")).toBeInTheDocument();
@@ -33,6 +37,33 @@ describe("resume | finances | net-worth | NetWorthEntryCard", () => {
       }),
     );
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("colors category labels from the selected palette color", () => {
+    const theme = createTheme();
+
+    render(
+      <ThemeProvider theme={theme}>
+        <NetWorthEntryCard
+          entry={{
+            entryDate: "2021-06",
+            amounts: { Stock: 2000 },
+          }}
+          calcEntry={{ total: 2000, netDiff: 0 }}
+          categories={["Stock"]}
+          categoryColors={{ Stock: "info" }}
+          onClick={vi.fn()}
+        />
+      </ThemeProvider>,
+    );
+
+    const label = screen.getByText("Stock:");
+    expect(label).toHaveStyle({
+      color: readableTextColor(theme, "info"),
+    });
+    // Amount text sits beside the label and keeps the default text color.
+    expect(label.parentElement).toHaveTextContent("Stock: $2,000.00");
+    expect(label.parentElement?.textContent?.endsWith("$2,000.00")).toBe(true);
   });
 
   it("renders negative net change in the error color path", () => {

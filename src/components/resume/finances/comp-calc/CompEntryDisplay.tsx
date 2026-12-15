@@ -17,7 +17,7 @@ const CompEntryDisplay = ({
 }: CompEntryDisplayProps) => {
   const stockColors = useAtomValue(stockColorsAtom);
   return (
-    <Grid container spacing={1}>
+    <Grid container spacing={1} size={12}>
       <Grid size={12}>
         <Typography id="adjusted-stock-note">
           * values use the latest stock price shown above.
@@ -34,7 +34,7 @@ const CompEntryDisplay = ({
             }
             adjustedValueDescriptionId="adjusted-stock-note"
             onClick={onClick(i)}
-            key={`comp-calc-entry-${i}`}
+            key={`${compEntry.entryDate}-${i}`}
           />
         ))
         .toReversed()}

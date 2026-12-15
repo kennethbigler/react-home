@@ -376,6 +376,29 @@ describe("resume | finances | net-worth | buildNetWorthBreakdownPieData", () => 
       },
     ]);
   });
+
+  it("uses a custom resolveColor for named category colors", () => {
+    expect(
+      buildNetWorthBreakdownPieData(
+        ["Cash", "Stock"],
+        { Cash: 1000, Stock: 2000 },
+        new Set(),
+        (name, index) =>
+          name === "Stock" ? "#0288d1" : getCategoryColor(index),
+      ),
+    ).toEqual([
+      {
+        name: "Cash",
+        y: 1000,
+        color: getCategoryColor(0),
+      },
+      {
+        name: "Stock",
+        y: 2000,
+        color: "#0288d1",
+      },
+    ]);
+  });
 });
 
 describe("resume | finances | net-worth | NetWorthChart", () => {

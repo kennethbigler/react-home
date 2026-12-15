@@ -1,23 +1,10 @@
 import { useMemo } from "react";
-import {
-  Chart,
-  Legend,
-  PlotOptions,
-  Title,
-  Tooltip,
-  XAxis,
-  YAxis,
-  type ChartOptions,
-  type Highcharts,
-} from "@highcharts/react";
-import { Accessibility } from "@highcharts/react/modules/Accessibility";
+import type { Highcharts } from "@highcharts/react";
 import { AreaSeries } from "@highcharts/react/series/Area";
 import { SplineSeries } from "@highcharts/react/series/Spline";
-import "@/components/common/highcharts/coreHighcharts";
 import type { CompCalcEntry, CompEntry } from "@/jotai/comp-calc-atom";
-import { ChartShell } from "@/components/common/highcharts/ChartShell";
-import { formatCompactAxisCurrency } from "@/components/resume/finances/shared/chartHelpers";
-import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
+import useChartRemountKey from "@/components/common/highcharts/useChartRemountKey";
+import FinanceAreaChart from "@/components/resume/finances/shared/FinanceAreaChart";
 import {
   BONUS,
   INFL,
@@ -28,10 +15,6 @@ import {
   compSeriesColors,
   formatCompTooltip,
 } from "./compGraphHelpers";
-
-const staticOptions: ChartOptions = {
-  chart: { type: "area" },
-};
 
 interface CompChartProps {
   startIdx: number;
@@ -46,32 +29,12 @@ const CompChart = ({
   compEntries,
   onPointSelect,
 }: CompChartProps) => {
-  const color = useChartTextColor();
+  const remountKey = useChartRemountKey(compEntries, compCalcEntries);
 
-  const { compChartData, options } = useMemo(() => {
-    const chartData = buildCompChartData(
-      startIdx,
-      compCalcEntries,
-      compEntries,
-    );
-
-    const chartOptions: ChartOptions = {
-      ...staticOptions,
-      colors: [...compSeriesColors, color],
-      plotOptions: {
-        area: {
-          stacking: "normal",
-          lineColor: color,
-          lineWidth: 1,
-          marker: { lineWidth: 1, lineColor: color },
-          // Expand hit target to the filled area so taps register on touch devices.
-          trackByArea: true,
-        },
-      },
-    };
-
-    return { compChartData: chartData, options: chartOptions };
-  }, [compEntries, compCalcEntries, startIdx, color]);
+  const compChartData = useMemo(
+    () => buildCompChartData(startIdx, compCalcEntries, compEntries),
+    [compEntries, compCalcEntries, startIdx],
+  );
 
   const tooltipFormatter =
     useMemo((): Highcharts.TooltipFormatterCallbackFunction => {
@@ -88,56 +51,23 @@ const CompChart = ({
       };
     }, [compChartData, startIdx]);
 
-  const handlePointClick: Highcharts.PointClickCallbackFunction = function () {
-    const { index } = this;
-    if (index !== undefined) {
-      onPointSelect(index);
-    }
-  };
-
   return (
-    <ChartShell>
-      {/* Remount when entry data/theme changes so markers stay visible.
-          Omit startIdx so clicking a point only updates the inflation series. */}
-      <Chart
-        key={JSON.stringify([color, compEntries, compCalcEntries])}
-        options={options}
-      >
-        <Accessibility />
-        <Legend enabled={false} />
-        <Title style={{ color }}>Total Comp</Title>
-        <XAxis type="datetime" visible={false} />
-        <YAxis
-          title={{ text: undefined }}
-          labels={{
-            style: { color },
-            formatter: function () {
-              return formatCompactAxisCurrency(Number(this.value));
-            },
-          }}
-        />
-        <Tooltip
-          shared={true}
-          useHTML={true}
-          followTouchMove={false}
-          formatter={tooltipFormatter}
-        />
-        <PlotOptions
-          series={{
-            cursor: "pointer",
-            point: { events: { click: handlePointClick } },
-          }}
-        />
-        <AreaSeries options={{ name: "Stock" }} data={compChartData[STOCK]} />
-        <AreaSeries options={{ name: "Bonus" }} data={compChartData[BONUS]} />
-        <AreaSeries options={{ name: "Salary" }} data={compChartData[SALARY]} />
-        <SplineSeries options={{ name: "Total" }} data={compChartData[TOTAL]} />
-        <SplineSeries
-          options={{ name: "Inflation" }}
-          data={compChartData[INFL]}
-        />
-      </Chart>
-    </ChartShell>
+    <FinanceAreaChart
+      title="Total Comp"
+      colors={compSeriesColors}
+      remountKey={remountKey}
+      tooltipFormatter={tooltipFormatter}
+      onPointSelect={onPointSelect}
+    >
+      <AreaSeries options={{ name: "Stock" }} data={compChartData[STOCK]} />
+      <AreaSeries options={{ name: "Bonus" }} data={compChartData[BONUS]} />
+      <AreaSeries options={{ name: "Salary" }} data={compChartData[SALARY]} />
+      <SplineSeries options={{ name: "Total" }} data={compChartData[TOTAL]} />
+      <SplineSeries
+        options={{ name: "Inflation" }}
+        data={compChartData[INFL]}
+      />
+    </FinanceAreaChart>
   );
 };
 

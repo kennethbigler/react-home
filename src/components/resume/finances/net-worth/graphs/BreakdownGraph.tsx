@@ -1,16 +1,27 @@
 import { useCallback, useMemo, useState } from "react";
 import { Box, Button } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
+import type { NetWorthCategoryColors } from "@/jotai/net-worth-atom";
 import BreakdownPie from "@/components/resume/finances/shared/BreakdownPie";
-import { categoryChartColors } from "@/components/resume/finances/shared/chartPalette";
+import {
+  categoryChartColors,
+  resolveCategoryChartColor,
+} from "@/components/resume/finances/shared/chartPalette";
 import { BreakdownCategoriesDialog } from "./BreakdownCategoriesDialog";
 import { buildNetWorthBreakdownPieData } from "./buildNetWorthBreakdownPieData";
 
 interface BreakdownChartProps {
   categories: string[];
   amounts: Record<string, number>;
+  categoryColors?: NetWorthCategoryColors;
 }
 
-const BreakdownChart = ({ categories, amounts }: BreakdownChartProps) => {
+const BreakdownChart = ({
+  categories,
+  amounts,
+  categoryColors = {},
+}: BreakdownChartProps) => {
+  const theme = useTheme();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [hiddenCategories, setHiddenCategories] = useState<Set<string>>(
     () => new Set(),
@@ -47,8 +58,10 @@ const BreakdownChart = ({ categories, amounts }: BreakdownChartProps) => {
         categories,
         amounts,
         visibleHiddenCategories,
+        (name, index) =>
+          resolveCategoryChartColor(theme, name, index, categoryColors),
       ),
-    [categories, amounts, visibleHiddenCategories],
+    [categories, amounts, visibleHiddenCategories, theme, categoryColors],
   );
 
   return (
@@ -57,7 +70,6 @@ const BreakdownChart = ({ categories, amounts }: BreakdownChartProps) => {
         title="Net Worth Breakdown"
         data={data}
         colors={categoryChartColors}
-        chartKey={JSON.stringify([data, visibleHiddenCategories])}
       />
       <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 1 }}>
         <Button size="small" onClick={() => setDialogOpen(true)}>
