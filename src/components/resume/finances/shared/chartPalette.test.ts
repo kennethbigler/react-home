@@ -1,6 +1,10 @@
 import { createTheme } from "@mui/material/styles";
 import { describe, expect, it } from "vitest";
-import { getCategoryColor, resolveCategoryChartColor } from "./chartPalette";
+import {
+  getCategoryColor,
+  getOwnColor,
+  resolveCategoryChartColor,
+} from "./chartPalette";
 
 describe("resume | finances | shared | chartPalette", () => {
   it("falls back to the indexed palette when no named color is set", () => {
@@ -17,5 +21,14 @@ describe("resume | finances | shared | chartPalette", () => {
     expect(
       resolveCategoryChartColor(theme, "Stock", 0, { Stock: "info" }),
     ).toBe(theme.palette.info.main);
+  });
+
+  it("ignores inherited Object.prototype names", () => {
+    const theme = createTheme();
+
+    expect(getOwnColor({}, "constructor")).toBeUndefined();
+    expect(resolveCategoryChartColor(theme, "constructor", 2, {})).toBe(
+      getCategoryColor(2),
+    );
   });
 });

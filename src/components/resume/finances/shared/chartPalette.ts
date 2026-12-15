@@ -38,6 +38,13 @@ export const categoryChartColors: string[] = [
 export const getCategoryColor = (index: number): string =>
   categoryChartColors[index % categoryChartColors.length];
 
+/** Own-property lookup so names like "constructor" never hit Object.prototype. */
+export const getOwnColor = (
+  colors: Partial<Record<string, ExpenseEntryColor>>,
+  key: string,
+): ExpenseEntryColor | undefined =>
+  Object.hasOwn(colors, key) ? colors[key] : undefined;
+
 /** Named MUI palette color when set; otherwise the indexed chart palette. */
 export const resolveCategoryChartColor = (
   theme: Theme,
@@ -45,6 +52,6 @@ export const resolveCategoryChartColor = (
   index: number,
   colors: Partial<Record<string, ExpenseEntryColor>> = {},
 ): string => {
-  const named = colors[category];
+  const named = getOwnColor(colors, category);
   return named ? theme.palette[named].main : getCategoryColor(index);
 };
