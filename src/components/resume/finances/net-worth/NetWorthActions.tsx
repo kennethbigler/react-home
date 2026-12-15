@@ -1,13 +1,18 @@
 import { useState } from "react";
-import { Box, Button } from "@mui/material";
-import type { NetWorthEntry } from "@/jotai/net-worth-atom";
+import { Button, Grid, Stack } from "@mui/material";
+import type {
+  NetWorthCategoryColors,
+  NetWorthEntry,
+} from "@/jotai/net-worth-atom";
 import type { EntryDialogState } from "../shared/useEntryDialog";
+import { financeToolbarSx } from "../shared/financeLayout";
 import NetWorthEntryDialog from "./NetWorthEntryDialog";
 import CategoriesDialog, { type CategoryMerge } from "./CategoriesDialog";
 
 interface NetWorthActionsProps {
   entries: NetWorthEntry[];
   categories: string[];
+  categoryColors: NetWorthCategoryColors;
   entryDialog: EntryDialogState;
   saveEntry: (entry: NetWorthEntry) => void;
   removeEntry: () => void;
@@ -15,12 +20,14 @@ interface NetWorthActionsProps {
     nextCategories: string[],
     mappings: { name: string; previousName?: string }[],
     merges: CategoryMerge[],
+    nextColors: NetWorthCategoryColors,
   ) => void;
 }
 
 const NetWorthActions = ({
   entries,
   categories,
+  categoryColors,
   entryDialog,
   saveEntry,
   removeEntry,
@@ -34,8 +41,9 @@ const NetWorthActions = ({
     nextCategories: string[],
     mappings: { name: string; previousName?: string }[],
     merges: CategoryMerge[],
+    nextColors: NetWorthCategoryColors,
   ) => {
-    saveCategories(nextCategories, mappings, merges);
+    saveCategories(nextCategories, mappings, merges, nextColors);
     closeCategoriesModal();
   };
 
@@ -43,19 +51,22 @@ const NetWorthActions = ({
 
   return (
     <>
-      <Box sx={{ marginTop: 1.25, marginBottom: 1.25 }}>
-        <Button
-          onClick={entryDialog.openNew}
-          disabled={categories.length === 0}
-        >
-          + Entry
-        </Button>
-        <Button onClick={openCategoriesModal}>Set Categories</Button>
-      </Box>
+      <Grid size={12}>
+        <Stack direction="row" spacing={1} sx={financeToolbarSx}>
+          <Button
+            onClick={entryDialog.openNew}
+            disabled={categories.length === 0}
+          >
+            + Entry
+          </Button>
+          <Button onClick={openCategoriesModal}>Set Categories</Button>
+        </Stack>
+      </Grid>
       {openCategories ? (
         <CategoriesDialog
           open={openCategories}
           categories={categories}
+          categoryColors={categoryColors}
           hasEntries={entries.length > 0}
           onClose={closeCategoriesModal}
           onSave={handleSaveCategories}
@@ -63,6 +74,7 @@ const NetWorthActions = ({
       ) : null}
       {entryDialog.open ? (
         <NetWorthEntryDialog
+          key={entryDialog.editIdx === -1 ? "new" : entryDialog.editIdx}
           open={entryDialog.open}
           entry={isEditingEntry ? entries[entryDialog.editIdx] : undefined}
           entries={entries}

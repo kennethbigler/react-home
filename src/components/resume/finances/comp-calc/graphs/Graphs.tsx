@@ -1,6 +1,10 @@
 import { Grid } from "@mui/material";
 import type { CompCalcEntry, CompEntry } from "@/jotai/comp-calc-atom";
 import { guardChart } from "@/components/common/highcharts/guardChart";
+import {
+  financeMainChartSize,
+  financeSideChartSize,
+} from "@/components/resume/finances/shared/financeLayout";
 import usePointSelection from "@/components/resume/finances/shared/usePointSelection";
 
 const CompChart = guardChart(() => import("./CompGraph"));
@@ -25,7 +29,7 @@ const Graphs = ({ compEntries, compCalcEntries }: GraphsProps) => {
 
   return (
     <Grid container>
-      <Grid size={{ xs: 12, md: 6, lg: 8, xl: 9 }}>
+      <Grid size={financeMainChartSize}>
         <CompChart
           startIdx={safeStartIdx}
           compCalcEntries={compCalcEntries}
@@ -33,7 +37,7 @@ const Graphs = ({ compEntries, compCalcEntries }: GraphsProps) => {
           onPointSelect={handlePointSelect}
         />
       </Grid>
-      <Grid size={{ xs: 12, md: 6, lg: 4, xl: 3 }}>
+      <Grid size={financeSideChartSize}>
         <BreakdownChart
           stock={stockAdj || stock}
           bonus={bonus}

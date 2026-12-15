@@ -1,4 +1,5 @@
 import { atom } from "jotai";
+import type { ExpenseEntryColor } from "@/apis/budget";
 import persistentAtom from "./storage";
 import sortByEntryDate from "../apis/sortByEntryDate";
 
@@ -12,10 +13,15 @@ export interface NetWorthCalcEntry {
   netDiff: number;
 }
 
+/** Optional MUI palette color per category name. */
+export type NetWorthCategoryColors = Partial<Record<string, ExpenseEntryColor>>;
+
 export const netWorthCategoriesAtom = persistentAtom<string[]>(
   "netWorthCategoriesAtom",
   [],
 );
+export const netWorthCategoryColorsAtom =
+  persistentAtom<NetWorthCategoryColors>("netWorthCategoryColorsAtom", {});
 export const netWorthAtom = persistentAtom<NetWorthEntry[]>("netWorthAtom", []);
 
 export const mergeNetWorthCategoryAmounts = (

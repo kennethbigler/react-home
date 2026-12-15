@@ -17,6 +17,9 @@ import {
   type SelectChangeEvent,
   TextField,
 } from "@mui/material";
+import type { ExpenseEntryColor } from "@/apis/budget";
+import type { NetWorthCategoryColors } from "@/jotai/net-worth-atom";
+import ColorSelect from "../shared/ColorSelect";
 import {
   resolveCategoryMerges,
   type CategoryMerge,
@@ -39,12 +42,14 @@ interface PendingRemoval {
 interface CategoriesDialogProps {
   open: boolean;
   categories: string[];
+  categoryColors?: NetWorthCategoryColors;
   hasEntries?: boolean;
   onClose: () => void;
   onSave: (
     categories: string[],
     mappings: { name: string; previousName?: string }[],
     merges: CategoryMerge[],
+    colors: NetWorthCategoryColors,
   ) => void;
 }
 
@@ -57,6 +62,7 @@ const nextId = () => {
 const CategoriesDialog = ({
   open,
   categories,
+  categoryColors = {},
   hasEntries = false,
   onClose,
   onSave,
@@ -67,6 +73,7 @@ const CategoriesDialog = ({
           id: nextId(),
           name,
           previousName: name,
+          color: categoryColors[name],
         }))
       : [{ id: nextId(), name: "" }],
   );
@@ -90,6 +97,12 @@ const CategoriesDialog = ({
       );
       clearValidation();
     };
+
+  const handleColorChange = (id: string) => (color?: ExpenseEntryColor) => {
+    setRows((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, color } : row)),
+    );
+  };
 
   const addRow = () => {
     setRows((prev) => [...prev, { id: nextId(), name: "" }]);
@@ -163,7 +176,7 @@ const CategoriesDialog = ({
         );
         return;
       }
-      onSave([], [], []);
+      onSave([], [], [], {});
       return;
     }
 
@@ -199,10 +212,18 @@ const CategoriesDialog = ({
       return;
     }
 
+    const colors: NetWorthCategoryColors = {};
+    trimmed.forEach(({ name, color }) => {
+      if (color) {
+        colors[name] = color;
+      }
+    });
+
     onSave(
       names,
       trimmed.map(({ name, previousName }) => ({ name, previousName })),
       resolveCategoryMerges(merges, trimmed),
+      colors,
     );
   };
 
@@ -221,7 +242,12 @@ const CategoriesDialog = ({
             return (
               <Box
                 key={row.id}
-                sx={{ display: "flex", alignItems: "center", gap: 1 }}
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  mb: 1,
+                }}
               >
                 <TextField
                   label={`Category ${index + 1}`}
@@ -237,6 +263,19 @@ const CategoriesDialog = ({
                     },
                   }}
                   {...dialogTextFieldProps}
+                  sx={{ flex: "1 1 140px", minWidth: 0 }}
+                />
+                <ColorSelect
+                  value={row.color}
+                  onChange={handleColorChange(row.id)}
+                  label={`Color (C${index + 1})`}
+                  sx={{
+                    mt: 0,
+                    mb: 0,
+                    flex: "0 1 140px",
+                    minWidth: 120,
+                    maxWidth: 180,
+                  }}
                 />
                 <IconButton
                   aria-label="remove category"

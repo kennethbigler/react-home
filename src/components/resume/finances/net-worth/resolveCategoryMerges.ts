@@ -1,3 +1,5 @@
+import type { ExpenseEntryColor } from "@/apis/budget";
+
 export interface CategoryMerge {
   from: string;
   into: string;
@@ -7,6 +9,7 @@ export interface CategoryRow {
   id: string;
   name: string;
   previousName?: string;
+  color?: ExpenseEntryColor;
 }
 
 export interface PendingMerge {

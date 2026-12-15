@@ -10,6 +10,8 @@ import {
   purple,
   teal,
 } from "@mui/material/colors";
+import type { Theme } from "@mui/material/styles";
+import type { ExpenseEntryColor } from "@/apis/budget";
 
 /** Kept in sync with the budgeting sankey so income streams match. */
 export const stockColor = lightGreen[500];
@@ -35,3 +37,14 @@ export const categoryChartColors: string[] = [
 
 export const getCategoryColor = (index: number): string =>
   categoryChartColors[index % categoryChartColors.length];
+
+/** Named MUI palette color when set; otherwise the indexed chart palette. */
+export const resolveCategoryChartColor = (
+  theme: Theme,
+  category: string,
+  index: number,
+  colors: Partial<Record<string, ExpenseEntryColor>> = {},
+): string => {
+  const named = colors[category];
+  return named ? theme.palette[named].main : getCategoryColor(index);
+};

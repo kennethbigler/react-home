@@ -77,26 +77,34 @@ describe("resume | finances | net-worth | NetWorth", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
-    expect(await screen.findByText("Cash: $10,000.00")).toBeInTheDocument();
+    expect(await screen.findByText("Cash:")).toBeInTheDocument();
+    expect(screen.getByText("$10,000.00")).toBeInTheDocument();
     expect(screen.getByText("January 2020")).toBeInTheDocument();
-    expect(screen.getByText("Investments: $40,000.00")).toBeInTheDocument();
+    expect(screen.getByText("Investments:")).toBeInTheDocument();
+    expect(screen.getByText("$40,000.00")).toBeInTheDocument();
     expect(screen.getByText("$50,000.00")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Cash: $10,000.00"));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Edit net worth entry for January 2020",
+      }),
+    );
     expect(screen.getByText("Edit Net Worth Entry")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Cash"), {
       target: { value: 12000 },
     });
     fireEvent.click(screen.getByRole("button", { name: "Update" }));
 
-    expect(await screen.findByText("Cash: $12,000.00")).toBeInTheDocument();
+    expect(await screen.findByText("$12,000.00")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Cash: $12,000.00"));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Edit net worth entry for January 2020",
+      }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete entry" }));
-    await waitFor(() =>
-      expect(screen.queryByText("Cash: $12,000.00")).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText("Cash:")).toBeNull());
   });
 
   it("shows graphs when entries exist", async () => {

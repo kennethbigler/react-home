@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from "react";
 import {
   Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -11,7 +12,9 @@ import {
 import type { ExpenseEntryColor } from "@/apis/budget";
 import ColorSelect from "../shared/ColorSelect";
 import ConfirmDeleteDialog from "../shared/ConfirmDeleteDialog";
+import dialogFieldA11y from "../shared/dialogFieldA11y";
 import dialogTextFieldProps from "../shared/dialogTextFieldProps";
+import { parseNumericInput, toNumber } from "../shared/numericInput";
 import useConfirmDelete from "../shared/useConfirmDelete";
 
 const VALIDATION_ERROR_ID = "stock-dialog-validation-error";
@@ -29,19 +32,6 @@ interface StockDialogProps {
   addStockEntry: (s: string, n: number, color?: ExpenseEntryColor) => void;
   removeStockEntry: (s: string) => () => void;
 }
-
-const fieldA11y = (invalid: boolean) =>
-  invalid
-    ? {
-        error: true as const,
-        slotProps: {
-          htmlInput: {
-            "aria-invalid": true as const,
-            "aria-describedby": VALIDATION_ERROR_ID,
-          },
-        },
-      }
-    : {};
 
 const StockDialog = ({
   open,
@@ -75,7 +65,7 @@ const StockDialog = ({
   };
 
   const handlePriceChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setPrice(parseFloat(e.target.value) || 0);
+    setPrice(toNumber(parseNumericInput(e.target.value)));
     if (fieldError === "price") setFieldError(null);
   };
 
@@ -98,25 +88,23 @@ const StockDialog = ({
       <Dialog open={open} onClose={onClose}>
         <DialogTitle>{exStock ? "Edit" : "New"} Stock Entry</DialogTitle>
         <DialogContent>
-          <div style={{ marginTop: 5 }}>
+          <Box sx={{ mt: "5px" }}>
             <TextField
               label="Stock"
               value={stock}
               onChange={handleStockChange}
               {...dialogTextFieldProps}
-              {...fieldA11y(fieldError === "stock")}
+              {...dialogFieldA11y(fieldError === "stock", VALIDATION_ERROR_ID)}
             />
             <TextField
               label="Price Now"
               value={price}
               type="number"
               onChange={handlePriceChange}
-              slotProps={{
-                input: { startAdornment: "$" },
-                ...(fieldA11y(fieldError === "price").slotProps ?? {}),
-              }}
               {...dialogTextFieldProps}
-              {...(fieldError === "price" ? { error: true } : {})}
+              {...dialogFieldA11y(fieldError === "price", VALIDATION_ERROR_ID, {
+                input: { startAdornment: "$" },
+              })}
             />
             <ColorSelect value={color} onChange={setColor} />
             {errorMessage ? (
@@ -124,7 +112,7 @@ const StockDialog = ({
                 {errorMessage}
               </Alert>
             ) : null}
-          </div>
+          </Box>
         </DialogContent>
         <DialogActions>
           {exStock ? (

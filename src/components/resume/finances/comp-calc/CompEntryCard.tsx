@@ -9,6 +9,8 @@ import {
 } from "@mui/material";
 import type { ExpenseEntryColor } from "@/apis/budget";
 import readableTextColor from "../shared/readableTextColor";
+import FinanceMetricRow from "../shared/FinanceMetricRow";
+import { financeEntryCardSx } from "../shared/financeLayout";
 import type { CompCalcEntry, CompEntry } from "@/jotai/comp-calc-atom";
 import dateObj from "@/apis/DateHelper";
 import usDollar from "@/apis/usDollar";
@@ -56,7 +58,7 @@ const CompEntryCard = ({
       xxxl: compEntryCount > 6 ? 1 : undefined,
     }}
   >
-    <Card>
+    <Card sx={financeEntryCardSx}>
       <CardActionArea
         onClick={onClick}
         aria-label={`Edit compensation entry for ${dateObj(entryDate).format("MMMM Y")}`}
@@ -82,31 +84,19 @@ const CompEntryCard = ({
               )}
               <Divider aria-hidden />
               <Typography>Total: {usDollar.format(total)}</Typography>
-              <Typography sx={{ display: "inline" }}>*Total:</Typography>
-              <Typography
+              <FinanceMetricRow
+                label="*Total:"
+                value={usDollar.format(totalAdj)}
                 color="warning"
-                sx={{
-                  fontWeight: "fontWeightBold",
-                  display: "inline",
-                  marginLeft: 1,
-                }}
-              >
-                {usDollar.format(totalAdj)}
-              </Typography>
+              />
               {netDiff !== 0 && (
                 <>
                   <Divider aria-hidden />
-                  <Typography sx={{ display: "inline" }}>Net:</Typography>
-                  <Typography
+                  <FinanceMetricRow
+                    label="Net:"
+                    value={usDollar.format(netDiff)}
                     color={netDiff > 0 ? "success" : "error"}
-                    sx={{
-                      fontWeight: "fontWeightBold",
-                      display: "inline",
-                      marginLeft: 1,
-                    }}
-                  >
-                    {usDollar.format(netDiff)}
-                  </Typography>
+                  />
                 </>
               )}
             </CardContent>

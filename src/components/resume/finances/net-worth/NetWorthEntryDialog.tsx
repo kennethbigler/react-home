@@ -11,7 +11,13 @@ import {
 import type { NetWorthEntry } from "@/jotai/net-worth-atom";
 import ConfirmDeleteDialog from "../shared/ConfirmDeleteDialog";
 import MonthYearSelect from "../shared/MonthYearSelect";
+import dialogFieldA11y from "../shared/dialogFieldA11y";
 import dialogTextFieldProps from "../shared/dialogTextFieldProps";
+import {
+  parseNumericInput,
+  toNumber,
+  type NumericValue,
+} from "../shared/numericInput";
 import useConfirmDelete from "../shared/useConfirmDelete";
 import useMonthYear from "../shared/useMonthYear";
 
@@ -26,8 +32,6 @@ interface NetWorthEntryDialogProps {
   addEntry: (n: NetWorthEntry) => void;
   onDelete?: () => void;
 }
-
-type AmountValue = number | "";
 
 const NetWorthEntryDialog = ({
   open,
@@ -48,8 +52,8 @@ const NetWorthEntryDialog = ({
   };
 
   const monthYear = useMonthYear(entry?.entryDate, clearValidation);
-  const [amounts, setAmounts] = useState<Record<string, AmountValue>>(() => {
-    const initial: Record<string, AmountValue> = {};
+  const [amounts, setAmounts] = useState<Record<string, NumericValue>>(() => {
+    const initial: Record<string, NumericValue> = {};
     categories.forEach((category) => {
       initial[category] = entry?.amounts[category] ?? 0;
     });
@@ -58,12 +62,7 @@ const NetWorthEntryDialog = ({
 
   const handleAmountChange =
     (category: string) => (e: ChangeEvent<HTMLInputElement>) => {
-      const { value } = e.target;
-      let next: AmountValue = "";
-      if (value !== "") {
-        const parsed = parseFloat(value);
-        next = Number.isFinite(parsed) ? parsed : "";
-      }
+      const next = parseNumericInput(e.target.value);
       setAmounts((prev) => ({
         ...prev,
         [category]: next,
@@ -95,8 +94,7 @@ const NetWorthEntryDialog = ({
 
     const nextAmounts: Record<string, number> = {};
     categories.forEach((category) => {
-      const value = amounts[category];
-      nextAmounts[category] = typeof value === "number" ? value : 0;
+      nextAmounts[category] = toNumber(amounts[category]);
     });
 
     addEntry({
@@ -127,17 +125,10 @@ const NetWorthEntryDialog = ({
                 value={amounts[category]}
                 type="number"
                 onChange={handleAmountChange(category)}
-                error={isInvalid}
-                slotProps={{
-                  input: { startAdornment: "$" },
-                  htmlInput: {
-                    "aria-invalid": isInvalid || undefined,
-                    "aria-describedby": isInvalid
-                      ? VALIDATION_ERROR_ID
-                      : undefined,
-                  },
-                }}
                 {...dialogTextFieldProps}
+                {...dialogFieldA11y(isInvalid, VALIDATION_ERROR_ID, {
+                  input: { startAdornment: "$" },
+                })}
               />
             );
           })}

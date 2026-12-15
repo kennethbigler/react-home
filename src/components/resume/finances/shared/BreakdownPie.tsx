@@ -11,6 +11,7 @@ import { Accessibility } from "@highcharts/react/modules/Accessibility";
 import { PieSeries } from "@highcharts/react/series/Pie";
 import "@/components/common/highcharts/coreHighcharts";
 import { ChartShell } from "@/components/common/highcharts/ChartShell";
+import useChartRemountKey from "@/components/common/highcharts/useChartRemountKey";
 import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 
 interface BreakdownPiePoint {
@@ -24,13 +25,13 @@ interface BreakdownPieProps {
   data: BreakdownPiePoint[];
   /** Fallback series palette (each point already carries its own color). */
   colors: string[];
-  /** Remounts the chart when it changes so removed slices don't linger. */
-  chartKey?: string;
 }
 
 /** Breakdown pie shared by the comp and net worth graphs. */
-const BreakdownPie = ({ title, data, colors, chartKey }: BreakdownPieProps) => {
+const BreakdownPie = ({ title, data, colors }: BreakdownPieProps) => {
   const color = useChartTextColor();
+  // Remount when the slices change so removed slices don't linger.
+  const chartKey = useChartRemountKey(data);
 
   const options = useMemo(
     (): ChartOptions => ({

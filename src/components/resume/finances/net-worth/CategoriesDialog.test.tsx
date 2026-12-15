@@ -59,6 +59,7 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
         { name: "Home", previousName: undefined },
       ],
       [],
+      {},
     );
   });
 
@@ -96,6 +97,7 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
       ["Investments"],
       [{ name: "Investments", previousName: "Investments" }],
       [],
+      {},
     );
   });
 
@@ -141,6 +143,7 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
         { name: "Investments", previousName: "Investments" },
       ],
       [{ from: "Home", into: "Investments" }],
+      {},
     );
   });
 
@@ -210,7 +213,7 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "remove category" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(onSave).toHaveBeenCalledWith([], [], []);
+    expect(onSave).toHaveBeenCalledWith([], [], [], {});
   });
 
   it("prevents removing every category while entries contain data", () => {
@@ -266,6 +269,7 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
       ["Cash"],
       [{ name: "Cash", previousName: "Cash" }],
       [],
+      {},
     );
   });
 
@@ -344,6 +348,7 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
         { name: "Home", previousName: undefined },
       ],
       [{ from: "Cash", into: "Home" }],
+      {},
     );
   });
 
@@ -392,6 +397,41 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
       ["Home"],
       [{ name: "Home", previousName: "Home" }],
       [],
+      {},
+    );
+  });
+
+  it("saves selected colors keyed by category name", () => {
+    const onSave = vi.fn();
+
+    render(
+      <CategoriesDialog
+        open
+        categories={["Cash"]}
+        categoryColors={{ Cash: "success" }}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    fireEvent.mouseDown(screen.getByLabelText("Color (C1)"));
+    fireEvent.click(screen.getByRole("option", { name: "Info" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Category" }));
+    fireEvent.change(screen.getByLabelText("Category 2"), {
+      target: { value: "Stock" },
+    });
+    fireEvent.mouseDown(screen.getByLabelText("Color (C2)"));
+    fireEvent.click(screen.getByRole("option", { name: "Warning" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).toHaveBeenCalledWith(
+      ["Cash", "Stock"],
+      [
+        { name: "Cash", previousName: "Cash" },
+        { name: "Stock", previousName: undefined },
+      ],
+      [],
+      { Cash: "info", Stock: "warning" },
     );
   });
 });

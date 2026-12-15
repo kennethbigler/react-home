@@ -33,6 +33,10 @@ import type {
 import ConfirmDeleteDialog from "@/components/resume/finances/shared/ConfirmDeleteDialog";
 import dialogFormControlProps from "@/components/resume/finances/shared/dialogFormControlProps";
 import dialogTextFieldProps from "@/components/resume/finances/shared/dialogTextFieldProps";
+import {
+  parseNumericInput,
+  type NumericValue,
+} from "@/components/resume/finances/shared/numericInput";
 import useConfirmDelete from "@/components/resume/finances/shared/useConfirmDelete";
 
 const percentSourceOptions: Array<{
@@ -87,22 +91,15 @@ const ExpenseEntryDialog = ({
   const [taxBasis, setTaxBasis] = useState<ExpenseTaxBasis>(() =>
     getTaxBasis(expenseEntry ?? {}),
   );
-  const [value, setValue] = useState<number | "">(expenseEntry?.value || 0);
+  const [value, setValue] = useState<NumericValue>(expenseEntry?.value || 0);
   const confirmDelete = useConfirmDelete(() => onDelete?.());
 
   const handleNameChange = (e: ChangeEvent<HTMLInputElement>) =>
     setName(e.target.value);
   const handleCategoryChange = (e: SelectChangeEvent) =>
     setCategory(e.target.value);
-  const handleValueChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const { value: next } = e.target;
-    if (next === "") {
-      setValue("");
-      return;
-    }
-    const parsed = parseFloat(next);
-    setValue(Number.isFinite(parsed) ? parsed : "");
-  };
+  const handleValueChange = (e: ChangeEvent<HTMLInputElement>) =>
+    setValue(parseNumericInput(e.target.value));
   const handlePercentSourcesChange = (e: SelectChangeEvent<string[]>) => {
     const nextValue = e.target.value;
 
