@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import CategoriesDialog from "./CategoriesDialog";
+import { CategoryColorSaveError } from "./useNetWorthEntries";
 import { resolveCategoryMerges } from "./resolveCategoryMerges";
 
 describe("resume | finances | net-worth | CategoriesDialog", () => {
@@ -433,5 +434,64 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
       [],
       { Cash: "info", Stock: "warning" },
     );
+  });
+
+  it("does not replay renames when only the color save failed", () => {
+    const onSave = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new CategoryColorSaveError();
+      })
+      .mockImplementation(() => undefined);
+
+    render(
+      <CategoriesDialog
+        open
+        categories={["Cash"]}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Category 1"), {
+      target: { value: "Savings" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).toHaveBeenLastCalledWith(
+      ["Savings"],
+      [{ name: "Savings", previousName: "Cash" }],
+      [],
+      {},
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "colors could not be saved",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).toHaveBeenLastCalledWith(
+      ["Savings"],
+      [{ name: "Savings", previousName: "Savings" }],
+      [],
+      {},
+    );
+  });
+
+  it("keeps a __proto__ category color as an own entry", () => {
+    const onSave = vi.fn();
+    render(
+      <CategoriesDialog
+        open
+        categories={["__proto__"]}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: /Color/ }));
+    fireEvent.click(screen.getByRole("option", { name: "Info" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const colors = onSave.mock.calls[0][3] as Record<string, string>;
+    expect(Object.hasOwn(colors, "__proto__")).toBe(true);
   });
 });

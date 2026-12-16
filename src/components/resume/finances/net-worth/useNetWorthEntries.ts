@@ -33,6 +33,14 @@ interface NetWorthEntriesState extends FinanceEntriesState<
   ) => void;
 }
 
+/** Entries/categories were saved, but writing the colors failed. */
+export class CategoryColorSaveError extends Error {
+  constructor(options?: ErrorOptions) {
+    super("Categories saved, but colors could not be saved.", options);
+    this.name = "CategoryColorSaveError";
+  }
+}
+
 /** Net worth entries, categories, and CRUD actions. */
 const useNetWorthEntries = (): NetWorthEntriesState => {
   const financeEntries = useFinanceEntries(netWorthAtom, netWorthRead);
@@ -58,7 +66,11 @@ const useNetWorthEntries = (): NetWorthEntriesState => {
     // Entries must follow the renames before colors are written, so a color
     // write failure never leaves entries keyed by stale category names.
     persistEntries(syncNetWorthEntryAmounts(merged, mappings));
-    setCategoryColors(nextColors);
+    try {
+      setCategoryColors(nextColors);
+    } catch (cause) {
+      throw new CategoryColorSaveError({ cause });
+    }
   };
 
   return {

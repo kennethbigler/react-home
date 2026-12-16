@@ -1,5 +1,7 @@
 import { Grid } from "@mui/material";
+import { useAtomValue } from "jotai";
 import type { CompCalcEntry, CompEntry } from "@/jotai/comp-calc-atom";
+import { stockColorsAtom } from "@/jotai/stock-atom";
 import { guardChart } from "@/components/common/highcharts/guardChart";
 import {
   financeMainChartSize,
@@ -16,6 +18,7 @@ interface GraphsProps {
 }
 
 const Graphs = ({ compEntries, compCalcEntries }: GraphsProps) => {
+  const stockColors = useAtomValue(stockColorsAtom);
   const { safeStartIdx, pieIdx, handlePointSelect } = usePointSelection(
     compEntries.length - 1,
   );
@@ -25,7 +28,7 @@ const Graphs = ({ compEntries, compCalcEntries }: GraphsProps) => {
   }
 
   const { stock, stockAdj } = compCalcEntries[pieIdx];
-  const { bonus, salary } = compEntries[pieIdx];
+  const { bonus, salary, stockTick } = compEntries[pieIdx];
 
   return (
     <Grid container>
@@ -42,6 +45,7 @@ const Graphs = ({ compEntries, compCalcEntries }: GraphsProps) => {
           stock={stockAdj || stock}
           bonus={bonus}
           salary={salary}
+          stockColor={stockTick ? stockColors[stockTick] : undefined}
         />
       </Grid>
     </Grid>

@@ -1,12 +1,8 @@
 import { orange } from "@mui/material/colors";
+import type { Theme } from "@mui/material/styles";
 import dateHelper from "@/apis/DateHelper";
 import usDollar from "@/apis/usDollar";
 import type { CompCalcEntry, CompEntry } from "@/jotai/comp-calc-atom";
-import {
-  bonusColor,
-  salaryColor,
-  stockColor,
-} from "@/components/resume/finances/shared/chartPalette";
 import {
   entryDateToTimestamp,
   formatTooltipRow,
@@ -22,11 +18,18 @@ export const SALARY = 2;
 export const TOTAL = 3;
 export const INFL = 4;
 
-/** Series color order matches STOCK / BONUS / SALARY / TOTAL. */
-export const compSeriesColors: string[] = [
-  stockColor,
-  bonusColor,
-  salaryColor,
+/**
+ * Series color order matches STOCK / BONUS / SALARY / TOTAL.
+ * Salary = success, Bonus = warning, Stock = ticker color or default Chip grey
+ * (`action.selected` — matches light/dark Chip backgrounds).
+ */
+export const getCompSeriesColors = (
+  theme: Theme,
+  stockHex?: string,
+): string[] => [
+  stockHex ?? theme.palette.action.selected,
+  theme.palette.warning.main,
+  theme.palette.success.main,
   orange[900],
 ];
 
