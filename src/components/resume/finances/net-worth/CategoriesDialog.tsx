@@ -53,6 +53,8 @@ interface CategoriesDialogProps {
     merges: CategoryMerge[],
     colors: NetWorthCategoryColors,
   ) => void;
+  /** Color-only retry after a partial save; never rewrites entries. */
+  onSaveColors?: (colors: NetWorthCategoryColors) => void;
 }
 
 let rowId = 0;
@@ -68,6 +70,7 @@ const CategoriesDialog = ({
   hasEntries = false,
   onClose,
   onSave,
+  onSaveColors,
 }: CategoriesDialogProps) => {
   const [rows, setRows] = useState<CategoryRow[]>(() =>
     categories.length > 0
@@ -85,6 +88,8 @@ const CategoriesDialog = ({
   );
   const [error, setError] = useState("");
   const [invalidIds, setInvalidIds] = useState<string[]>([]);
+  // Set once entries/categories are committed but the color write failed.
+  const [colorsOnly, setColorsOnly] = useState(false);
 
   const clearValidation = () => {
     setError("");
@@ -170,6 +175,23 @@ const CategoriesDialog = ({
     setPendingRemoval((prev) => (prev ? { ...prev, targetId: value } : prev));
   };
 
+  /** Runs a save; a color-only failure switches the dialog to color retry. */
+  const commit = (save: () => void, committedRows: CategoryRow[]) => {
+    try {
+      save();
+    } catch (e) {
+      if (!(e instanceof CategoryColorSaveError)) {
+        throw e;
+      }
+      // Entries/categories are already committed: lock their names and only
+      // retry the color write, so retry can't rewrite newer financial data.
+      setRows(committedRows.map((row) => ({ ...row, previousName: row.name })));
+      setMerges([]);
+      setColorsOnly(true);
+      setError("Categories saved, but colors could not be saved. Try again.");
+    }
+  };
+
   const handleSave = () => {
     if (rows.length === 0) {
       if (hasEntries) {
@@ -178,7 +200,7 @@ const CategoriesDialog = ({
         );
         return;
       }
-      onSave([], [], [], {});
+      commit(() => onSave([], [], [], {}), []);
       return;
     }
 
@@ -219,23 +241,21 @@ const CategoriesDialog = ({
       trimmed.flatMap(({ name, color }) => (color ? [[name, color]] : [])),
     );
 
-    try {
-      onSave(
-        names,
-        trimmed.map(({ name, previousName }) => ({ name, previousName })),
-        resolveCategoryMerges(merges, trimmed),
-        colors,
-      );
-    } catch (e) {
-      if (!(e instanceof CategoryColorSaveError)) {
-        throw e;
-      }
-      // Entries were already renamed/merged: don't replay those mappings on
-      // retry; only the color write is left to redo.
-      setRows(trimmed.map((row) => ({ ...row, previousName: row.name })));
-      setMerges([]);
-      setError("Categories saved, but colors could not be saved. Try again.");
+    if (colorsOnly && onSaveColors) {
+      onSaveColors(colors);
+      return;
     }
+
+    commit(
+      () =>
+        onSave(
+          names,
+          trimmed.map(({ name, previousName }) => ({ name, previousName })),
+          resolveCategoryMerges(merges, trimmed),
+          colors,
+        ),
+      trimmed,
+    );
   };
 
   const mergeTargetOptions = pendingRemoval

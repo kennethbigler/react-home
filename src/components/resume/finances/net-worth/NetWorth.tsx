@@ -14,6 +14,7 @@ const NetWorth = () => {
     saveEntry,
     removeEntry,
     saveCategories,
+    saveCategoryColors,
   } = useNetWorthEntries();
 
   const hasEntries = entries.length > 0;
@@ -39,6 +40,7 @@ const NetWorth = () => {
           saveEntry={saveEntry}
           removeEntry={removeEntry}
           saveCategories={saveCategories}
+          saveCategoryColors={saveCategoryColors}
         />
       }
       display={
