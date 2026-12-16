@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useAtomValue } from "jotai";
 import { useTheme } from "@mui/material/styles";
 import {
   Chart,
@@ -12,10 +13,13 @@ import { Accessibility } from "@highcharts/react/modules/Accessibility";
 import { SankeySeries } from "@highcharts/react/series/Sankey";
 import "@/components/common/highcharts/sankeyHighcharts";
 import usDollar from "@/apis/usDollar";
+import sortByEntryDate from "@/apis/sortByEntryDate";
 import { ChartShell } from "@/components/common/highcharts/ChartShell";
 import useChartRemountKey from "@/components/common/highcharts/useChartRemountKey";
 import { useChartTextColor } from "@/components/common/highcharts/useChartTextColor";
 import type { BudgetFlow, CategoryTotal } from "@/apis/budget";
+import compCalcAtom from "@/jotai/comp-calc-atom";
+import { stockColorsAtom } from "@/jotai/stock-atom";
 import {
   buildBudgetSankeyData,
   BUDGET_WITHHOLDING_NODE_LABELS,
@@ -145,10 +149,19 @@ const BudgetSankeyGraph = ({
 }: BudgetSankeyGraphProps) => {
   const muiTheme = useTheme();
   const titleColor = useChartTextColor();
+  const stockColors = useAtomValue(stockColorsAtom);
+  const latestTick = sortByEntryDate(useAtomValue(compCalcAtom)).at(
+    -1,
+  )?.stockTick;
+  const stockNamed = latestTick ? stockColors[latestTick] : undefined;
+  const stockHex = stockNamed
+    ? muiTheme.palette[stockNamed].main
+    : undefined;
 
   const { nodes, data } = useMemo(
-    () => buildBudgetSankeyData(flow, getBudgetSankeyNodeColors(muiTheme)),
-    [flow, muiTheme],
+    () =>
+      buildBudgetSankeyData(flow, getBudgetSankeyNodeColors(muiTheme, stockHex)),
+    [flow, muiTheme, stockHex],
   );
   const remountKey = useChartRemountKey(data);
 

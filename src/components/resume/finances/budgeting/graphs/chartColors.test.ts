@@ -118,15 +118,23 @@ describe("budgeting | chartColors", () => {
     expect(data[1]?.color).toBe(theme.palette.error.dark);
   });
 
-  it("builds sankey node colors from the theme and comp palette", () => {
+  it("builds sankey node colors matching Comp Calculator streams", () => {
     const colors = getBudgetSankeyNodeColors(theme);
 
-    expect(colors.salary).toBeTruthy();
+    expect(colors.salary).toBe(theme.palette.success.main);
+    expect(colors.bonus).toBe(theme.palette.warning.main);
+    expect(colors.stockAdj).toBe(theme.palette.action.selected);
     expect(colors.federalTax).toBe(theme.palette.error.main);
     expect(colors.unallocated).toBe(theme.palette.success.main);
     expect(colors.category("housing")).toBe(theme.palette.error.main);
     expect(colors.category("housing", "success")).toBe(
       theme.palette.success.main,
     );
+  });
+
+  it("uses the stock ticker hex on the sankey stock node when provided", () => {
+    const colors = getBudgetSankeyNodeColors(theme, "#0288d1");
+
+    expect(colors.stockAdj).toBe("#0288d1");
   });
 });

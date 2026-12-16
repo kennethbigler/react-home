@@ -6,11 +6,6 @@ import {
   PAYROLL_WITHHOLDINGS_LABEL,
 } from "@/constants/payrollDeductions";
 import type { CategoryTotal, ExpenseEntryColor } from "@/apis/budget";
-import {
-  bonusColor,
-  salaryColor,
-  stockColor,
-} from "@/components/resume/finances/shared/chartPalette";
 import type { PiePoint } from "./types";
 import { UNALLOCATED_NODE } from "./types";
 
@@ -136,18 +131,37 @@ export const colorizeBreakdownPieData = (
   }));
 };
 
-export const getBudgetSankeyNodeColors = (theme: Theme) => ({
-  salary: salaryColor,
-  bonus: bonusColor,
-  stockAdj: stockColor,
-  partnerSalary: mixHexColors(salaryColor, theme.palette.grey[300], 0.35),
-  partnerBonus: mixHexColors(bonusColor, theme.palette.grey[300], 0.35),
-  partnerStockAdj: mixHexColors(stockColor, theme.palette.grey[300], 0.35),
-  gross: theme.palette.primary.main,
-  federalTax: theme.palette.error.main,
-  stateTax: theme.palette.error.main,
-  payroll: theme.palette.error.main,
-  unallocated: theme.palette.success.main,
-  category: (_categoryKey: string, color?: ExpenseEntryColor) =>
-    resolveCategoryColor(theme, color, theme.palette.error.main),
-});
+/**
+ * Income stream colors match Comp Calculator charts:
+ * Salary = success, Bonus = warning, Stock = ticker color or Chip default grey.
+ */
+export const getBudgetSankeyNodeColors = (
+  theme: Theme,
+  stockHex?: string,
+) => {
+  const salary = theme.palette.success.main;
+  const bonus = theme.palette.warning.main;
+  const stockAdj = stockHex ?? theme.palette.action.selected;
+  // action.selected is rgba; partner mix needs a solid hex base.
+  const stockMixBase =
+    stockHex ??
+    (theme.palette.mode === "dark"
+      ? theme.palette.grey[700]
+      : theme.palette.grey[400]);
+
+  return {
+    salary,
+    bonus,
+    stockAdj,
+    partnerSalary: mixHexColors(salary, theme.palette.grey[300], 0.35),
+    partnerBonus: mixHexColors(bonus, theme.palette.grey[300], 0.35),
+    partnerStockAdj: mixHexColors(stockMixBase, theme.palette.grey[300], 0.35),
+    gross: theme.palette.primary.main,
+    federalTax: theme.palette.error.main,
+    stateTax: theme.palette.error.main,
+    payroll: theme.palette.error.main,
+    unallocated: theme.palette.success.main,
+    category: (_categoryKey: string, color?: ExpenseEntryColor) =>
+      resolveCategoryColor(theme, color, theme.palette.error.main),
+  };
+};
