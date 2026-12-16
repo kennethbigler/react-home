@@ -154,13 +154,14 @@ const BudgetSankeyGraph = ({
     -1,
   )?.stockTick;
   const stockNamed = latestTick ? stockColors[latestTick] : undefined;
-  const stockHex = stockNamed
-    ? muiTheme.palette[stockNamed].main
-    : undefined;
+  const stockHex = stockNamed ? muiTheme.palette[stockNamed].main : undefined;
 
   const { nodes, data } = useMemo(
     () =>
-      buildBudgetSankeyData(flow, getBudgetSankeyNodeColors(muiTheme, stockHex)),
+      buildBudgetSankeyData(
+        flow,
+        getBudgetSankeyNodeColors(muiTheme, stockHex),
+      ),
     [flow, muiTheme, stockHex],
   );
   const remountKey = useChartRemountKey(data);

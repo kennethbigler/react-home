@@ -459,11 +459,18 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "colors could not be saved",
     );
+    expect(screen.getByLabelText("Category 1")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add Category" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "remove category" }),
+    ).toBeDisabled();
 
+    fireEvent.mouseDown(screen.getByLabelText("Color (C1)"));
+    fireEvent.click(screen.getByRole("option", { name: "Info" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSaveColors).toHaveBeenCalledWith({});
+    expect(onSaveColors).toHaveBeenCalledWith({ Savings: "info" });
   });
 
   it("shows the partial-save alert when emptying categories fails on colors", () => {

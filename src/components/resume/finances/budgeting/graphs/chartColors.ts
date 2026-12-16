@@ -135,10 +135,7 @@ export const colorizeBreakdownPieData = (
  * Income stream colors match Comp Calculator charts:
  * Salary = success, Bonus = warning, Stock = ticker color or Chip default grey.
  */
-export const getBudgetSankeyNodeColors = (
-  theme: Theme,
-  stockHex?: string,
-) => {
+export const getBudgetSankeyNodeColors = (theme: Theme, stockHex?: string) => {
   const salary = theme.palette.success.main;
   const bonus = theme.palette.warning.main;
   const stockAdj = stockHex ?? theme.palette.action.selected;

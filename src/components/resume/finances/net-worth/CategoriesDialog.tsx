@@ -98,6 +98,9 @@ const CategoriesDialog = ({
 
   const handleNameChange =
     (id: string) => (e: ChangeEvent<HTMLInputElement>) => {
+      if (colorsOnly) {
+        return;
+      }
       const { value } = e.target;
       setRows((prev) =>
         prev.map((row) => (row.id === id ? { ...row, name: value } : row)),
@@ -112,17 +115,26 @@ const CategoriesDialog = ({
   };
 
   const addRow = () => {
+    if (colorsOnly) {
+      return;
+    }
     setRows((prev) => [...prev, { id: nextId(), name: "" }]);
     clearValidation();
   };
 
   const dropRow = (id: string) => {
+    if (colorsOnly) {
+      return;
+    }
     setRows((prev) => prev.filter((row) => row.id !== id));
     setMerges((prev) => prev.filter((merge) => merge.intoRowId !== id));
     clearValidation();
   };
 
   const removeRow = (id: string) => () => {
+    if (colorsOnly) {
+      return;
+    }
     const row = rows.find((r) => r.id === id);
     if (!row) {
       return;
@@ -284,6 +296,7 @@ const CategoriesDialog = ({
                   label={`Category ${index + 1}`}
                   value={row.name}
                   onChange={handleNameChange(row.id)}
+                  disabled={colorsOnly}
                   error={isInvalid}
                   slotProps={{
                     htmlInput: {
@@ -311,13 +324,14 @@ const CategoriesDialog = ({
                 <IconButton
                   aria-label="remove category"
                   onClick={removeRow(row.id)}
+                  disabled={colorsOnly}
                 >
                   <DeleteIcon />
                 </IconButton>
               </Box>
             );
           })}
-          <Button onClick={addRow} sx={{ marginTop: 1 }}>
+          <Button onClick={addRow} disabled={colorsOnly} sx={{ marginTop: 1 }}>
             Add Category
           </Button>
           {error ? (
