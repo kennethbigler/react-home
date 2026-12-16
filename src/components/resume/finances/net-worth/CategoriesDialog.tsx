@@ -28,6 +28,7 @@ import {
   type PendingMerge,
 } from "./resolveCategoryMerges";
 import dialogTextFieldProps from "../shared/dialogTextFieldProps";
+import { CategoryColorSaveError } from "./useNetWorthEntries";
 
 export type { CategoryMerge } from "./resolveCategoryMerges";
 
@@ -213,19 +214,28 @@ const CategoriesDialog = ({
       return;
     }
 
-    const colors: NetWorthCategoryColors = {};
-    trimmed.forEach(({ name, color }) => {
-      if (color) {
-        colors[name] = color;
-      }
-    });
-
-    onSave(
-      names,
-      trimmed.map(({ name, previousName }) => ({ name, previousName })),
-      resolveCategoryMerges(merges, trimmed),
-      colors,
+    // fromEntries keeps a "__proto__" category as an own entry.
+    const colors: NetWorthCategoryColors = Object.fromEntries(
+      trimmed.flatMap(({ name, color }) => (color ? [[name, color]] : [])),
     );
+
+    try {
+      onSave(
+        names,
+        trimmed.map(({ name, previousName }) => ({ name, previousName })),
+        resolveCategoryMerges(merges, trimmed),
+        colors,
+      );
+    } catch (e) {
+      if (!(e instanceof CategoryColorSaveError)) {
+        throw e;
+      }
+      // Entries were already renamed/merged: don't replay those mappings on
+      // retry; only the color write is left to redo.
+      setRows(trimmed.map((row) => ({ ...row, previousName: row.name })));
+      setMerges([]);
+      setError("Categories saved, but colors could not be saved. Try again.");
+    }
   };
 
   const mergeTargetOptions = pendingRemoval

@@ -10,20 +10,23 @@ import { axe } from "jest-axe";
 import { render, screen, waitFor } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import Graphs from "./Graphs";
+import { createTheme } from "@mui/material/styles";
 import {
   BONUS,
   SALARY,
   STOCK,
   buildCompChartData,
-  compSeriesColors,
   formatCompTooltip,
+  getCompSeriesColors,
 } from "./compGraphHelpers";
 import type { CompCalcEntry, CompEntry } from "@/jotai/comp-calc-atom";
 import themeAtom, { darkTheme, lightTheme } from "@/jotai/theme-atom";
+
+const defaultCompColors = getCompSeriesColors(createTheme());
 const sliceColors = {
-  Stock: compSeriesColors[STOCK],
-  Bonus: compSeriesColors[BONUS],
-  Salary: compSeriesColors[SALARY],
+  Stock: defaultCompColors[STOCK],
+  Bonus: defaultCompColors[BONUS],
+  Salary: defaultCompColors[SALARY],
 } as const;
 
 const breakdownPoint = (name: keyof typeof sliceColors, y: number) => ({
