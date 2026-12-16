@@ -22,6 +22,7 @@ interface NetWorthActionsProps {
     merges: CategoryMerge[],
     nextColors: NetWorthCategoryColors,
   ) => void;
+  saveCategoryColors: (nextColors: NetWorthCategoryColors) => void;
 }
 
 const NetWorthActions = ({
@@ -32,6 +33,7 @@ const NetWorthActions = ({
   saveEntry,
   removeEntry,
   saveCategories,
+  saveCategoryColors,
 }: NetWorthActionsProps) => {
   const [openCategories, setOpenCategories] = useState(false);
   const closeCategoriesModal = () => setOpenCategories(false);
@@ -44,6 +46,11 @@ const NetWorthActions = ({
     nextColors: NetWorthCategoryColors,
   ) => {
     saveCategories(nextCategories, mappings, merges, nextColors);
+    closeCategoriesModal();
+  };
+
+  const handleSaveColors = (nextColors: NetWorthCategoryColors) => {
+    saveCategoryColors(nextColors);
     closeCategoriesModal();
   };
 
@@ -70,6 +77,7 @@ const NetWorthActions = ({
           hasEntries={entries.length > 0}
           onClose={closeCategoriesModal}
           onSave={handleSaveCategories}
+          onSaveColors={handleSaveColors}
         />
       ) : null}
       {entryDialog.open ? (

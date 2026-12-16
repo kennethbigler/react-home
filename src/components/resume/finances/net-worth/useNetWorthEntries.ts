@@ -24,6 +24,11 @@ interface NetWorthEntriesState extends FinanceEntriesState<
   /** Categories sorted by the latest entry's amounts (largest first). */
   categories: string[];
   categoryColors: NetWorthCategoryColors;
+  /**
+   * Color-only recovery after a partial save. Never touches entries or the
+   * category list; ignores colors for categories that no longer exist.
+   */
+  saveCategoryColors: (nextColors: NetWorthCategoryColors) => void;
   /** Persists renamed/merged categories and re-syncs entry amounts. */
   saveCategories: (
     nextCategories: string[],
@@ -73,8 +78,19 @@ const useNetWorthEntries = (): NetWorthEntriesState => {
     }
   };
 
+  const saveCategoryColors = (nextColors: NetWorthCategoryColors) => {
+    setCategoryColors(
+      Object.fromEntries(
+        Object.entries(nextColors).filter(([name]) =>
+          rawCategories.includes(name),
+        ),
+      ),
+    );
+  };
+
   return {
     ...financeEntries,
+    saveCategoryColors,
     categories,
     categoryColors,
     saveCategories,

@@ -436,19 +436,18 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
     );
   });
 
-  it("does not replay renames when only the color save failed", () => {
-    const onSave = vi
-      .fn()
-      .mockImplementationOnce(() => {
-        throw new CategoryColorSaveError();
-      })
-      .mockImplementation(() => undefined);
+  it("retries only the colors after a color-only save failure", () => {
+    const onSave = vi.fn(() => {
+      throw new CategoryColorSaveError();
+    });
+    const onSaveColors = vi.fn();
 
     render(
       <CategoriesDialog
         open
         categories={["Cash"]}
         onSave={onSave}
+        onSaveColors={onSaveColors}
         onClose={vi.fn()}
       />,
     );
@@ -457,23 +456,33 @@ describe("resume | finances | net-worth | CategoriesDialog", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(onSave).toHaveBeenLastCalledWith(
-      ["Savings"],
-      [{ name: "Savings", previousName: "Cash" }],
-      [],
-      {},
-    );
     expect(screen.getByRole("alert")).toHaveTextContent(
       "colors could not be saved",
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(onSave).toHaveBeenLastCalledWith(
-      ["Savings"],
-      [{ name: "Savings", previousName: "Savings" }],
-      [],
-      {},
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSaveColors).toHaveBeenCalledWith({});
+  });
+
+  it("shows the partial-save alert when emptying categories fails on colors", () => {
+    const onSave = vi.fn(() => {
+      throw new CategoryColorSaveError();
+    });
+    render(
+      <CategoriesDialog
+        open
+        categories={[]}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "remove category" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "colors could not be saved",
     );
   });
 

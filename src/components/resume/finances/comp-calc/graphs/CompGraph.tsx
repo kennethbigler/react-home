@@ -88,7 +88,7 @@ const CompChart = ({
         data={compChartData[SALARY]}
       />
       <SplineSeries
-        options={{ name: "Total", color: textColor }}
+        options={{ name: "Total", color: colors[TOTAL] }}
         data={compChartData[TOTAL]}
       />
       <SplineSeries
