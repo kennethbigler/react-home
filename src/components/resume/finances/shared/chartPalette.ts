@@ -13,19 +13,13 @@ import {
 import type { Theme } from "@mui/material/styles";
 import type { ExpenseEntryColor } from "@/apis/budget";
 
-/** Kept in sync with the budgeting sankey so income streams match. */
-export const stockColor = lightGreen[500];
-export const bonusColor = orange[500];
-export const salaryColor = blue[500];
-
 /**
- * Category palette shared by the net worth charts; the first entries match
- * the income stream colors above.
+ * Category palette shared by the net worth charts.
  */
 export const categoryChartColors: string[] = [
-  stockColor,
-  bonusColor,
-  salaryColor,
+  lightGreen[500],
+  orange[500],
+  blue[500],
   purple[500],
   teal[500],
   pink[500],

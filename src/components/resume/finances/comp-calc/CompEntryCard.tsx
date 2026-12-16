@@ -49,14 +49,24 @@ const CompEntryCard = ({
   onClick,
 }: CompEntryCardProps) => (
   <Grid
-    size={{
-      xs: 12,
-      md: 6,
-      lg: 4,
-      xl: 3,
-      xxl: compEntryCount > 4 ? 2 : undefined,
-      xxxl: compEntryCount > 6 ? 1 : undefined,
-    }}
+    size={
+      stockTick
+        ? {
+            xs: 12,
+            md: 6,
+            lg: 4,
+            xl: 3,
+            xxl: compEntryCount > 4 ? 2 : undefined,
+            xxxl: compEntryCount > 6 ? 1 : undefined,
+          }
+        : {
+            // Salary-only cards: about half the with-stock-grant footprint.
+            xs: 6,
+            md: 3,
+            lg: 2,
+            xxl: 1,
+          }
+    }
   >
     <Card sx={financeEntryCardSx}>
       <CardActionArea
