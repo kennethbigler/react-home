@@ -25,10 +25,11 @@ passes. Final contract 2♥.
 3♠ = limit raise (10–12, 4 trumps, invitational). Opener has ~15+ and accepts,
 bidding game.
 
-**1.3 — Forcing 1NT then preference**
+**1.3 — 1NT response, then preference**
 `1♥ – 1NT – 2♣ – 2♥`
-1NT forcing (6–12, no fit). Opener shows a second suit (clubs). Responder takes a
-preference to 2♥ with a doubleton heart and a minimum — back to the 5-2 fit.
+1NT is 6–9, no fit, NOT forcing (SAYC 2006). Opener, unbalanced, shows a second
+suit (clubs). Responder takes a preference to 2♥ with a doubleton heart and a
+minimum — back to the 5-2 fit.
 
 **1.4 — Reverse showing extras**
 `1♦ – 1♠ – 2♥ – 2NT`

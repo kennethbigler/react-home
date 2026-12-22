@@ -945,17 +945,18 @@ export function getResponseToDouble(
       !!oppSuitNamePP &&
       myOppLenPP >=
         Math.max(hand.spades, hand.hearts, hand.diamonds, hand.clubs);
-    if (
-      parseInt(opponentBid[0]) === 1 &&
-      myOppLenPP >= 5 &&
-      oppSuitIsMyLongest &&
-      hand.goodSuitQuality === true &&
-      hcp >= 8
-    ) {
+    const doubledLevelPP = parseInt(opponentBid[0]);
+    // At the 1-level the stack must be strong (they need only 7 tricks). At
+    // the 2-level 5+ trumps sitting over declarer plus 8+ HCP usually beats
+    // it — length matters more than honors there, so no quality test.
+    const stackQualifiesPP =
+      (doubledLevelPP === 1 && hand.goodSuitQuality === true) ||
+      doubledLevelPP === 2;
+    if (myOppLenPP >= 5 && oppSuitIsMyLongest && stackQualifiesPP && hcp >= 8) {
       return {
         bid: "Pass",
         category: "Penalty Pass — Convert the Takeout Double",
-        reasoning: `Partner's double asked you to bid — but with ${myOppLenPP} strong ${oppSuitNamePP} (their trump suit!) and ${hcp} HCP, the best contract is ${opponentBid} DOUBLED, defended. Pass to convert the takeout double to penalty: declarer's trumps sit badly and partner's double promises real values (near-opening strength, a king lighter if balancing) to supply the rest. Lead a TRUMP to cut their ruffs.`,
+        reasoning: `Partner's double asked you to bid — but with ${myOppLenPP} ${doubledLevelPP === 1 ? "strong " : ""}${oppSuitNamePP} (their trump suit!) and ${hcp} HCP, the best contract is ${opponentBid} DOUBLED, defended. Pass to convert the takeout double to penalty: declarer's trumps sit badly and partner's double promises real values (near-opening strength, a king lighter if balancing) to supply the rest. Lead a TRUMP to cut their ruffs.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `A stack in their ${oppSuitNamePP} — converting your double to penalty; defend and lead trumps.`,
         expectedResponses: [
@@ -1300,32 +1301,93 @@ export function getResponseToMichaels(
   };
 }
 
-export function getResponseToUnusual2NT(hand: Hand): BidRecommendation {
+export function getResponseToUnusual2NT(
+  hand: Hand,
+  /** The opening partner's 2NT jumped over (decides which two suits). */
+  overBid?: string,
+  oppCalls: (string | undefined)[] = [],
+): BidRecommendation {
   const analysis = analyzeHand(hand);
-  // Picking one of partner's two shown minors agrees a fit — value the
+  // Picking one of partner's two suits agrees a fit — value the
   // game-vs-partscore decision with short-suit support points.
   const supportTP = calcTPWithFit(hand);
-
-  // Partner showed clubs and diamonds (the two minors after a major opening)
-  if (hand.diamonds >= hand.clubs) {
-    return {
-      bid: supportTP >= 11 ? "5♦" : "3♦",
-      category: "Respond to Unusual 2NT (Prefer Diamonds)",
-      reasoning: `Partner showed 5+ clubs and 5+ diamonds. With ${hand.diamonds} diamonds${supportTP >= 11 ? " and game values, bid 5♦" : ", bid 3♦"}.`,
-      handAnalysis: analysis,
-      whatYourBidTellsPartner: "Prefer diamonds.",
-      expectedResponses: [],
-      confidence: "high",
-    };
-  }
-
+  // SAYC: "at least 5-5 in the lowest two unbid suits".
+  const shown: ("clubs" | "diamonds" | "hearts")[] =
+    overBid === "1♣"
+      ? ["diamonds", "hearts"]
+      : overBid === "1♦"
+        ? ["clubs", "hearts"]
+        : ["clubs", "diamonds"];
+  // Longer suit first; on a tie prefer the major (game is cheaper), then
+  // the higher minor.
+  const RANK = { clubs: 1, diamonds: 2, hearts: 3 } as const;
+  const pick = [...shown].sort((a, b) =>
+    hand[b] !== hand[a] ? hand[b] - hand[a] : RANK[b] - RANK[a],
+  )[0];
+  const sym = suitSymbol(pick);
+  const floorIdx = Math.max(
+    BID_ORDER.indexOf("2NT"),
+    ...oppCalls
+      .filter((b): b is string => isRealBid(b))
+      .map((b) => BID_ORDER.indexOf(b)),
+  );
+  const cheapest =
+    BID_ORDER.find((b, i) => i > floorIdx && b.endsWith(sym)) ?? `3${sym}`;
+  const game = pick === "hearts" ? `4${sym}` : `5${sym}`;
+  const bidGame =
+    supportTP >= 11 && BID_ORDER.indexOf(game) > BID_ORDER.indexOf(cheapest);
+  const bid = bidGame ? game : cheapest;
+  const pair = `${shown[0]} and ${shown[1]}`;
+  const name = pick.charAt(0).toUpperCase() + pick.slice(1);
   return {
-    bid: supportTP >= 11 ? "5♣" : "3♣",
-    category: "Respond to Unusual 2NT (Prefer Clubs)",
-    reasoning: `Partner showed 5+ clubs and 5+ diamonds. With more clubs${supportTP >= 11 ? " and game values" : ""}, bid clubs.`,
+    bid,
+    category: `Respond to Unusual 2NT (Prefer ${name})`,
+    reasoning: `Partner's Unusual 2NT${overBid ? ` over ${overBid}` : ""} shows 5+ ${pair} (the two lowest unbid suits). With ${hand[pick]} ${pick}${bidGame ? ` and game values (${supportTP} support points), bid ${bid}` : `, bid ${bid} — a simple preference, not encouraging`}.`,
     handAnalysis: analysis,
-    whatYourBidTellsPartner: "Prefer clubs.",
+    whatYourBidTellsPartner: bidGame
+      ? `Game in ${pick} — a fit and real values.`
+      : `I prefer ${pick} — nothing extra.`,
     expectedResponses: [],
     confidence: "high",
+  };
+}
+
+/**
+ * Partner's 2NT overcalled a weak two (or other 2-level bid): natural, about
+ * 15-18 balanced with their suit stopped. With game values (8+) bid 3NT,
+ * otherwise pass.
+ */
+export function getResponseToNatural2NTOvercall(
+  hand: Hand,
+  oppCalls: (string | undefined)[],
+): BidRecommendation {
+  const analysis = analyzeHand(hand);
+  const { hcp } = hand;
+  const floorIdx = Math.max(
+    BID_ORDER.indexOf("2NT"),
+    ...oppCalls
+      .filter((b): b is string => isRealBid(b))
+      .map((b) => BID_ORDER.indexOf(b)),
+  );
+  if (hcp >= 8 && floorIdx < BID_ORDER.indexOf("3NT")) {
+    return {
+      bid: "3NT",
+      category: "Raise Partner's Natural 2NT Overcall to Game",
+      reasoning: `Partner's 2NT over a weak two is NATURAL — about 15-18 balanced with their suit stopped (not Unusual 2NT). With ${hcp} HCP your side has game values: bid 3NT.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner:
+        "Enough values for game opposite your strong 2NT.",
+      expectedResponses: [],
+      confidence: "medium",
+    };
+  }
+  return {
+    bid: "Pass",
+    category: "Pass Partner's Natural 2NT Overcall",
+    reasoning: `Partner's 2NT over a weak two is NATURAL — about 15-18 balanced with their suit stopped (not Unusual 2NT, which needs a jump over a 1-level opening). With ${hcp} HCP there is no game opposite; pass.`,
+    handAnalysis: analysis,
+    whatYourBidTellsPartner: "Not enough for game.",
+    expectedResponses: [],
+    confidence: "medium",
   };
 }

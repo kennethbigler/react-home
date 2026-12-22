@@ -53,7 +53,7 @@ forcing, `NF`=non-forcing, `GF`=game-forcing, `INV`=invitational.
 | 2M (single raise) | simple raise | 6–10 | 3+ | NF |
 | 3M (jump raise = limit) | invitational | 10–12 | 4+ | NF/INV |
 | 4M (direct game) | weak/shapely preempt | <10 | 5+ | NF |
-| 1NT | catch-all | 6–12 | <3 | **F one round** (semi-F variant) |
+| 1NT | no fit, no 1♠ bid | 6–9 | <3 | **NF** (2006 booklet; forcing 6–12 is 2/1 GF) |
 | 2NT (Jacoby) | GF raise | 13+ | 4+ | **GF** |
 | 3♠/4♣/4♦ etc (splinter) | GF raise + shortness | 11–14 | 4+ | **GF** |
 | new suit 1-level (1♥-1♠) | natural | 6+ | 4+ | **F** |

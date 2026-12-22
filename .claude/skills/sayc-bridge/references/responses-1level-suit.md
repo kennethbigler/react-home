@@ -10,7 +10,7 @@ forcing; you almost always bid with 6+ HCP. With 0–5 you pass.
 4. New suit at the 1 level
 5. New suit at the 2 level (2/1)
 6. Notrump responses (1NT / 2NT / 3NT)
-7. The forcing/semi-forcing 1NT
+7. The 1NT response (6–9, NOT forcing in SAYC)
 8. Jacoby 2NT (forcing major raise)
 9. Splinter bids
 10. Bergen raises (variant)
@@ -67,42 +67,47 @@ Count **support points** (HCP + shortness) once the fit is found:
   full game force in a "2/1 GF" system; SAYC's default is 10+ and forcing one
   round, *not* an absolute game force). The suit is 4+ (usually 5+ if a minor
   over a major).
-- You may not bid a new suit at the 2 level on a weak hand — use the forcing 1NT
-  instead (§7).
+- You may not bid a new suit at the 2 level on a weak hand — use 1NT (6–9)
+  instead (§7). Conversely a 10–12 hand without a fit must bid a 2/1 new suit,
+  because 1NT would understate it.
 
 ## 6. Notrump responses
 | Response | Meaning |
 |----------|---------|
 | 1NT (over 1 of a suit) | 6–10 HCP, no fit, no biddable new suit — see §7 re: forcing |
-| 2NT | Natural 13–15 (if not playing Jacoby) / **Jacoby 2NT** when playing it over a major |
-| 3NT | 16–17 balanced (variant: some play 13–15 here and 2NT as the limit raise) |
+| 2NT | Over a minor: natural 13–15, **game forcing** (2006 booklet). Over a major: **Jacoby 2NT** |
+| 3NT | Over a major: 15–17 balanced with 2-card support (2006 booklet). Over a minor: 16–18 balanced. |
 
 Over a **major**, 2NT is reserved for **Jacoby 2NT** (game-forcing raise), so a
 natural balanced game-going hand without a fit must find another route (jump in
 NT or bid a suit then NT). Over a **minor**, 2NT is natural and invitational/
 game-forcing per partnership style.
 
-## 7. The forcing (or semi-forcing) 1NT response — over a MAJOR
-- After 1♥ or 1♠, a 1NT response is **forcing for one round** (SAYC default;
-  "semi-forcing" is the common variant where opener may pass with a dead 5-3-3-2
-  minimum).
-- It shows **6–12 HCP** with no fit and is a catch-all (it can contain an
-  invitational hand, a weak hand, or a hand with a long minor it will bid next).
-- Opener must rebid (if forcing): show a second suit, rebid the major with 6,
-  or bid a minor on 3 if necessary. Responder then clarifies.
-- Over a **minor** opening, 1NT is natural and **non-forcing** (6–10).
+## 7. The 1NT response — over a MAJOR
+- ACBL SAYC booklet (rev. 2006): "1NT = 6–9 points, denies four spades or three
+  hearts. NOT forcing." (Pre-2006 booklets said 6–10.)
+- Opener **passes** with a balanced minimum; otherwise rebids naturally (second
+  suit, 6-card major, jump with 19–21).
+- 10–12 with no fit: bid a **2/1 new suit** (10+, 4+ cards; 2♥ over 1♠ shows 5+),
+  then show the strength (e.g. 2NT with balanced 11–12) next round.
+- ⚠️ The **forcing / semi-forcing 1NT (6–12)** is a **2/1 Game Force** treatment,
+  not SAYC. Only use it if the partnership's card says so.
+- Over a **minor** opening, 1NT is natural and **non-forcing** (6–10; 6–9 in
+  the 2006 booklet's major-suit wording).
 
 ## 8. Jacoby 2NT (1♥/1♠ – 2NT)
 - A game-forcing raise: **4+ trump support, 13+ points, balanced-ish** (no
   singleton — with shortness use a splinter instead).
 - Asks opener to describe slam interest:
   - **New suit at the 3 level** = a singleton/void in that suit (shortness).
-  - **3 of the agreed major** = a strong, balanced minimum interested in slam.
+  - **3 of the agreed major** = 18+, no shortness — real slam interest (SAYC booklet).
   - **4 of the agreed major** = a minimum with no slam interest, signoff.
   - **New suit at the 4 level** = a strong 5-card side suit (second suit), slam
     interest.
-  - **3NT** = ~15–17 balanced, no shortness, mild slam interest (variant
-    orderings exist; the key split is "shortness vs minimum vs extras").
+  - **3NT** = 15–17, no shortness (SAYC booklet). Ladder: 4M minimum,
+    3NT 15–17, 3M 18+.
+- Jacoby is OFF in competition: after a takeout double, 2NT is **Jordan**
+  (limit raise or better).
 
 ## 9. Splinter bids
 - A **double jump** in a new suit agreeing partner's major shows a game-forcing

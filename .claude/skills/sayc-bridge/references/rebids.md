@@ -59,7 +59,7 @@ After 1-of-a-suit and a response, opener's rebid shows one of:
   Stronger than a reverse; sets up a force.
 
 ## 5. Responder's rebids
-Responder's second bid clarifies the 6–12 vs 13+ question opener is asking.
+Responder's second bid clarifies the minimum (6–9) / invitational (10–12) / game (13+) question opener is asking.
 - **Preference / simple rebid (e.g. back to opener's first suit):** minimum
   (6–9), no game interest.
 - **Invitational jump (e.g. 1♥–1♠–2♣–... 3♣, or jump in own suit):** ~10–12.

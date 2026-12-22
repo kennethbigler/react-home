@@ -39,7 +39,7 @@ as authoritative for this domain.
    `references/app-audit.md` **first**, then use the other references to judge
    each call. Do not invent a separate audit process.
 4. State the **SAYC default** clearly. Where a treatment has competing popular
-   variants (weak-2 ranges, forcing vs semi-forcing NT, Blackwood vs RKC 1430
+   variants (weak-2 ranges, 1M–1NT non-forcing 6–9 in SAYC vs forcing in 2/1, Blackwood vs RKC 1430
    vs 0314), name the default and briefly note the major alternative so you can
    adapt to a different convention card.
 5. Always show your reasoning in terms of **HCP + distribution, fit, and the
@@ -53,7 +53,7 @@ as authoritative for this domain.
 | `references/app-audit.md` | Auditing/fixing react-home Bid Advisor: sim-audit, seat-by-seat loop, explanation panels, i-icon meanings, pass criteria |
 | `references/hand-evaluation.md` | HCP, distribution points, Rule of 20/15/22, quick tricks, losing-trick count, re-evaluation after a fit |
 | `references/opening-bids.md` | All opening bids: 1-of-a-suit, 1NT/2NT/3NT, strong 2♣, weak 2s, preempts, 3rd/4th seat openings, choosing between suits |
-| `references/responses-1level-suit.md` | Responding to 1♣/1♦/1♥/1♠: raises, new suits, NT responses, forcing 1NT, limit/jump raises, Jacoby 2NT, splinters, Bergen raises |
+| `references/responses-1level-suit.md` | Responding to 1♣/1♦/1♥/1♠: raises, new suits, NT responses (1M–1NT = 6–9 NF), limit/jump raises, Jacoby 2NT, splinters, Bergen raises |
 | `references/responses-notrump.md` | Responding to 1NT/2NT/3NT: Stayman, Jacoby & Texas transfers, 4-suit transfers, Smolen, quantitative raises, Gerber |
 | `references/rebids.md` | Opener's and responder's rebids, reverses, jump shifts, fourth-suit forcing, new minor forcing, sequences to game |
 | `references/slam-bidding.md` | Blackwood, RKC Blackwood (1430 / 0314), Gerber, control/cue bids, Grand Slam Force, quantitative slam tries, when to drive slam |

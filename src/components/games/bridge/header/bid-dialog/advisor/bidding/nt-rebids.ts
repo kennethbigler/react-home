@@ -519,6 +519,29 @@ export function getRebidAfterNT(
   const analysis = analyzeHand(hand);
   const { hcp } = hand;
 
+  // ── 2NT – 3♣ (Stayman) – (overcall): with 4+ cards in their suit, double
+  // for penalty (partner has values; I sit over the overcaller).
+  if (
+    myNTBid === "2NT" &&
+    partnerResponse === "3♣" &&
+    oppFloorBid &&
+    isRealBid(oppFloorBid) &&
+    BID_ORDER.indexOf(oppFloorBid) > BID_ORDER.indexOf("3♣")
+  ) {
+    const oppSuit2 = suitFromBid(oppFloorBid);
+    if (oppSuit2 && hand[oppSuit2] >= 4) {
+      return {
+        bid: "Double",
+        category: "Penalty Double of the Overcall (Length in Their Suit)",
+        reasoning: `The opponents overcalled ${oppFloorBid} over partner's Stayman. With ${hand[oppSuit2]} ${oppSuit2} and a 20-21 point hand sitting over the overcaller, DOUBLE for penalty.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Length and strength in their ${oppSuit2} — penalty.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+
   // ── Over MY 2NT opening (uncontested), 3♦/3♥ are JACOBY TRANSFERS and 3♣
   // is Stayman — never natural forcing suits.
   if (!interference && myNTBid === "2NT") {
@@ -747,7 +770,29 @@ export function getRebidAfterNT(
           )!,
         )
         .sort((a, b) => BID_ORDER.indexOf(a) - BID_ORDER.indexOf(b))[0];
-      if (liftedAns && hcp >= 17 && parseInt(liftedAns[0]) <= 3) {
+      // 4+ cards in THEIR overcall suit (sitting over the overcaller):
+      // double for penalty — the classic "stolen bid" punishment.
+      const oppSuitSO = suitFromBid(oppFloorBid);
+      if (oppSuitSO && hand[oppSuitSO] >= 4 && parseInt(oppFloorBid[0]) <= 3) {
+        return {
+          bid: "Double",
+          category: "Penalty Double of the Overcall (Length in Their Suit)",
+          reasoning: `The opponents overcalled ${oppFloorBid} over partner's Stayman. With ${hand[oppSuitSO]} cards in ${oppSuitSO} you are sitting over the overcaller with their suit: DOUBLE for penalty. Partner has values (Stayman), so this should go down.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `Length and strength in their ${oppSuitSO} — penalty.`,
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
+      // A spade answer still available at the 2-level (over 2♦/2♥) is NOT
+      // lifted — make it with any 1NT opening.
+      const sameLevelSpades =
+        has4Spades && BID_ORDER.indexOf("2♠") > BID_ORDER.indexOf(oppFloorBid);
+      if (
+        liftedAns &&
+        (hcp >= 17 || (sameLevelSpades && liftedAns === "2♠")) &&
+        parseInt(liftedAns[0]) <= 3
+      ) {
         return {
           bid: liftedAns,
           category: "Stayman Answer Lifted Over the Interference (Maximum)",

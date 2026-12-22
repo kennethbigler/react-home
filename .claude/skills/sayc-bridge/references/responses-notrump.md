@@ -125,3 +125,12 @@ Common SAYC add-on; flag as a variant since pure SAYC just plays 2♠ as natural
   4NT = quantitative.
 - After **2♣–2♦–2NT** (22–24 balanced), treat exactly like a 2NT opening:
   Stayman and transfers are on.
+
+## 11. Interference over our 1NT (SAYC booklet)
+- **They double:** all conventions stay ON — 2♣ is Stayman, 2♦/2♥ are
+  transfers.
+- **They overcall:** Stayman and transfers are OFF; bids are natural, except a
+  cuebid of their suit = game-forcing Stayman substitute. No Lebensohl in SAYC.
+- **Opener after Stayman is overcalled:** double with 4+ good cards in their
+  suit (penalty); a major answer still available at the same level is made.
+- After **2♣–2♦–3NT** (25–27), systems are on: 4♦/4♥ transfer to ♥/♠.

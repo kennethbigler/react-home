@@ -65,6 +65,23 @@ SIM_SEEDS=100,101,102 SIM_OUT=/tmp/bridge-sim.txt npm run test:no-watch -- \
 - Prefer fixing engine bugs so `sim-audit` stays green; don’t weaken its
   legality checks to silence failures.
 
+## saycbridge corpus (known-answer regression)
+
+`advisor/saycbridge/saycbridge-corpus.test.ts` runs ~919 hand + auction →
+expected-call cases from saycbridge (BSD-3). Every case must match, or be
+listed in `saycbridge-divergences.json` with a verdict:
+
+| Verdict | Meaning |
+|---------|---------|
+| `ENGINE_GAP` | Advisor is wrong — fix the engine, then delete the entry |
+| `UPSTREAM_DEBATABLE` / `UPSTREAM_WRONG` | Advisor's call is acceptable per SAYC |
+| `NEEDS_CARD_DETAIL` | Needs exact cards the advisor deliberately doesn't ask for |
+
+- The test fails when a listed case starts passing — delete its entry.
+- `npm run fetch-saycbridge-tests` refreshes the corpus (deploy runs it too).
+  New hands that fail must be fixed or triaged into the divergences file.
+- Hand strings are `clubs.diamonds.hearts.spades`; dealer is North.
+
 ## Manual / UI audit loop (when copy or UI state matters)
 
 Use the Bid Advisor as each seat in turn (or drive the same APIs the UI uses).

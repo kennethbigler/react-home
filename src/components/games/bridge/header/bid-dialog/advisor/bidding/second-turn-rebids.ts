@@ -3,6 +3,8 @@ import {
   analyzeHand,
   calcTPWithFit,
   hasVoid,
+  SUIT_NAMES,
+  type SuitName,
   suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
@@ -152,6 +154,30 @@ export function getRespondToPartnerInvitation(
     };
   }
 
+  // With a singleton or void in partner's suit there is no fit: shortness
+  // in THEIR suit is no asset. Judge on HCP — 3NT with real extras, else pass.
+  if (supportCount <= 1) {
+    if (hand.hcp >= 16 && !partnerWasOvercaller) {
+      return {
+        bid: "3NT",
+        category: "Decline the Suit, Offer 3NT (No Fit, Extras)",
+        reasoning: `Partner's ${partnerInviteBid} invites game in ${invitedSuit}, but with ${supportCount === 0 ? "a void" : "a singleton"} there is no fit — shortness in partner's suit is a liability, not ruffing value. With ${hand.hcp} HCP you have game values: bid 3NT.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Game values, no fit for your suit.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    return {
+      bid: "Pass",
+      category: "Decline the Invitation (No Fit)",
+      reasoning: `Partner's ${partnerInviteBid} invites game in ${invitedSuit}, but with ${supportCount === 0 ? "a void" : "a singleton"} and ${hand.hcp} HCP there is no fit and no extra: pass.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: "No fit, no extras.",
+      expectedResponses: [],
+      confidence: "medium",
+    };
+  }
   // Maximum opener (16+ support points): accept the invitation, bid game
   if (fitTP >= 16) {
     return {
@@ -240,6 +266,101 @@ export function getOvercallerRebid(
     };
   }
 
+  // ── After my MICHAELS cue over a MAJOR (other major + unknown minor),
+  // partner's 3♣/4♣ is PASS-OR-CORRECT: with diamonds as my minor, correct.
+  {
+    const myFirstPC = context.myFirstBid;
+    const openPC = context.lhoBid;
+    const michaelsOverMajor =
+      !!myFirstPC &&
+      !!openPC &&
+      /^[23][♥♠]$/.test(myFirstPC) &&
+      /^[12][♥♠]$/.test(openPC) &&
+      myFirstPC.slice(1) === openPC.slice(1);
+    const pb = context.partnerBid;
+    if (
+      michaelsOverMajor &&
+      (pb === "3♣" || pb === "4♣") &&
+      hand.diamonds >= 5 &&
+      hand.clubs <= 2
+    ) {
+      const correct = `${pb[0]}♦`;
+      return {
+        bid: correct,
+        category: "Correct Partner's Pass-or-Correct to Diamonds",
+        reasoning: `Your Michaels showed the other major plus an UNKNOWN minor. Partner's ${pb} is pass-or-correct ("play clubs if that's your minor"). Your minor is diamonds, so correct to ${correct}.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "My minor is diamonds.",
+        expectedResponses: [],
+        confidence: "high",
+      };
+    }
+  }
+
+  // ── My WEAK JUMP OVERCALL and partner's 2NT: a FORCING feature ask (like
+  // over a weak two). Minimum → rebid the suit; maximum (9+) → show a
+  // 4-card side suit (or bid 3NT with nothing to show).
+  {
+    const myFirstWJ = context.myFirstBid;
+    const openWJ = context.lhoBid;
+    if (
+      myFirstWJ &&
+      openWJ &&
+      /^1[♣♦♥♠]$/.test(openWJ) &&
+      /^2[♦♥♠]$/.test(myFirstWJ) &&
+      context.myPreviousBid === myFirstWJ &&
+      context.partnerBid === "2NT" &&
+      // it was a JUMP: the 1-level was available for my suit
+      BID_ORDER.indexOf(`1${myFirstWJ.slice(1)}`) > BID_ORDER.indexOf(openWJ)
+    ) {
+      const mySuitWJ = suitFromBid(myFirstWJ)!;
+      const side = SUIT_NAMES.find(
+        (n) => n !== mySuitWJ && n !== suitFromBid(openWJ) && hand[n] >= 4,
+      );
+      const bid =
+        hand.hcp >= 9
+          ? side
+            ? `3${suitSymbol(side)}`
+            : "3NT"
+          : `3${myFirstWJ.slice(1)}`;
+      return {
+        bid,
+        category: "Answer the 2NT Feature Ask After a Weak Jump Overcall",
+        reasoning: `Partner's 2NT over your weak jump overcall is a FORCING ask, like over a weak two. ${hand.hcp >= 9 ? `With a maximum (${hand.hcp} HCP) ${side ? `show your 4-card ${side}: ${bid}` : "and nothing else to show, bid 3NT"}.` : `With a minimum, rebid your suit: ${bid}.`}`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner:
+          hand.hcp >= 9
+            ? "Maximum weak jump overcall."
+            : "Minimum — nothing extra.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+
+  // ── My CAPPELLETTI 2♥/2♠ (major + a minor) and partner asked 2NT: name
+  // the minor at the 3-level.
+  {
+    const myFirstCA = context.myFirstBid;
+    if (
+      (myFirstCA === "2♥" || myFirstCA === "2♠") &&
+      context.myPreviousBid === myFirstCA &&
+      context.partnerBid === "2NT" &&
+      context.lhoBid === "1NT"
+    ) {
+      const minorCA = hand.diamonds > hand.clubs ? "♦" : "♣";
+      return {
+        bid: `3${minorCA}`,
+        category: "Answer Partner's Cappelletti Minor Ask",
+        reasoning: `Your ${myFirstCA} was Cappelletti (a major plus a minor). Partner's 2NT asks which minor — answer 3${minorCA}.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `My minor is ${minorCA === "♦" ? "diamonds" : "clubs"}.`,
+        expectedResponses: [],
+        confidence: "high",
+      };
+    }
+  }
+
   // ── My overcall was a MICHAELS CUEBID and partner asked 2NT for the minor —
   // that ask is ARTIFICIAL and FORCING: answer 3♣/3♦, never pass it out.
   {
@@ -259,7 +380,8 @@ export function getOvercallerRebid(
       context.myPreviousBid === myFirst
     ) {
       const minorName = hand.diamonds >= hand.clubs ? "diamonds" : "clubs";
-      const minorAnswer = `3${suitSymbol(minorName)}`;
+      // A maximum (16+) Michaels jumps in the minor.
+      const minorAnswer = `${hand.hcp >= 16 ? 4 : 3}${suitSymbol(minorName)}`;
       return {
         bid: minorAnswer,
         category: "Answer the Michaels Minor Ask",
@@ -742,6 +864,60 @@ export function getResponderRebid(
   const analysis = analyzeHand(hand);
   const { tp } = analysis;
 
+  // ── After my 2-over-1 (10+), opener's NEW SUIT below game is forcing
+  // (SAYC: responder promised to bid again). Never pass: rebid a 6-card
+  // suit, give 3-card preference to opener's first suit, raise the new suit
+  // with 4, else bid notrump.
+  {
+    const mine = context.myPreviousBid;
+    const open = context.partnerFirstBid;
+    const pNow = context.partnerBid;
+    if (
+      mine &&
+      open &&
+      pNow &&
+      /^1[♥♠]$/.test(open) &&
+      /^2[♣♦♥]$/.test(mine) &&
+      isRealBid(pNow) &&
+      /^[23][♣♦♥♠]$/.test(pNow) &&
+      pNow.slice(1) !== open.slice(1) &&
+      pNow.slice(1) !== mine.slice(1) &&
+      !isRealBid(context.lhoBid) &&
+      !isRealBid(context.rhoBid)
+    ) {
+      const mySuit = suitFromBid(mine)!;
+      const openSuit = suitFromBid(open)!;
+      const newSuit = suitFromBid(pNow)!;
+      const idx = BID_ORDER.indexOf(pNow);
+      const cheapest = (sym: string) =>
+        BID_ORDER.find((b, i) => i > idx && b.endsWith(sym))!;
+      let bid: string;
+      let why: string;
+      if (hand[mySuit] >= 6) {
+        bid = cheapest(mine.slice(1));
+        why = `rebid your ${hand[mySuit]}-card ${mySuit}`;
+      } else if (hand[openSuit] >= 3) {
+        bid = cheapest(open.slice(1));
+        why = `show 3-card support for partner's ${openSuit}`;
+      } else if (hand[newSuit] >= 4) {
+        bid = cheapest(pNow.slice(1));
+        why = `raise partner's ${newSuit} with 4-card support`;
+      } else {
+        bid = cheapest("NT");
+        why = "bid notrump — no fit and no long suit to show";
+      }
+      return {
+        bid,
+        category: "Answer Opener's Forcing New Suit (After 2-Over-1)",
+        reasoning: `Your 2-over-1 promised 10+ and another bid, so opener's ${pNow} is FORCING — passing could strand the partnership below game. With ${hand.hcp} HCP, ${why}: ${bid}.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Still describing — ${why}.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+
   // ── My previous bid was a WEAK natural ESCAPE over interference with
   // partner's 1NT opening (0-7) — the hand is already limited; bidding on
   // (especially game!) would count the same nothing twice.
@@ -1040,7 +1216,9 @@ export function getResponderRebid(
     if (partnerLatest === "1NT") return 12; // 12-14 balanced
     if (partnerLatest === "2NT") return oneNTWasAvailable ? 18 : 12;
     if (partnerLatest === "3NT")
-      return oneNTWasAvailable || twoNTWasAvailable ? 18 : 12;
+      return (oneNTWasAvailable || twoNTWasAvailable) && myRespLvl < 3
+        ? 18
+        : 12;
     const lvl = parseInt(partnerLatest[0]);
     // A 3-level rebid/raise shows 16+ only when it was a JUMP — if opponent
     // interference (or my own response) had already pushed the auction past
@@ -1056,6 +1234,26 @@ export function getResponderRebid(
       return cheapestOf(pLatestSuit) === partnerLatest ? 12 : 16; // jump rebid only if a jump
     if (pLatestSuit && mySuit && pLatestSuit === mySuit && lvl >= 3)
       return cheapestOf(pLatestSuit) === partnerLatest ? 12 : 16; // jump raise only if a jump
+    // A REVERSE (new higher-ranking suit at the 2-level over my 1-level
+    // response) promises 17+.
+    const RANK_OM: Record<string, number> = {
+      clubs: 1,
+      diamonds: 2,
+      hearts: 3,
+      spades: 4,
+    };
+    if (
+      pLatestSuit &&
+      pFirstSuit &&
+      pLatestSuit !== pFirstSuit &&
+      pLatestSuit !== mySuit &&
+      lvl === 2 &&
+      myRespLvl === 1 &&
+      /^1[♣♦♥♠]$/.test(partnerFirst ?? "") &&
+      (RANK_OM[pLatestSuit] ?? 0) > (RANK_OM[pFirstSuit] ?? 0) &&
+      maxOppIdx < 0
+    )
+      return 17;
     return 12; // minimum rebid / simple raise / new suit
   })();
 
@@ -1153,6 +1351,57 @@ export function getResponderRebid(
         { partnerBid: "6NT", meaning: "Maximum — accepting the slam invite" },
       ],
       confidence: "high",
+    };
+  }
+
+  // ── Minimum responder (≤8 HCP) facing opener's REVERSE (17+, forcing one
+  // round): make the cheapest descriptive call — rebid a 5+ card suit, give
+  // 3-card preference to opener's first suit, else 2NT. Never pass.
+  if (
+    openerMin === 17 &&
+    hand.hcp <= 8 &&
+    mySuit &&
+    pFirstSuit &&
+    pLatestSuit
+  ) {
+    const mine5 =
+      hand[mySuit] >= 5 ? cheapestIn(suitSymbol(mySuit)) : undefined;
+    const pref =
+      hand[pFirstSuit] >= 3 ? cheapestIn(suitSymbol(pFirstSuit)) : undefined;
+    const bid = mine5 ?? pref ?? cheapestIn("NT");
+    if (bid && parseInt(bid[0]) <= 3) {
+      return {
+        bid,
+        category: "Minimum Answer to Opener's Reverse",
+        reasoning: `Partner's reverse (${partnerLatest}) shows 17+ and is forcing for one round. With only ${hand.hcp} HCP make the cheapest descriptive call: ${mine5 ? `rebid your ${hand[mySuit]}-card ${mySuit}` : pref ? `give preference to partner's ${pFirstSuit}` : "bid 2NT"} (${bid}) — it shows a minimum.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner:
+          "Minimum response — no game interest on my own.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+
+  // ── 2♣–2♦–3NT (25-27): systems ON — with a 6+ card major, transfer at
+  // the 4-level (4♦ → hearts, 4♥ → spades) so the strong hand declares.
+  if (
+    partnerFirst === "2♣" &&
+    partnerLatest === "3NT" &&
+    myBid === "2♦" &&
+    (hand.hearts >= 6 || hand.spades >= 6)
+  ) {
+    const toSpades = hand.spades >= 6 && hand.spades >= hand.hearts;
+    const bid = toSpades ? "4♥" : "4♦";
+    const major = toSpades ? "spades" : "hearts";
+    return {
+      bid,
+      category: `Transfer to ${toSpades ? "4♠" : "4♥"} Over Partner's 3NT`,
+      reasoning: `Partner's 3NT after 2♣-2♦ shows 25-27 balanced, and systems are on. With ${hand[major]} ${major}, transfer: ${bid} asks partner to bid 4${toSpades ? "♠" : "♥"}, so the strong hand declares the major game.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: `6+ ${major} — transfer; please bid 4 of my major.`,
+      expectedResponses: [],
+      confidence: "medium",
     };
   }
 
@@ -1254,15 +1503,38 @@ export function getResponderRebid(
         confidence: "medium",
       };
     }
-    return {
-      bid: "6NT",
-      category: "Slam in NT (33+ Combined, No Fit)",
-      reasoning: `Partner's rebid shows at least ${openerMin} points; with your ${tp} TP the combined ${combined}+ reaches the small-slam threshold (33). With no suit fit, bid 6NT directly.`,
-      handAnalysis: analysis,
-      whatYourBidTellsPartner: "Enough combined strength for 6NT (33+ points).",
-      expectedResponses: [],
-      confidence: "medium",
-    };
+    // Notrump slams are about HIGH CARDS: long-suit points don't count.
+    // Short of 33 on HCP but there if partner is maximum: quantitative 4NT.
+    if (
+      hand.hcp + openerMin < 33 &&
+      ntOpenMax !== undefined &&
+      partnerBidOnlyNT &&
+      hand.hcp + ntOpenMax >= 33
+    ) {
+      return {
+        bid: "4NT",
+        category: "Quantitative 4NT (Slam Only If Partner Is Maximum)",
+        reasoning: `Partner's notrump shows a range topping out at ${ntOpenMax}. With your ${hand.hcp} HCP slam (33 high-card points) is there only if partner is near the top — bid a QUANTITATIVE 4NT (not Blackwood: no suit is agreed). Partner bids 6NT with a maximum, passes with a minimum.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Inviting 6NT — bid it with a maximum.",
+        expectedResponses: [
+          { partnerBid: "Pass", meaning: "Minimum" },
+          { partnerBid: "6NT", meaning: "Maximum" },
+        ],
+        confidence: "medium",
+      };
+    }
+    if (hand.hcp + openerMin >= 33)
+      return {
+        bid: "6NT",
+        category: "Slam in NT (33+ Combined, No Fit)",
+        reasoning: `Partner's rebid shows at least ${openerMin} points; with your ${tp} TP the combined ${combined}+ reaches the small-slam threshold (33). With no suit fit, bid 6NT directly.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner:
+          "Enough combined strength for 6NT (33+ points).",
+        expectedResponses: [],
+        confidence: "medium",
+      };
   }
 
   // ── Partner is ALREADY at (or above) game — accept it whatever the count:
@@ -1343,6 +1615,113 @@ export function getResponderRebid(
         confidence: "high",
       };
     }
+    // A 6+ card major opposite opener's NT rebid (2+ cards) is an 8-card
+    // fit: play 4M, not 3NT.
+    const longMajorRR = (["spades", "hearts"] as const).find(
+      (m) => mySuit === m && hand[m] >= 6,
+    );
+    const g4 = longMajorRR ? `4${suitSymbol(longMajorRR)}` : undefined;
+    if (
+      longMajorRR &&
+      g4 &&
+      partnerLatest?.endsWith("NT") &&
+      BID_ORDER.indexOf(g4) > floorIdx
+    ) {
+      return {
+        bid: g4,
+        category: "Bid the Major Game (6-Card Suit Opposite NT)",
+        reasoning: `Partner's notrump rebid promises at least 2 ${longMajorRR}, so your ${hand[longMajorRR]}-card suit makes an 8-card fit. With game values, ${g4} is the better game than 3NT.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Game in my long ${longMajorRR} — to play.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    // Partner opened a MAJOR and I hold 3+ of it: the 5-3 major fit beats
+    // 3NT even when partner raised my minor.
+    const openMajorRR =
+      pFirstSuit === "hearts" || pFirstSuit === "spades"
+        ? pFirstSuit
+        : undefined;
+    const g4m = openMajorRR ? `4${suitSymbol(openMajorRR)}` : undefined;
+    if (
+      openMajorRR &&
+      g4m &&
+      hand[openMajorRR] >= 3 &&
+      BID_ORDER.indexOf(g4m) > floorIdx
+    ) {
+      return {
+        bid: g4m,
+        category: "Bid the Major Game (5-3 Fit)",
+        reasoning: `Partner opened 1${suitSymbol(openMajorRR)} (5+ cards) and you hold ${hand[openMajorRR]}: an 8-card major fit. With game values bid ${g4m} rather than 3NT.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Game in your ${openMajorRR} — to play.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    // Shortness in a suit nobody has shown makes 3NT a poor game: explore.
+    // The only unbid suit → fourth-suit forcing (cheapest, game-forcing);
+    // otherwise show my best side suit, jumping when the cheap call would
+    // be a non-forcing lower-ranking new suit.
+    {
+      const shown = new Set<string>(
+        [mySuit, pFirstSuit, pLatestSuit].filter((x): x is SuitName => !!x),
+      );
+      const unbid = SUIT_NAMES.filter((n) => !shown.has(n));
+      const shortUnbid = unbid.some((n) => hand[n] <= 1);
+      const shortInPartner =
+        !!pLatestSuit &&
+        ((pLatestSuit === pFirstSuit && hand[pLatestSuit] === 0) ||
+          // a singleton in partner's SECOND suit (4+) argues against 3NT too
+          (pLatestSuit !== pFirstSuit &&
+            !partnerLatest?.endsWith("NT") &&
+            hand[pLatestSuit] <= 1));
+      if (shortUnbid || shortInPartner) {
+        let bid: string | undefined;
+        let why = "";
+        if (unbid.length === 1) {
+          bid = cheapestIn(suitSymbol(unbid[0]));
+          why = `bid the fourth suit (${bid}) — artificial and game-forcing — to find the right game`;
+        } else {
+          // Longest first; with equal length bid up the line (lower first).
+          const side = unbid
+            .filter((n) => hand[n] >= 4)
+            .sort((a, b) =>
+              hand[b] !== hand[a]
+                ? hand[b] - hand[a]
+                : SUIT_NAMES.indexOf(b) - SUIT_NAMES.indexOf(a),
+            )[0];
+          if (side) {
+            const cheap = cheapestIn(suitSymbol(side));
+            const RANK: Record<string, number> = {
+              clubs: 1,
+              diamonds: 2,
+              hearts: 3,
+              spades: 4,
+            };
+            const reverse = !!mySuit && (RANK[side] ?? 0) > (RANK[mySuit] ?? 0);
+            bid =
+              cheap && cheap[0] === "2" && !reverse
+                ? `3${suitSymbol(side)}`
+                : cheap;
+            why = `show your ${hand[side]}-card ${side} with ${bid} (game-forcing) so partner can help choose the game`;
+          }
+        }
+        if (bid && parseInt(bid[0]) <= 3) {
+          return {
+            bid,
+            category: "Explore for the Best Game (Shortness — Not 3NT)",
+            reasoning: `You have game values, but a singleton or void in a suit nobody has shown makes 3NT risky. Instead, ${why}.`,
+            handAnalysis: analysis,
+            whatYourBidTellsPartner:
+              "Game-forcing — describe your hand; I have shortness somewhere.",
+            expectedResponses: [],
+            confidence: "medium",
+          };
+        }
+      }
+    }
     const fiveCardMajorRR =
       hand.hearts >= 5 ? "hearts" : hand.spades >= 5 ? "spades" : undefined;
     return {
@@ -1355,6 +1734,31 @@ export function getResponderRebid(
       expectedResponses: [],
       confidence: "medium",
     };
+  }
+
+  // ── A 4-card spade suit still biddable at the 1-LEVEL (e.g. 1♣-1♦-1♥-1♠)
+  // is natural — show it before any preference or notrump.
+  {
+    const oneSpade = cheapestIn("♠");
+    if (
+      oneSpade === "1♠" &&
+      hand.spades >= 4 &&
+      mySuit !== "spades" &&
+      pFirstSuit !== "spades" &&
+      pLatestSuit !== "spades" &&
+      hand.hcp >= 6 &&
+      combined < 25
+    ) {
+      return {
+        bid: "1♠",
+        category: "Natural 1♠ (Fourth Suit at the 1-Level)",
+        reasoning: `With 4 spades, bid 1♠: at the 1-level the fourth suit is NATURAL (fourth-suit forcing starts at the 2-level). It may find a 4-4 spade fit, and it is cheaper than any preference.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "4+ spades, 6+ pts.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
   }
 
   // ── Invitational zone (23-24 combined) ──
@@ -1435,10 +1839,60 @@ export function getResponderRebid(
         };
       }
     }
+    // Prefer a descriptive suit invite over 2NT: jump-rebid a 6-card suit,
+    // or raise opener's second suit with 4-card support.
+    {
+      const myCheap = mySuit ? cheapestIn(suitSymbol(mySuit)) : undefined;
+      if (
+        mySuit &&
+        hand[mySuit] >= 6 &&
+        myCheap &&
+        myCheap[0] === "2" &&
+        hand.goodSuitQuality !== false
+      ) {
+        const jump = `3${suitSymbol(mySuit)}`;
+        return {
+          bid: jump,
+          category: "Invitational Jump Rebid (6-Card Suit, 10-12)",
+          reasoning: `With ${hand.hcp} HCP and a good ${hand[mySuit]}-card ${mySuit} suit, jump to ${jump}: invitational (10-12), and it tells partner where the tricks are — better than a vague 2NT.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `6+ good ${mySuit}, 10-12 pts. Invitational.`,
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
+      const second =
+        pLatestSuit &&
+        pLatestSuit !== pFirstSuit &&
+        pLatestSuit !== mySuit &&
+        hand[pLatestSuit] >= 4
+          ? cheapestIn(suitSymbol(pLatestSuit))
+          : undefined;
+      if (second && pLatestSuit) {
+        const raise = `${parseInt(second[0]) + (second[0] === "2" ? 1 : 0)}${suitSymbol(pLatestSuit)}`;
+        if (parseInt(raise[0]) <= 3) {
+          return {
+            bid: raise,
+            category: "Invitational Raise of Opener's Second Suit",
+            reasoning: `With ${hand.hcp} HCP and 4-card ${pLatestSuit} support, raise opener's second suit to ${raise} — invitational, and a real fit beats 2NT.`,
+            handAnalysis: analysis,
+            whatYourBidTellsPartner: `4+ ${pLatestSuit}, 10-12 pts. Invitational.`,
+            expectedResponses: [],
+            confidence: "medium",
+          };
+        }
+      }
+    }
     // 2NT is the invitational NT bid whether or not 1NT is also still
     // available (a cheap 1NT would show a weak 6-10 hand instead). Over a
     // suit the OPPONENTS have bid, it still promises a stopper there.
-    {
+    // After a 2-over-1 (which already promised 10+), 2NT needs 11-12.
+    const myTwoOverOne =
+      !!myBid &&
+      /^2[♣♦♥♠]$/.test(myBid) &&
+      !!pFirstSuit &&
+      myBid.slice(1) !== partnerFirst?.slice(1);
+    if (!(myTwoOverOne && hand.hcp < 11)) {
       const cheapNTInv = cheapestIn("NT");
       const oppBidSuitInv = [context.lhoBid, context.rhoBid].some(
         (b) => !!b && isRealBid(b) && !b.endsWith("NT"),
@@ -1476,7 +1930,11 @@ export function getResponderRebid(
     (myLenIn(pFirstSuit) > myLenIn(pLatestSuit) ||
       // Equal length: false preference needs a real holding (3+ cards).
       (myLenIn(pFirstSuit) === myLenIn(pLatestSuit) &&
-        myLenIn(pFirstSuit) >= 3))
+        (myLenIn(pFirstSuit) >= 3 ||
+          // A doubleton false preference only when it stays at the 2-level
+          // (never after a reverse).
+          (myLenIn(pFirstSuit) === 2 &&
+            cheapestIn(suitSymbol(pFirstSuit))?.[0] === "2"))))
   ) {
     const pref = cheapestIn(suitSymbol(pFirstSuit));
     if (pref && parseInt(pref[0]) <= 3) {
@@ -1974,7 +2432,7 @@ export function getProtectiveRebid(
     return {
       bid: "Pass",
       category: "Pass (Auction Complete)",
-      reasoning: `After your ${myOpeningBid} opening, the other three players all passed — the auction is complete. No further bidding is needed; proceed to play in ${myOpeningBid}.`,
+      reasoning: `After your ${myOpeningBid} ${iOvercalled ? "overcall" : "opening"}, the other three players all passed — the auction is complete. No further bidding is needed; proceed to play in ${myOpeningBid}.`,
       handAnalysis: analyzeHand(hand),
       whatYourBidTellsPartner: "Auction is over — no further action needed.",
       expectedResponses: [],
@@ -2109,8 +2567,8 @@ export function getProtectiveRebid(
             ? "Show the Long Suit After Your Notrump Bid"
             : "Show the Second Suit (Two-Suiter, Extras)",
           reasoning: myOpenedNT
-            ? `The opponents are competing over your ${myOpeningBid} and partner has not acted. With ${hcp} HCP and a 5-card ${secondSuitCD} suit, bid ${secondBidCD} — offering the suit as a better strain than defending or doubling ambiguously.`
-            : `The opponents are competing over your ${myOpeningBid} opening and partner has not acted. With ${hcp} HCP and a second 5-card ${secondSuitCD} suit, bid ${secondBidCD} — showing your two-suiter is far more descriptive than an ambiguous double, and gives partner a real choice of strains.`,
+            ? `The opponents are competing over your ${myOpeningBid} ${iOvercalled ? "overcall" : "opening"} and partner has not acted. With ${hcp} HCP and a 5-card ${secondSuitCD} suit, bid ${secondBidCD} — offering the suit as a better strain than defending or doubling ambiguously.`
+            : `The opponents are competing over your ${myOpeningBid} ${iOvercalled ? "overcall" : "opening"} and partner has not acted. With ${hcp} HCP and a second 5-card ${secondSuitCD} suit, bid ${secondBidCD} — showing your two-suiter is far more descriptive than an ambiguous double, and gives partner a real choice of strains.`,
           handAnalysis: analysis,
           whatYourBidTellsPartner: myOpenedNT
             ? `A natural 5+ card ${secondSuitCD} suit alongside the strength my ${myOpeningBid} showed.`
@@ -2152,8 +2610,8 @@ export function getProtectiveRebid(
             : "Competitive Double (Takeout Shape)",
         reasoning:
           hcp >= 16
-            ? `The opponents are competing over your ${myOpeningBid} opening and partner has not acted. With ${hcp} HCP (extras), shortness in their suit, and 3+ cards in every unbid suit, double to show a strong hand that can handle partner bidding any unbid suit.`
-            : `The opponents are competing over your ${myOpeningBid} opening and partner has not acted. With a ${oppSuitLen === 0 ? "void" : "singleton"} in their suit and 3+ cards in every unbid suit, this is a PERFECT takeout double — competing beats selling out at the 2-level, and partner (who may have been shut out) picks the strain.`,
+            ? `The opponents are competing over your ${myOpeningBid} ${iOvercalled ? "overcall" : "opening"} and partner has not acted. With ${hcp} HCP (extras), shortness in their suit, and 3+ cards in every unbid suit, double to show a strong hand that can handle partner bidding any unbid suit.`
+            : `The opponents are competing over your ${myOpeningBid} ${iOvercalled ? "overcall" : "opening"} and partner has not acted. With a ${oppSuitLen === 0 ? "void" : "singleton"} in their suit and 3+ cards in every unbid suit, this is a PERFECT takeout double — competing beats selling out at the 2-level, and partner (who may have been shut out) picks the strain.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner:
           hcp >= 16

@@ -77,12 +77,17 @@ type Situation =
   | "overcaller-rebid"
   // Responder's second bid after a suit response (partner opened and rebid)
   | "responder-rebid"
+  // I PASSED partner's 1-of-a-suit opening; partner has since bid again and an
+  // opponent has acted (double or suit bid) — compete per the Law or pass.
+  | "passed-responder-compete"
   // Convention follow-ups
   | "stayman-response"
   | "transfer-response"
   | "minor-transfer-response"
   | "blackwood-response"
   | "gerber-response"
+  // Answering partner's 5♣ Gerber KING ask (after my ace reply)
+  | "gerber-kings-response"
   | "blackwood-kings"
   | "grand-slam-force"
   | "grand-slam-force-response"
@@ -229,6 +234,18 @@ export interface AuctionContext {
    * opening — stories must say "overcall", not "opening bid".
    */
   iOvercalled?: boolean;
+  /**
+   * For `responding-to-unusual-2nt`: partner's 2NT overcalled a 2-level (or
+   * higher) opening such as a weak two — it is NATURAL (about 15-18
+   * balanced, stopper), not the Unusual 2NT minors bid.
+   */
+  naturalNTOvercall?: boolean;
+  /** For `responding-to-unusual-2nt`: the opening bid partner's 2NT jumped
+   *  over — Unusual 2NT shows the two LOWEST unbid suits (♦+♥ over 1♣,
+   *  ♣+♥ over 1♦, ♣+♦ over a major). */
+  unusualOverBid?: string;
+  /** For `opening`: my seat (1-4) — 3rd/4th-seat opening rules differ. */
+  openingSeat?: number;
   /**
    * For `rebid-after-suit`: an opponent's DOUBLE sat DIRECTLY over my
    * opening bid (immediately before partner's response — i.e. my

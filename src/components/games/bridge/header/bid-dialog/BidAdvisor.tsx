@@ -8,18 +8,21 @@ import {
 } from "@/jotai/bridge-atom";
 import {
   deriveSituation,
+  getAlternatives,
   getFinalContractDeclarerSeat,
   getFinalContractInfo,
   getRecommendation,
   getRelatives,
 } from "./advisor/bidding-logic";
 import type {
+  AlternativeBid,
   AuctionState,
   BidRecommendation as BidRecommendationType,
   Hand,
   Vulnerability,
 } from "./advisor/bidding-logic";
 import AuctionContextInput from "./advisor/AuctionContext";
+import AuctionKnowledge from "./advisor/AuctionKnowledge";
 import BidRecommendation from "./advisor/BidRecommendation";
 import HandInput from "./advisor/HandInput";
 
@@ -98,6 +101,7 @@ export default function BidAdvisor() {
     auctionContext.situation === "blackwood-kings";
   const isBlackwoodKings =
     auctionContext.situation === "blackwood-kings-response" ||
+    auctionContext.situation === "gerber-kings-response" ||
     auctionContext.situation === "blackwood-kings";
 
   // Show stopper question when there is an opponent suit in play.
@@ -231,6 +235,33 @@ export default function BidAdvisor() {
     showSuitQualityInput,
   ]);
 
+  // Nearby calls and the smallest hand change that would make each right —
+  // the "why not" list, and a close-call flag when 1 HCP decides it.
+  const alternatives = useMemo<AlternativeBid[]>(() => {
+    if (!recommendation) return [];
+    const context = deriveSituation(auctionState, vulnerability);
+    return getAlternatives(
+      {
+        ...hand,
+        hasStopperInOpponentSuit: showStopperInput
+          ? hand.hasStopperInOpponentSuit
+          : undefined,
+        goodSuitQuality: showSuitQualityInput
+          ? hand.goodSuitQuality
+          : undefined,
+      },
+      context,
+      recommendation,
+    );
+  }, [
+    recommendation,
+    hand,
+    auctionState,
+    vulnerability,
+    showStopperInput,
+    showSuitQualityInput,
+  ]);
+
   // Hand the CURRENTLY DISPLAYED auction's contract to the Score modal so it can
   // pre-fill suit/level/side.  This must track the live auction in both
   // directions: set it when the auction is complete, and CLEAR it when it is not
@@ -310,7 +341,13 @@ export default function BidAdvisor() {
               sx={{ p: 2, minHeight: 200, position: "sticky", top: 0 }}
             >
               {recommendation ? (
-                <BidRecommendation recommendation={recommendation} />
+                <BidRecommendation
+                  recommendation={recommendation}
+                  alternatives={alternatives}
+                  knowledge={
+                    <AuctionKnowledge state={auctionState} myHcp={hand.hcp} />
+                  }
+                />
               ) : (
                 <Box
                   sx={{

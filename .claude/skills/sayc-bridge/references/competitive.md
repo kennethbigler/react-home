@@ -38,7 +38,7 @@ describe rather than to penalize (mostly).
 ## 3. 1NT overcall and balancing 1NT
 - **Direct 1NT overcall** ((1♥) 1NT) = **15–18** balanced with a **stopper** in
   opener's suit. Systems on (Stayman/transfers) in responses.
-- **Balancing 1NT** (after (1♥) Pass Pass) = lighter, **~11–14** (sometimes
+- **Balancing 1NT** (after (1♥) Pass Pass) = lighter: the 2006 booklet says **10–15**; many play **~11–14** (sometimes
   12–14), because you're protecting partner's possible values.
 
 ## 4. Takeout doubles

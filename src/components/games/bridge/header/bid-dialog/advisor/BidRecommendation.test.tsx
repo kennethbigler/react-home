@@ -165,4 +165,33 @@ describe("games | bridge | BidRecommendation", () => {
     expect(screen.getByText("What It Tells Partner")).toBeInTheDocument();
     expect(screen.getByText("Your Hand Analysis")).toBeInTheDocument();
   });
+
+  it("lists other bids considered with their why-not, and flags a close call", () => {
+    render(
+      <BidRecommendation
+        recommendation={baseRec}
+        alternatives={[
+          {
+            bid: "2NT",
+            label: "2NT Opening (20-21 HCP)",
+            whyNot: "needs 5 more HCP (you have 15)",
+            closeCall: false,
+          },
+          {
+            bid: "1♠",
+            label: "Opening 1♠",
+            whyNot: "needs one more ♠ (you have 4)",
+            closeCall: true,
+          },
+        ]}
+        knowledge={<div>What We Know So Far</div>}
+      />,
+    );
+    expect(screen.getByText("Other Bids Considered")).toBeInTheDocument();
+    expect(
+      screen.getByText(/needs 5 more HCP \(you have 15\)/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Close call:/)).toBeInTheDocument();
+    expect(screen.getByText("What We Know So Far")).toBeInTheDocument();
+  });
 });
