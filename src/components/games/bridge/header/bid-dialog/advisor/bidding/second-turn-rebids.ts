@@ -36,13 +36,7 @@ export function getRespondToPartnerInvitation(
   // with a 6+ card suit).  I am the responder: accept with 9+ HCP, decline
   // below.  (The 10-12 "responder invite" ladder below does not apply.)
   if (partnerWasOpener && /^3[♠♥♦♣]$/.test(partnerInviteBid)) {
-    const invSuitOP = partnerInviteBid.includes("♠")
-      ? "spades"
-      : partnerInviteBid.includes("♥")
-        ? "hearts"
-        : partnerInviteBid.includes("♦")
-          ? "diamonds"
-          : "clubs";
+    const invSuitOP = suitFromBid(partnerInviteBid) ?? "clubs";
     const invIsMajorOP = invSuitOP === "spades" || invSuitOP === "hearts";
     const supportOP = hand[invSuitOP as keyof Hand] as number;
     if (hcp >= 9) {
@@ -111,13 +105,7 @@ export function getRespondToPartnerInvitation(
   }
 
   // Extract invited suit from partner's bid (e.g. "3♥" → hearts)
-  const invitedSuit = partnerInviteBid.includes("♠")
-    ? "spades"
-    : partnerInviteBid.includes("♥")
-      ? "hearts"
-      : partnerInviteBid.includes("♦")
-        ? "diamonds"
-        : "clubs";
+  const invitedSuit = suitFromBid(partnerInviteBid) ?? "clubs";
   const isMajor = invitedSuit === "hearts" || invitedSuit === "spades";
   const suitSym = suitSymbol(invitedSuit);
   const suitName = invitedSuit.charAt(0).toUpperCase() + invitedSuit.slice(1);
@@ -275,7 +263,7 @@ export function getOvercallerRebid(
       !!myFirstPC &&
       !!openPC &&
       /^[23][♥♠]$/.test(myFirstPC) &&
-      /^[12][♥♠]$/.test(openPC) &&
+      /^[1-3][♥♠]$/.test(openPC) &&
       myFirstPC.slice(1) === openPC.slice(1);
     const pb = context.partnerBid;
     if (
@@ -927,13 +915,7 @@ export function getResponderRebid(
     /^[23][♠♥♦♣]$/.test(context.myPreviousBid) &&
     tp <= 11
   ) {
-    const escSuitName = context.myPreviousBid.includes("♠")
-      ? "spades"
-      : context.myPreviousBid.includes("♥")
-        ? "hearts"
-        : context.myPreviousBid.includes("♦")
-          ? "diamonds"
-          : "clubs";
+    const escSuitName = suitFromBid(context.myPreviousBid) ?? "clubs";
     const escLen = hand[escSuitName as keyof Hand] as number;
     const escFloor = [context.lhoBid, context.rhoBid, context.partnerBid]
       .filter((b): b is string => isRealBid(b))
@@ -1012,13 +994,7 @@ export function getResponderRebid(
       "♣♦♥♠".indexOf(pLatestRV.slice(1)) > "♣♦♥♠".indexOf(pFirstRV.slice(1)) &&
       !oneLevelOfSecondSuitWasOpen;
     if (isReverseRV && tp < 10 && myPrevRV && /^[1-7][♠♥♦♣]$/.test(myPrevRV)) {
-      const mySuitNameRV = myPrevRV.includes("♠")
-        ? "spades"
-        : myPrevRV.includes("♥")
-          ? "hearts"
-          : myPrevRV.includes("♦")
-            ? "diamonds"
-            : "clubs";
+      const mySuitNameRV = suitFromBid(myPrevRV) ?? "clubs";
       const myLenRV = hand[mySuitNameRV as keyof Hand] as number;
       if (myLenRV >= 6) {
         const floorRVIdx = BID_ORDER.indexOf(pLatestRV);
@@ -1054,13 +1030,7 @@ export function getResponderRebid(
       (!myPrevRV || pLatestRV.slice(1) !== myPrevRV.slice(1)) &&
       oneLevelOfSecondSuitWasOpen;
     if (isJumpShiftRV && myPrevRV && /^[1-7][♠♥♦♣]$/.test(myPrevRV)) {
-      const mySuitNameJS = myPrevRV.includes("♠")
-        ? "spades"
-        : myPrevRV.includes("♥")
-          ? "hearts"
-          : myPrevRV.includes("♦")
-            ? "diamonds"
-            : "clubs";
+      const mySuitNameJS = suitFromBid(myPrevRV) ?? "clubs";
       const myLenJS = hand[mySuitNameJS as keyof Hand] as number;
       const floorJSIdx = BID_ORDER.indexOf(pLatestRV);
       const secondSuitSymJS = pLatestRV.slice(1);
@@ -2194,13 +2164,7 @@ export function getAdvancerRebid(
     /^[1-7][♠♥♦♣]$/.test(partnerLatestBid) &&
     partnerLatestBid.slice(1) === partnerFirstBid.slice(1)
   ) {
-    const ocSuitAR = partnerFirstBid.includes("♠")
-      ? "spades"
-      : partnerFirstBid.includes("♥")
-        ? "hearts"
-        : partnerFirstBid.includes("♦")
-          ? "diamonds"
-          : "clubs";
+    const ocSuitAR = suitFromBid(partnerFirstBid) ?? "clubs";
     const fitTpAR = calcTPWithFit(hand);
     const gameLvlAR = ocSuitAR === "hearts" || ocSuitAR === "spades" ? 4 : 5;
     const latestLvlAR = parseInt(partnerLatestBid[0]);
@@ -2393,13 +2357,7 @@ export function getProtectiveRebid(
   // treated as balancing for backwards compatibility with direct callers.
   const isLiveAuction = balancing === false;
 
-  const myOpenSuit = myOpeningBid.includes("♠")
-    ? "spades"
-    : myOpeningBid.includes("♥")
-      ? "hearts"
-      : myOpeningBid.includes("♦")
-        ? "diamonds"
-        : "clubs";
+  const myOpenSuit = suitFromBid(myOpeningBid) ?? "clubs";
   const myOpenSuitSym = suitSymbol(myOpenSuit);
   const myOpenSuitLen = hand[myOpenSuit as keyof Hand] as number;
 
@@ -2425,6 +2383,87 @@ export function getProtectiveRebid(
     };
   }
 
+  // ── Reopening / strong actions (SAYC competitive judgment) ─────────────
+  {
+    const oppBidsPR = [lhoBid, rhoBid].filter(
+      (b): b is string => !!b && /^[1-3][♣♦♥♠]$/.test(b),
+    );
+    const oppHighPR = oppBidsPR.sort(
+      (a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a),
+    )[0];
+    const oppSuitPR = suitFromBid(oppHighPR);
+    const theirLenPR = oppSuitPR ? hand[oppSuitPR] : 99;
+    // Opener in the pass-out seat, short in the overcaller's suit: a
+    // REOPENING double (partner may be sitting with a penalty pass).
+    if (
+      !iOvercalled &&
+      !isLiveAuction &&
+      oppHighPR &&
+      oppBidsPR.length === 1 &&
+      theirLenPR <= 2 &&
+      hcp >= 13 &&
+      myOpenSuitLen <= 5 &&
+      parseInt(oppHighPR[0]) <= 2
+    ) {
+      return {
+        bid: "Double",
+        category: "Reopening Double (Short in Their Suit)",
+        reasoning: `The opponents overcalled ${oppHighPR} and partner passed — partner may hold length in their suit and be waiting to penalize it (a negative double wasn't available for that hand). With ${theirLenPR} ${oppSuitPR} and ${hcp} HCP, REOPEN with a double: partner passes for penalty or bids their best suit.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Opening values, short in ${oppSuitPR} — pass to penalize or bid.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    // Overcaller in the pass-out seat after the opponents found a fit and
+    // stopped at the 2-level: compete with a takeout double when short in
+    // their suit.
+    if (
+      iOvercalled &&
+      !isLiveAuction &&
+      oppHighPR &&
+      /^2/.test(oppHighPR) &&
+      theirLenPR <= 1 &&
+      hcp >= 8
+    ) {
+      return {
+        bid: "Double",
+        category: "Balancing Double After They Stop at the 2-Level",
+        reasoning: `The opponents found a fit and stopped at ${oppHighPR}. With ${theirLenPR === 0 ? "a void" : "a singleton"} in their suit, don't sell out — a takeout double asks partner to pick a strain (the Law of Total Tricks favours competing).`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Short in ${oppSuitPR} — choose a suit.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    // A big opener (19+) with an unbid 4-card major: jump in it — a
+    // competitive rebid of the long suit would understate by a lot.
+    if (!iOvercalled && hcp >= 19 && oppHighPR) {
+      const majorPR = (["hearts", "spades"] as const).find(
+        (m) => hand[m] >= 4 && m !== oppSuitPR && m !== myOpenSuit,
+      );
+      const cheapPR = majorPR
+        ? BID_ORDER.find(
+            (b, i) =>
+              i > BID_ORDER.indexOf(oppHighPR) &&
+              b.endsWith(suitSymbol(majorPR)),
+          )
+        : undefined;
+      if (majorPR && cheapPR && parseInt(cheapPR[0]) <= 2) {
+        const jumpPR = `${parseInt(cheapPR[0]) + 1}${cheapPR.slice(1)}`;
+        return {
+          bid: jumpPR,
+          category: "Strong Jump in a New Major (19+)",
+          reasoning: `With ${hcp} HCP you are far too strong for a simple competitive rebid. Jump to ${jumpPR} to show your 4+ ${majorPR} and a powerful hand.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `19+ HCP with 4+ ${majorPR}.`,
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
+    }
+  }
+
   // If no opponent bid at all (all three players passed), the auction is already
   // complete — three passes after an opening bid ends the auction.  In that
   // scenario the engine should simply pass rather than recommend a phantom rebid.
@@ -2447,15 +2486,7 @@ export function getProtectiveRebid(
   // only message left is "I am MAXIMUM with their suit held" — a
   // penalty-suggestive double.  Anything else: pass, the NT bid said it all.
   if (myOpeningBid.endsWith("NT")) {
-    const runoutSuitName = lhoBid.includes("♠")
-      ? "spades"
-      : lhoBid.includes("♥")
-        ? "hearts"
-        : lhoBid.includes("♦")
-          ? "diamonds"
-          : lhoBid.includes("♣")
-            ? "clubs"
-            : undefined;
+    const runoutSuitName = suitFromBid(lhoBid);
     const runoutLen = runoutSuitName
       ? (hand[runoutSuitName as keyof Hand] as number)
       : 0;
@@ -2523,15 +2554,7 @@ export function getProtectiveRebid(
       liveMinRebidIdx >= 0 ? BID_ORDER[liveMinRebidIdx] : undefined;
 
     // Real extras + shortness in their suit at a low level → competitive double
-    const oppSuitName = oppBid?.includes("♠")
-      ? "spades"
-      : oppBid?.includes("♥")
-        ? "hearts"
-        : oppBid?.includes("♦")
-          ? "diamonds"
-          : oppBid?.includes("♣")
-            ? "clubs"
-            : undefined;
+    const oppSuitName = suitFromBid(oppBid);
     const oppSuitLen = oppSuitName
       ? (hand[oppSuitName as keyof Hand] as number)
       : 0;
@@ -2540,13 +2563,7 @@ export function getProtectiveRebid(
     const myOpenedNT = myOpeningBid.endsWith("NT");
     const myOpenSuitNameCD = myOpenedNT
       ? undefined
-      : myOpeningBid.includes("♠")
-        ? "spades"
-        : myOpeningBid.includes("♥")
-          ? "hearts"
-          : myOpeningBid.includes("♦")
-            ? "diamonds"
-            : "clubs";
+      : (suitFromBid(myOpeningBid) ?? "clubs");
     const secondSuitCD = (
       ["spades", "hearts", "diamonds", "clubs"] as const
     ).find(
@@ -2667,15 +2684,7 @@ export function getProtectiveRebid(
   // Below the 4-level this needs only values; over a 4-LEVEL PREEMPT the
   // double is "optional" (do-something-intelligent) — make it only with 16+
   // and shortness (0-2) in their suit so partner can sit OR pull safely.
-  const oppSuitNameProt = lhoBid.includes("♠")
-    ? "spades"
-    : lhoBid.includes("♥")
-      ? "hearts"
-      : lhoBid.includes("♦")
-        ? "diamonds"
-        : lhoBid.includes("♣")
-          ? "clubs"
-          : undefined;
+  const oppSuitNameProt = suitFromBid(lhoBid);
   const oppSuitLenProt = oppSuitNameProt
     ? (hand[oppSuitNameProt as keyof Hand] as number)
     : 3;

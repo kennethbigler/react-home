@@ -108,13 +108,7 @@ export function getRebidAfterNegativeDouble(
       ? currentFloorBid
       : overcall;
 
-  const openSuit = myOpeningBid.includes("♠")
-    ? "spades"
-    : myOpeningBid.includes("♥")
-      ? "hearts"
-      : myOpeningBid.includes("♦")
-        ? "diamonds"
-        : "clubs";
+  const openSuit = suitFromBid(myOpeningBid) ?? "clubs";
 
   // Opener MUST act over partner's (forcing) negative double — bids must clear
   // the overcall.  Lift a strain to the cheapest legal level above the overcall.
@@ -150,13 +144,7 @@ export function getRebidAfterNegativeDouble(
     isRealBid(overcall) &&
     BID_ORDER.indexOf(overcall) > BID_ORDER.indexOf("2♠")
   ) {
-    const doubledSuitName = overcall.includes("♠")
-      ? "spades"
-      : overcall.includes("♥")
-        ? "hearts"
-        : overcall.includes("♦")
-          ? "diamonds"
-          : "clubs";
+    const doubledSuitName = suitFromBid(overcall) ?? "clubs";
     const myLenInTheirSuit = hand[doubledSuitName as keyof Hand] as number;
     // Candidate strain to pull to: the longest side suit (my opened suit or an
     // unbid major with 4+ cards).
@@ -472,6 +460,28 @@ export function getRebidAfterNegativeDouble(
   // must JUMP, and a 19+ hand jumps too (announcing the extra strength so
   // partner's 6+ point double drives to game).  Rebidding 2♣ on 20 HCP
   // buries a likely game.
+  // 19+ with no fit and no 6-card suit: cue-bid their suit (game-forcing) —
+  // a jump rebid of a 5-card suit is non-forcing and implies 6.
+  if (hand.hcp >= 19 && (hand[openSuit as keyof Hand] as number) <= 5) {
+    const theirSymND = overcall.match(/[♠♥♦♣]$/)?.[0];
+    const cueND = theirSymND
+      ? BID_ORDER.find(
+          (b, i) => i > BID_ORDER.indexOf(ndFloorBid) && b.endsWith(theirSymND),
+        )
+      : undefined;
+    if (cueND && parseInt(cueND[0]) <= 3) {
+      return {
+        bid: cueND,
+        category: "Cue-Bid After Negative Double (19+, Game-Forcing)",
+        reasoning: `Partner's negative double showed ${shownSuit}, which you can't support. With ${hand.hcp} HCP game is certain: cue-bid their suit (${cueND}) — game-forcing — and find the right game together.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner:
+          "19+ HCP, no fit for your major — game-forcing.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
   if (tp >= 16) {
     const ndJumpRebid = liftStrain(ndRebidLvl + 1, suitSymbol(openSuit));
     if (ndJumpRebid && parseInt(ndJumpRebid[0]) <= (myOpenLen >= 6 ? 4 : 3)) {
@@ -622,6 +632,11 @@ export function getAfterOwnDouble(
   /** The bid my double hit — "1NT" marks a PENALTY double of a 1NT opening,
    *  whose suit pull by partner is a bust scramble, never a forced advance. */
   doubledBid?: string,
+  /** I OPENED the auction — my double was a reopening double, not a
+   *  "double then bid" strength sequence. */
+  iOpened = false,
+  /** My double came in the balancing (pass-out) seat. */
+  balancingDouble = false,
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { hcp } = hand;
@@ -714,7 +729,7 @@ export function getAfterOwnDouble(
     );
     // 19-21 cheapest NT; 22-23 one jump; 24+ straight to 3NT.
     const ntRebidAOD =
-      cheapNTAOD && hcp >= 24
+      cheapNTAOD && hcp >= 23
         ? "3NT"
         : cheapNTAOD && hcp >= 22
           ? `${Math.min(parseInt(cheapNTAOD[0]) + 1, 3)}NT`
@@ -739,17 +754,7 @@ export function getAfterOwnDouble(
   // short-suit support points.
   const supportTP = calcTPWithFit(hand);
 
-  const partnerSuitName = !partnerBid
-    ? undefined
-    : partnerBid.includes("♠")
-      ? "spades"
-      : partnerBid.includes("♥")
-        ? "hearts"
-        : partnerBid.includes("♦")
-          ? "diamonds"
-          : partnerBid.includes("♣")
-            ? "clubs"
-            : undefined;
+  const partnerSuitName = !partnerBid ? undefined : suitFromBid(partnerBid);
 
   const partnerLevel = partnerBid ? parseInt(partnerBid[0]) : undefined;
 
@@ -775,6 +780,95 @@ export function getAfterOwnDouble(
     !!partnerSuitName &&
     hand[partnerSuitName as keyof Hand] !== undefined &&
     (hand[partnerSuitName as keyof Hand] as number) >= (partnerJumped ? 3 : 4);
+  const oppSymAOD = (doubledBid ?? opponentBid)?.match(/[♠♥♦♣]$/)?.[0];
+  const floorAOD2 = Math.max(
+    partnerBid && isRealBid(partnerBid) ? BID_ORDER.indexOf(partnerBid) : -1,
+    opponentBid && isRealBid(opponentBid) ? BID_ORDER.indexOf(opponentBid) : -1,
+  );
+  const aboveAOD = (sym: string) =>
+    BID_ORDER.find((b, i) => i > floorAOD2 && b.endsWith(sym));
+  // Strong doubler: show a 5-card MAJOR before raising partner's minor.
+  if (
+    !myDoubleWasNegative &&
+    !iOpened &&
+    hcp >= 17 &&
+    partnerSuitName &&
+    (partnerSuitName === "clubs" || partnerSuitName === "diamonds")
+  ) {
+    const major5 = (["spades", "hearts"] as const).find(
+      (m) => hand[m] >= 5 && suitSymbol(m) !== oppSymAOD,
+    );
+    const cheapM = major5 ? aboveAOD(suitSymbol(major5)) : undefined;
+    // 21+ with a 6-card major: jump (the simple bid shows 17-20).
+    const mBid =
+      cheapM && major5 && hcp >= 21 && hand[major5] >= 6
+        ? `${parseInt(cheapM[0]) + 1}${cheapM.slice(1)}`
+        : cheapM;
+    if (major5 && mBid && parseInt(mBid[0]) <= 3) {
+      return {
+        bid: mBid,
+        category: "Strong Double, Then Show Your 5-Card Major",
+        reasoning: `Your double showed a strong hand (${hcp} HCP). Before raising partner's ${partnerSuitName}, show your ${hand[major5]}-card ${major5}: ${mBid}. A major-suit game is worth looking for first.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `17+ HCP with 5+ ${major5}.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+  // Strong balanced doubler WITHOUT a stopper: cue-bid their suit (forcing)
+  // instead of notrump or passing.
+  if (
+    !myDoubleWasNegative &&
+    !iOpened &&
+    analysis.isBalanced &&
+    hcp >= 19 &&
+    hand.hasStopperInOpponentSuit === false &&
+    oppSymAOD &&
+    partnerBid &&
+    isRealBid(partnerBid) &&
+    // with a 4-card fit for partner's answer, raise instead (below)
+    !(partnerSuitName && (hand[partnerSuitName as keyof Hand] as number) >= 4)
+  ) {
+    const cue = aboveAOD(oppSymAOD);
+    if (cue && parseInt(cue[0]) <= 3) {
+      return {
+        bid: cue,
+        category: "Cue-Bid Their Suit (Strong, No Stopper)",
+        reasoning: `With ${hcp} HCP balanced you planned to rebid notrump, but you have no stopper in their suit. Cue-bid it (${cue}) — game-forcing — and let partner show a stopper or a suit.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner:
+          "Very strong, no stopper in their suit — describe your hand.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+  // Balancing double, then notrump: about 15-18 balanced (a direct
+  // balancing 1NT would show 11-14).
+  if (
+    balancingDouble &&
+    !myDoubleWasNegative &&
+    analysis.isBalanced &&
+    hcp >= 15 &&
+    hcp <= 18 &&
+    hand.hasStopperInOpponentSuit !== false &&
+    partnerBid &&
+    isRealBid(partnerBid)
+  ) {
+    const nt = aboveAOD("NT");
+    if (nt && parseInt(nt[0]) <= 2) {
+      return {
+        bid: nt,
+        category: "Balancing Double, Then Notrump (15-18)",
+        reasoning: `Your double was in the balancing seat. Doubling first and then bidding ${nt} shows about 15-18 balanced with their suit stopped — too strong for a balancing 1NT (11-14).`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "15-18 balanced, their suit stopped.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
   if (supportTP >= 19 && partnerSuitName && partnerLevel && haveFitAOD) {
     const gameTarget =
       partnerSuitName === "hearts" || partnerSuitName === "spades" ? 4 : 5;
@@ -885,18 +979,39 @@ export function getAfterOwnDouble(
     const stopper = hand.hasStopperInOpponentSuit === true;
     let bid: string | undefined;
     let why = "";
-    if (pSuit && answeredMyMajor && cheapAnswer && hand[pSuit] >= 4) {
+    const hasVoidNeg = [
+      hand.spades,
+      hand.hearts,
+      hand.diamonds,
+      hand.clubs,
+    ].some((n) => n === 0);
+    // Opener rebid THEIR OWN suit and I hold 4+ of it with game values and
+    // a void: cue-bid their suit (game-forcing, slam interest).
+    const oppSymNeg = (doubledBid ?? opponentBid)?.match(/[♠♥♦♣]$/)?.[0];
+    if (
+      pSuit &&
+      !answeredMyMajor &&
+      hand[pSuit] >= 4 &&
+      hcp >= 13 &&
+      hasVoidNeg &&
+      oppSymNeg
+    ) {
+      bid = above(oppSymNeg);
+      why = `with ${hand[pSuit]}-card ${pSuit} support, ${hcp} HCP and a void, cue-bid their suit (${bid}) — game-forcing with slam interest`;
+    } else if (pSuit && answeredMyMajor && cheapAnswer && hand[pSuit] >= 4) {
       const isMaj = pSuit === "hearts" || pSuit === "spades";
       if (hcp >= 13) {
         const oppSym = (doubledBid ?? opponentBid)?.match(/[♠♥♦♣]$/)?.[0];
-        bid = isMaj
-          ? `4${suitSymbol(pSuit)}`
-          : oppSym
-            ? above(oppSym)
-            : `5${suitSymbol(pSuit)}`;
-        why = isMaj
-          ? `with 4-card ${pSuit} support and ${hcp} HCP, bid game: ${bid}`
-          : `with a ${pSuit} fit and ${hcp} HCP, cue-bid their suit (${bid}) — game-forcing — to look for 3NT or slam`;
+        bid =
+          isMaj && !(hasVoidNeg && oppSym)
+            ? `4${suitSymbol(pSuit)}`
+            : oppSym
+              ? above(oppSym)
+              : `5${suitSymbol(pSuit)}`;
+        why =
+          bid === `4${suitSymbol(pSuit)}`
+            ? `with 4-card ${pSuit} support and ${hcp} HCP, bid game: ${bid}`
+            : `with a ${pSuit} fit and ${hcp} HCP, cue-bid their suit (${bid}) — game-forcing — to look for 3NT or slam`;
       } else {
         bid = above(suitSymbol(pSuit));
         why = `with 4-card ${pSuit} support and ${hcp} HCP, raise to ${bid} to invite game`;
@@ -1064,7 +1179,7 @@ export function getAfterOwnDouble(
   // bid your suit") — passing now would bury the extra strength the double
   // was chosen to show. Bid the long suit if it is still available at or
   // below its game level.
-  if (!myDoubleWasNegative && analysis.tp >= 19) {
+  if (!myDoubleWasNegative && !iOpened && hcp >= 17) {
     const longAOD = longestSuitInfo(hand);
     const floorAOD = Math.max(
       opponentBid && isRealBid(opponentBid)
@@ -1080,13 +1195,21 @@ export function getAfterOwnDouble(
         : undefined;
     const gameLvlAOD2 =
       longAOD.name === "hearts" || longAOD.name === "spades" ? 4 : 5;
-    if (strongSuitBidAOD && parseInt(strongSuitBidAOD[0]) <= gameLvlAOD2) {
+    // With 21+ and a 6-card suit, JUMP — the simple bid is 17-20.
+    const jumpStrong =
+      strongSuitBidAOD && hcp >= 21 && longAOD.length >= 6
+        ? `${parseInt(strongSuitBidAOD[0]) + 1}${strongSuitBidAOD.slice(1)}`
+        : strongSuitBidAOD;
+    if (jumpStrong && parseInt(jumpStrong[0]) <= gameLvlAOD2) {
       return {
-        bid: strongSuitBidAOD,
-        category: "Bid Your Suit After the Strong Double (19+)",
-        reasoning: `Your takeout double with ${analysis.tp} TP was the first half of "double, then bid your suit" — the sequence that shows a hand too strong for a direct overcall. ${opponentBid ? `The opponents' ${opponentBid} does not change that plan: ` : ""}bid ${strongSuitBidAOD} now. Passing would bury the extra strength your double promised to reveal.`,
+        bid: jumpStrong,
+        category:
+          jumpStrong !== strongSuitBidAOD
+            ? "Jump in Your Suit After the Strong Double (21+)"
+            : "Bid Your Suit After the Strong Double (17+)",
+        reasoning: `Your takeout double with ${hcp} HCP was the first half of "double, then bid your suit" — the sequence that shows a hand too strong for a direct overcall. ${opponentBid ? `The opponents' ${opponentBid} does not change that plan: ` : ""}bid ${jumpStrong} now. Passing would bury the extra strength your double promised to reveal.`,
         handAnalysis: analysis,
-        whatYourBidTellsPartner: `19+ TP with a real ${longAOD.length}-card ${longAOD.name} suit — too strong for a direct overcall. Raise with a fit and any values.`,
+        whatYourBidTellsPartner: `${jumpStrong !== strongSuitBidAOD ? "21+" : "17+"} HCP with a real ${longAOD.length}-card ${longAOD.name} suit — too strong for a direct overcall. Raise with a fit and any values.`,
         expectedResponses: [
           { partnerBid: "Pass", meaning: "Nothing useful — this is the spot" },
           { partnerBid: "Raise", meaning: "A fit and a few values" },
@@ -1142,6 +1265,33 @@ export function getAfterOwnDouble(
     }
   }
 
+  // Partner passed and the opponents raised to the 2-level: with a strong
+  // takeout double (17+) and shortness in their suit, DOUBLE AGAIN.
+  if (
+    !myDoubleWasNegative &&
+    !iOpened &&
+    !partnerResponded &&
+    hcp >= 17 &&
+    oppSymAOD &&
+    opponentBid &&
+    /^2[♠♥♦♣]$/.test(opponentBid) &&
+    opponentBid.endsWith(oppSymAOD)
+  ) {
+    const theirLen = hand[suitFromBid(opponentBid)!];
+    if (theirLen <= 1) {
+      return {
+        bid: "Double",
+        category: "Double Again (Strong Takeout Hand)",
+        reasoning: `Partner passed, but the opponents stopped in ${opponentBid}. With ${hcp} HCP and ${theirLen === 0 ? "a void" : "a singleton"} in their suit, double again — still takeout, showing extras; partner may have been too weak to bid freely.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner:
+          "Strong takeout double — bid your best suit now.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+
   // Otherwise pass — the double has already described the hand.
   // Mention the opponents' level only when THEY made the last real bid.
   const oppBidLast =
@@ -1183,13 +1333,7 @@ export function getRespondingToSuitAfterDouble(
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { tp } = analysis;
-  const suit = partnerSuit.includes("♠")
-    ? "spades"
-    : partnerSuit.includes("♥")
-      ? "hearts"
-      : partnerSuit.includes("♦")
-        ? "diamonds"
-        : "clubs";
+  const suit = suitFromBid(partnerSuit) ?? "clubs";
   const mySupport = hand[suit as keyof Hand] as number;
   // These are raises of partner's opened suit (a fit is established), so value
   // the hand with SHORT-suit support points rather than long-suit TP.

@@ -751,6 +751,17 @@ function deriveSituationCore(
       if (prev5 === "4NT") {
         return { situation: "blackwood-kings-response", vulnerability: vul };
       }
+      // After my NOTRUMP opening a 5NT (no 4NT first) is a quantitative
+      // grand-slam invitation: route to the NT rebid handler.
+      if (myBids[0] === "1NT" || myBids[0] === "2NT") {
+        return {
+          situation: "rebid-after-nt",
+          myPreviousBid: myBids[myBids.length - 1],
+          myFirstBid: myBids[0],
+          partnerBid: "5NT",
+          vulnerability: vul,
+        };
+      }
       const myOpenSuit5 =
         myBids[0] && /^1[♣♦♥♠]$/.test(myBids[0])
           ? myBids[0].slice(1)
@@ -768,10 +779,23 @@ function deriveSituationCore(
     // NT-range opener continuing after a Stayman/Transfer response they
     // already answered: a 1NT/2NT opening, or a strong 2♣ whose 2NT rebid
     // turned systems on one level up.  Exclude Blackwood/Gerber NT bids.
+    // (a 2NT RESPONSE to partner's 2♣ is not an NT opening)
+    const partnerOpenedFirst = completedRounds.some((r, ri) =>
+      POSITIONS.some(
+        (p) =>
+          p === partner &&
+          isRealBid(r[p]) &&
+          (ri < completedRounds.findIndex((rr) => isRealBid(rr[myPosition])) ||
+            (ri ===
+              completedRounds.findIndex((rr) => isRealBid(rr[myPosition])) &&
+              partner < myPosition)),
+      ),
+    );
     const iAmNTRangeOpener =
       (myFirstBid?.endsWith("NT") &&
         myFirstBid !== "4NT" &&
-        myFirstBid !== "5NT") ||
+        myFirstBid !== "5NT" &&
+        !partnerOpenedFirst) ||
       (myFirstBid === "2♣" && myBids[1] === "2NT");
     if (iAmNTRangeOpener && myBids.length >= 2) {
       // My conventions sit at the 2NT level when 2NT was my opening OR my
@@ -2101,7 +2125,10 @@ function deriveSituationCore(
       lastRealBeforePartner !== undefined &&
       !lastRealBeforePartner.endsWith("NT") &&
       lastRealBeforePartner.slice(1) === partnerCueSuitChar &&
-      parseInt(partnerBid[0]) === 2
+      (parseInt(partnerBid[0]) === 2 ||
+        // a 3-level cue of a WEAK TWO opening is Michaels too
+        (parseInt(partnerBid[0]) === 3 &&
+          /^2[♦♥♠]$/.test(lastRealBeforePartner)))
     ) {
       return {
         situation: "responding-to-michaels",
@@ -2302,8 +2329,66 @@ export function deriveSituation(
     return undefined;
   })();
 
+  // Seat-history facts several handlers need: who is a PASSED hand, and
+  // whether partner's (or my) latest action came in the BALANCING seat.
+  const flatSH: { seat: BiddingPosition; call: string }[] = [];
+  for (const r of completedRounds) {
+    for (const p of POSITIONS) {
+      const b = r[p];
+      if (b !== undefined) flatSH.push({ seat: p, call: b });
+    }
+  }
+  for (const p of POSITIONS) {
+    if (p < myPosition && currentRound[p] !== undefined)
+      flatSH.push({ seat: p, call: currentRound[p] });
+  }
+  const passedHand = (seat: BiddingPosition) => {
+    const first = flatSH.findIndex((e) => e.seat === seat);
+    return first >= 0 && flatSH[first].call === "Pass";
+  };
+  const balancingAt = (idx: number) =>
+    idx >= 3 &&
+    flatSH[idx - 1].call === "Pass" &&
+    flatSH[idx - 2].call === "Pass" &&
+    flatSH.slice(0, idx - 2).some((e) => isRealBid(e.call));
+  const lastActionIdx = (seat: BiddingPosition) => {
+    for (let i = flatSH.length - 1; i >= 0; i--)
+      if (flatSH[i].seat === seat && flatSH[i].call !== "Pass") return i;
+    return -1;
+  };
+  const pIdx = lastActionIdx(partner);
+  const mIdx = lastActionIdx(myPosition);
+  // Was my latest bid FOURTH-SUIT FORCING? (our side had bid three suits
+  // and my bid named the fourth, below 3NT, with no opponent suit bids.)
+  const iBidFourthSuit = (() => {
+    if (mIdx < 0) return false;
+    const myCall = flatSH[mIdx].call;
+    if (!/^[23][♣♦♥♠]$/.test(myCall)) return false;
+    const before = flatSH.slice(0, mIdx);
+    if (
+      before.some(
+        (e) => e.seat !== myPosition && e.seat !== partner && isRealBid(e.call),
+      )
+    )
+      return false;
+    const ourSuits = new Set(
+      before
+        .filter((e) => isRealBid(e.call) && /[♣♦♥♠]$/.test(e.call))
+        .map((e) => e.call.slice(1)),
+    );
+    return ourSuits.size === 3 && !ourSuits.has(myCall.slice(1));
+  })();
+
   return {
     ...ctx,
+    ...(passedHand(myPosition) && { iAmPassedHand: true }),
+    ...(passedHand(partner) && { partnerIsPassedHand: true }),
+    ...(pIdx >= 0 && balancingAt(pIdx) && { partnerActedBalancing: true }),
+    ...(mIdx >= 0 && balancingAt(mIdx) && { myActionWasBalancing: true }),
+    ...(iBidFourthSuit && { iBidFourthSuit: true }),
+    ...(flatSH.some((e) => e.seat === partner && e.call === "Double") && {
+      partnerHasDoubled: true,
+    }),
     partnerBid: partnerBidOut,
     partnerContinuation,
     rhoBid: latestNonPass(rho) ?? ctx.rhoBid,

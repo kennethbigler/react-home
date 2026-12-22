@@ -30,6 +30,55 @@ export function getResponderNTRebid(
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { hcp } = hand;
+  // ── After my 1NT RESPONSE (6-9/10): ─────────────────────────────────────
+  if (
+    myNTBid === "1NT" &&
+    partnerFirstBid &&
+    /^1[♣♦♥♠]$/.test(partnerFirstBid) &&
+    /^2[♣♦♥♠]$/.test(partnerNaturalBid) &&
+    !isRealBid(interferenceLho) &&
+    !isRealBid(interferenceRho)
+  ) {
+    const RANK_RN: Record<string, number> = { "♣": 1, "♦": 2, "♥": 3, "♠": 4 };
+    const isReverseRN =
+      partnerNaturalBid.slice(1) !== partnerFirstBid.slice(1) &&
+      RANK_RN[partnerNaturalBid[1]] > RANK_RN[partnerFirstBid[1]];
+    // Opener's REVERSE is forcing one round: never pass. Minimum → 2NT.
+    if (isReverseRN) {
+      const pref = hand[suitFromBid(partnerFirstBid)!] >= 4;
+      const bid = pref ? `3${partnerFirstBid[1]}` : hcp >= 9 ? "3NT" : "2NT";
+      return {
+        bid,
+        category: "Answer Opener's Reverse After 1NT (Forcing)",
+        reasoning: `Partner's ${partnerNaturalBid} is a REVERSE (17+), forcing for one round — you may not pass. ${bid === "2NT" ? "With a minimum and no fit, bid 2NT." : bid === "3NT" ? `With ${hcp} HCP (top of your range) bid 3NT.` : `With 4+ ${suitFromBid(partnerFirstBid)}, give preference: ${bid}.`}`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Answering the forcing reverse.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    // A weak 6+ card suit of my own (not partner's) at the 2-level: to play.
+    const ownSix = (["spades", "hearts", "diamonds"] as const).find(
+      (n) =>
+        hand[n] >= 6 &&
+        suitSymbol(n) !== partnerFirstBid[1] &&
+        suitSymbol(n) !== partnerNaturalBid[1] &&
+        BID_ORDER.indexOf(`2${suitSymbol(n)}`) >
+          BID_ORDER.indexOf(partnerNaturalBid),
+    );
+    if (ownSix && hand[suitFromBid(partnerNaturalBid)!] <= 2) {
+      const bid = `2${suitSymbol(ownSix)}`;
+      return {
+        bid,
+        category: "Sign Off in Your Long Suit (Weak)",
+        reasoning: `Your 1NT showed a limited hand with no fit. With ${hand[ownSix]} ${ownSix} and only ${hand[suitFromBid(partnerNaturalBid)!]} in partner's ${suitFromBid(partnerNaturalBid)}, bid ${bid} — natural, weak and to play.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `6+ ${ownSix}, weak — please pass.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
   // Jacoby 2NT establishes a 4+ card major fit, so the slam-try valuation uses
   // SHORT-suit support points (ruffing values), not long-suit TP.
   const ntTp = calcTPWithFit(hand);

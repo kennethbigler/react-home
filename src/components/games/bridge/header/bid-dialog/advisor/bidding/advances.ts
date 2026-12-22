@@ -1,5 +1,6 @@
 import { BID_ORDER, isRealBid } from "./bid-order";
 import {
+  suitFromBid,
   analyzeHand,
   calcTPWithFit,
   hasVoid,
@@ -30,13 +31,7 @@ export function getResponseToSimpleOC(
     opponentBid !== "Double" &&
     opponentBid !== "Redouble" &&
     /[♠♥♦♣]/.test(opponentBid);
-  const partnerSuit = partnerBid.includes("♠")
-    ? "spades"
-    : partnerBid.includes("♥")
-      ? "hearts"
-      : partnerBid.includes("♦")
-        ? "diamonds"
-        : "clubs";
+  const partnerSuit = suitFromBid(partnerBid) ?? "clubs";
   const mySupport = hand[partnerSuit as keyof Hand] as number;
   // Once a trump fit for partner's overcall is known, VALUE with short-suit
   // support points (not raw HCP) — a singleton/void opposite the fit is a
@@ -72,13 +67,7 @@ export function getResponseToSimpleOC(
     if (supportPtsGate >= 10) {
       // Compute the cue bid: opener's suit at cheapest level above partner's overcall
       const opponentSuit = opponentBid
-        ? opponentBid.includes("♠")
-          ? "spades"
-          : opponentBid.includes("♥")
-            ? "hearts"
-            : opponentBid.includes("♦")
-              ? "diamonds"
-              : "clubs"
+        ? (suitFromBid(opponentBid) ?? "clubs")
         : "clubs";
       // The cue must clear the CURRENT floor — partner's overcall AND any
       // raise the opponents made on top of it (e.g. 1♣-(1♠)-2♣ → cue is 3♣,
@@ -205,26 +194,14 @@ export function getResponseToSimpleOC(
   // Gated to UNBALANCED hands (a balanced hand prefers an NT advance), and the
   // no-stopper-vs-opponent-suit case is left to the dedicated branches below.
   const oppSuitName = opponentBidSuit
-    ? opponentBid.includes("♠")
-      ? "spades"
-      : opponentBid.includes("♥")
-        ? "hearts"
-        : opponentBid.includes("♦")
-          ? "diamonds"
-          : "clubs"
+    ? (suitFromBid(opponentBid) ?? "clubs")
     : null;
   const noStopperCase =
     !!opponentBidSuit && hand.hasStopperInOpponentSuit === false;
   if (!analysis.isBalanced && !noStopperCase) {
     const openedSuitNameSOC =
       auctionOpeningBid && !auctionOpeningBid.endsWith("NT")
-        ? auctionOpeningBid.includes("♠")
-          ? "spades"
-          : auctionOpeningBid.includes("♥")
-            ? "hearts"
-            : auctionOpeningBid.includes("♦")
-              ? "diamonds"
-              : "clubs"
+        ? (suitFromBid(auctionOpeningBid) ?? "clubs")
         : null;
     const myCandidate = (["spades", "hearts", "diamonds", "clubs"] as const)
       .filter(
@@ -529,13 +506,7 @@ export function getResponseToJumpOC(
   interferenceBid?: string,
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
-  const partnerSuit = partnerBid.includes("♠")
-    ? "spades"
-    : partnerBid.includes("♥")
-      ? "hearts"
-      : partnerBid.includes("♦")
-        ? "diamonds"
-        : "clubs";
+  const partnerSuit = suitFromBid(partnerBid) ?? "clubs";
   const mySupport = hand[partnerSuit as keyof Hand] as number;
   // Raising the jump overcall establishes a fit — value with short-suit points.
   const supportTP = calcTPWithFit(hand);
@@ -669,22 +640,10 @@ export function getResponseToDouble(
     const doubleWasPenalty = actualDoubledBid.endsWith("NT");
     const advSuitName = opponentBid.endsWith("NT")
       ? undefined
-      : opponentBid.includes("♠")
-        ? "spades"
-        : opponentBid.includes("♥")
-          ? "hearts"
-          : opponentBid.includes("♦")
-            ? "diamonds"
-            : "clubs";
+      : (suitFromBid(opponentBid) ?? "clubs");
     const doubledSuitName = doubleWasPenalty
       ? undefined
-      : actualDoubledBid.includes("♠")
-        ? "spades"
-        : actualDoubledBid.includes("♥")
-          ? "hearts"
-          : actualDoubledBid.includes("♦")
-            ? "diamonds"
-            : "clubs";
+      : (suitFromBid(actualDoubledBid) ?? "clubs");
     // 12+ opposite a takeout double is game-going: cue-bid the doubled suit
     // (game-forcing, asks the doubler to keep describing).
     if (!doubleWasPenalty && doubledSuitName && hcp >= 12) {
@@ -730,6 +689,28 @@ export function getResponseToDouble(
       (freeLevel <= 2
         ? hcp >= 6
         : freeLevel === 3 && (hcp >= 10 || (hcp >= 8 && bestFree.count >= 5)));
+    // With 9-11 and a 4+ card MAJOR, jump one level (invitational), just
+    // as without their advance — a free bid alone shows only ~6+.
+    if (
+      canFreeBid &&
+      freeBid &&
+      !doubleWasPenalty &&
+      hcp >= 10 &&
+      hcp <= 11 &&
+      (bestFree.name === "spades" || bestFree.name === "hearts") &&
+      freeLevel <= 2
+    ) {
+      const jumpFree = `${freeLevel + 1}${suitSymbol(bestFree.name)}`;
+      return {
+        bid: jumpFree,
+        category: "Jump Advance Over the Opponents' Bid (10-11, Invitational)",
+        reasoning: `Partner's takeout double of ${actualDoubledBid} still wants your best suit, and the opponents' ${opponentBid} didn't change your values. With ${hcp} HCP and ${bestFree.count} ${bestFree.name}, JUMP to ${jumpFree} — invitational (10-11). A simple ${freeBid} would show only about 6-9.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `10-11 HCP with 4+ ${bestFree.name} — invitational.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
     if (canFreeBid && freeBid) {
       return {
         bid: freeBid,
@@ -879,15 +860,7 @@ export function getResponseToDouble(
   // can be shown without leaving the 5-level.
   const oppLvlRTD = isRealBid(opponentBid) ? parseInt(opponentBid[0]) : 0;
   if (oppLvlRTD >= 4) {
-    const oppSuitRTD = opponentBid.includes("♠")
-      ? "spades"
-      : opponentBid.includes("♥")
-        ? "hearts"
-        : opponentBid.includes("♦")
-          ? "diamonds"
-          : opponentBid.includes("♣")
-            ? "clubs"
-            : undefined;
+    const oppSuitRTD = suitFromBid(opponentBid);
     const myOppLenRTD = oppSuitRTD
       ? (hand[oppSuitRTD as keyof Hand] as number)
       : 3;
@@ -929,15 +902,7 @@ export function getResponseToDouble(
   // double by passing. This is the one hand type that may pass partner's
   // takeout double.
   {
-    const oppSuitNamePP = opponentBid.includes("♠")
-      ? "spades"
-      : opponentBid.includes("♥")
-        ? "hearts"
-        : opponentBid.includes("♦")
-          ? "diamonds"
-          : opponentBid.includes("♣")
-            ? "clubs"
-            : undefined;
+    const oppSuitNamePP = suitFromBid(opponentBid);
     const myOppLenPP = oppSuitNamePP
       ? (hand[oppSuitNamePP as keyof Hand] as number)
       : 0;
@@ -1021,15 +986,7 @@ export function getResponseToDouble(
   // The advance must be an UNBID suit — bidding the doubled suit itself would
   // be a cuebid (values).  Prefer majors; a 3-card suit is fine when forced.
   const suitNameOfAdv = (b: string): string | null =>
-    isRealBid(b) && !b.endsWith("NT")
-      ? b.includes("♠")
-        ? "spades"
-        : b.includes("♥")
-          ? "hearts"
-          : b.includes("♦")
-            ? "diamonds"
-            : "clubs"
-      : null;
+    isRealBid(b) && !b.endsWith("NT") ? (suitFromBid(b) ?? "clubs") : null;
   const oppSuitNamesAdv = new Set(
     (allOpponentBids?.length ? allOpponentBids : [opponentBid])
       .map(suitNameOfAdv)
@@ -1085,6 +1042,9 @@ export function getResponseToDouble(
     // already high, and partner's double may be a lighter balancing action).
     const jumpIsSane =
       jumpLevel <= gameLevel &&
+      // a forced 3-level advance already shows values — never jump to game
+      // on 9-11 (e.g. over a balancing double of 2♠).
+      minLevel <= 2 &&
       (longestName === "hearts" || longestName === "spades" || jumpLevel <= 3);
     if (jumpIsSane) {
       return {
@@ -1162,6 +1122,23 @@ export function getResponseTo1NTOvercall(
         whatYourBidTellsPartner:
           "13+ HCP — game opposite even a light balance.",
         expectedResponses: [{ partnerBid: "Pass", meaning: "To play" }],
+        confidence: "medium",
+      };
+    }
+    // Systems are on over a balancing 1NT: with a 4-card major and invite+
+    // values, Stayman first (then 2NT/3NT).
+    if (hcp >= 11 && (hand.hearts === 4 || hand.spades === 4)) {
+      return {
+        bid: "2♣",
+        category: "Stayman Opposite the Balancing 1NT",
+        reasoning: `Partner's balancing 1NT (11-14) uses the same system as a 1NT opening. With ${hcp} HCP and a 4-card major, start with Stayman (2♣) to look for a 4-4 fit, then invite or bid game.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner:
+          "Asking for a 4-card major — invitational or better.",
+        expectedResponses: [
+          { partnerBid: "2♦", meaning: "No 4-card major" },
+          { partnerBid: "2♥/2♠", meaning: "4-card major" },
+        ],
         confidence: "medium",
       };
     }
@@ -1273,7 +1250,27 @@ export function getResponseToMichaels(
   }
 
   const ntAsk = cheapestOver("NT");
-  if (ntAsk && parseInt(ntAsk[0]) <= 3) {
+  // When the only NT left is 3NT (a game bid, not an ask), bid the cheapest
+  // clubs instead: PASS-OR-CORRECT — partner passes with clubs, corrects to
+  // diamonds otherwise.
+  if (ntAsk === "3NT" || (ntAsk && parseInt(ntAsk[0]) > 3)) {
+    const clubsPC = cheapestOver("♣");
+    if (clubsPC && parseInt(clubsPC[0]) <= 4 && hand.clubs >= 3) {
+      return {
+        bid: clubsPC,
+        category: "Pass-or-Correct to Partner's Minor (Michaels)",
+        reasoning: `Partner's Michaels shows ${shownMajor} plus an unknown minor. With no ${shownMajor} fit and no cheap 2NT ask left, bid ${clubsPC}: partner passes with clubs or corrects to diamonds.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Pass with clubs, correct to diamonds.",
+        expectedResponses: [
+          { partnerBid: "Pass", meaning: "Clubs is the minor" },
+          { partnerBid: "Diamonds", meaning: "Correcting to diamonds" },
+        ],
+        confidence: "medium",
+      };
+    }
+  }
+  if (ntAsk && parseInt(ntAsk[0]) <= 3 && ntAsk !== "3NT") {
     return {
       bid: ntAsk,
       category: "Ask for Minor (Michaels)",
@@ -1334,8 +1331,11 @@ export function getResponseToUnusual2NT(
   const cheapest =
     BID_ORDER.find((b, i) => i > floorIdx && b.endsWith(sym)) ?? `3${sym}`;
   const game = pick === "hearts" ? `4${sym}` : `5${sym}`;
+  // Game needs a real fit AND values: 4+ trumps with 11+ support points, or
+  // 12+ HCP — shortness alone opposite a weak two-suiter is not enough.
   const bidGame =
-    supportTP >= 11 && BID_ORDER.indexOf(game) > BID_ORDER.indexOf(cheapest);
+    ((hand[pick] >= 4 && supportTP >= 11) || hand.hcp >= 12) &&
+    BID_ORDER.indexOf(game) > BID_ORDER.indexOf(cheapest);
   const bid = bidGame ? game : cheapest;
   const pair = `${shown[0]} and ${shown[1]}`;
   const name = pick.charAt(0).toUpperCase() + pick.slice(1);

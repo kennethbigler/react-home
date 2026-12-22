@@ -6,16 +6,18 @@
 import { describe, expect, it } from "vitest";
 import {
   deriveSituation,
-  getBidMeaning,
   getFinalContractInfo,
-  getRecommendation,
-  getRelatives,
-  type AuctionState,
-  type BidRound,
-  type BiddingPosition,
-  type Hand,
-  type Vulnerability,
-} from "./bidding-logic";
+} from "./bidding/derive-situation";
+import { getBidMeaning } from "./bidding/bid-meaning";
+import { getRecommendation } from "./bidding/router";
+import { getRelatives } from "./bidding/positions";
+import type {
+  AuctionState,
+  BidRound,
+  BiddingPosition,
+  Hand,
+  Vulnerability,
+} from "./bidding/types";
 
 // ─── Deck / deal ─────────────────────────────────────────────────────────────
 type Card = { s: "S" | "H" | "D" | "C"; r: string };

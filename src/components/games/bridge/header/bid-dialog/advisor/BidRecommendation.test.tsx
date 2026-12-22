@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import BidRecommendation from "./BidRecommendation";
-import type { BidRecommendation as BidRecommendationType } from "./bidding-logic";
+import type { BidRecommendation as BidRecommendationType } from "./bidding/types";
 
 // colorSuits() splits ♥/♦ into <span> nodes; match by textContent instead.
 const byTextContent = (text: string) => (_: string, el: Element | null) =>

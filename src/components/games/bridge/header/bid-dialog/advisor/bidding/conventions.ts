@@ -1,5 +1,6 @@
 import { BID_ORDER } from "./bid-order";
 import {
+  suitFromBid,
   analyzeHand,
   calcTPWithFit,
   hasVoid,
@@ -1278,13 +1279,7 @@ export function getGrandSlamForceResponse(
   agreedSuit: string,
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
-  const suit = agreedSuit.includes("♠")
-    ? "spades"
-    : agreedSuit.includes("♥")
-      ? "hearts"
-      : agreedSuit.includes("♦")
-        ? "diamonds"
-        : "clubs";
+  const suit = suitFromBid(agreedSuit) ?? "clubs";
   const suitLen = hand[suit as keyof Hand] as number;
   const suitSym = suitSymbol(suit);
 

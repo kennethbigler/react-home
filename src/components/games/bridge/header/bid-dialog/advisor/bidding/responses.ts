@@ -1650,7 +1650,9 @@ export function getResponseToSuit(
     // SAYC has no 11-12 notrump response to a minor (2NT = 13-15 GF).
     // Limit-raise with real support, show a 5-card minor at the 2-level,
     // otherwise respond 1NT (the top of its range).
-    if (mySupport >= 5 || (mySupport >= 4 && hand.hcp >= 12)) {
+    // (1♣ may be a 3-card suit: a club raise needs 5 cards.)
+    const minRaiseLen = partnerSuit === "clubs" ? 5 : 4;
+    if (mySupport >= 5 || (mySupport >= minRaiseLen && hand.hcp >= 12)) {
       return {
         bid: `3${suitSymbol(partnerSuit)}`,
         category: "Limit Raise of the Minor (11-12)",
@@ -2117,7 +2119,14 @@ export function getResponseToPreempt(
   // Some support for partner's pre-empt suit: raise to further crowd opponents
   if (mySupport >= 3 && hcp <= 9) {
     const preemptSym = partnerBid.match(/[♣♦♥♠]/)?.[0] ?? "♠";
-    const raisePreemptBid = `${preemptLevel + 1}${preemptSym}`;
+    // Law of Total Tricks: 7 trumps opposite my 4+ = 11 → raise a 3-level
+    // MINOR preempt straight to the 5-level.
+    const lawJump =
+      preemptLevel === 3 &&
+      (preemptSym === "♣" || preemptSym === "♦") &&
+      mySupport >= 4 &&
+      !interferenceBid;
+    const raisePreemptBid = `${lawJump ? 5 : preemptLevel + 1}${preemptSym}`;
     return {
       bid: raisePreemptBid,
       category: "Raise Pre-empt",

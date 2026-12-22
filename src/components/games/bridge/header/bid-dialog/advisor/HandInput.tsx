@@ -10,8 +10,8 @@ import {
 } from "@mui/material";
 import RemoveIcon from "@mui/icons-material/Remove";
 import AddIcon from "@mui/icons-material/Add";
-import { calcTP } from "./bidding-logic";
-import type { Hand } from "./bidding-logic";
+import { calcTP } from "./bidding/hand-evaluation";
+import type { Hand } from "./bidding/types";
 import { colorSuits } from "@/components/games/bridge/suitColor";
 
 interface HandInputProps {

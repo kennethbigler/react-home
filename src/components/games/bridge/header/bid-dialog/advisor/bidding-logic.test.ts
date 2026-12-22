@@ -15,17 +15,17 @@ import {
   suitBidLevel,
   getContractLimit,
   analyzeHand,
-  getRecommendation,
-  getRelatives,
-  getValidBidsAfter,
-  getBidMeaning,
+} from "./bidding/hand-evaluation";
+import { getRecommendation } from "./bidding/router";
+import { getRelatives } from "./bidding/positions";
+import { getValidBidsAfter } from "./bidding/bid-order";
+import { getBidMeaning } from "./bidding/bid-meaning";
+import {
   deriveSituation,
   getFinalContractInfo,
   getFinalContractDeclarerSeat,
-  type Hand,
-  type AuctionContext,
-  type AuctionState,
-} from "./bidding-logic";
+} from "./bidding/derive-situation";
+import type { Hand, AuctionContext, AuctionState } from "./bidding/types";
 
 // ─── Helper to build hands quickly ───────────────────────────────────────────
 function mkHand(hcp: number, s: number, h: number, d: number, c: number): Hand {
@@ -13314,7 +13314,7 @@ describe("sim audit round 53 regressions", () => {
 });
 
 describe("sim audit round 54 regressions", () => {
-  it("a 19+ opener jumps after the negative double instead of a flat rebid", () => {
+  it("a 19+ opener forces to game after the negative double instead of a flat rebid", () => {
     // seed 224: 20 HCP rebid 2♣ (= 12-15 per its own tooltip), burying game.
     const rec = getRecommendation(
       { hcp: 20, spades: 2, hearts: 2, diamonds: 4, clubs: 5 },
@@ -13325,8 +13325,10 @@ describe("sim audit round 54 regressions", () => {
         rhoBid: "1♥",
       },
     );
-    expect(rec.bid).toBe("3♣");
-    expect(rec.category).toContain("Strong Jump Rebid After Negative Double");
+    // 20 HCP with only a 5-card suit: cue-bid their suit (game-forcing) —
+    // the 3♣ jump would be non-forcing and promise 6 clubs.
+    expect(rec.bid).toBe("2♥");
+    expect(rec.category).toContain("Game-Forcing");
   });
 
   it("the doubler raises opener's jump rebid with a fit", () => {

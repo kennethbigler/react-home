@@ -246,6 +246,18 @@ export interface AuctionContext {
   unusualOverBid?: string;
   /** For `opening`: my seat (1-4) — 3rd/4th-seat opening rules differ. */
   openingSeat?: number;
+  /** I passed at my first turn (a "passed hand"). */
+  iAmPassedHand?: boolean;
+  /** Partner passed at their first turn. */
+  partnerIsPassedHand?: boolean;
+  /** Partner's latest action came in the balancing (pass-out) seat. */
+  partnerActedBalancing?: boolean;
+  /** My latest action came in the balancing (pass-out) seat. */
+  myActionWasBalancing?: boolean;
+  /** My latest bid was fourth-suit forcing (game-forcing). */
+  iBidFourthSuit?: boolean;
+  /** Partner made a Double at some point in the auction. */
+  partnerHasDoubled?: boolean;
   /**
    * For `rebid-after-suit`: an opponent's DOUBLE sat DIRECTLY over my
    * opening bid (immediately before partner's response — i.e. my

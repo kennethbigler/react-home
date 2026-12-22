@@ -72,6 +72,24 @@ function getOpeningBidAnySeat(
   vul: Vulnerability,
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
+  // A 9+ card suit with opening values is about nine playing tricks: open
+  // the strong 2♣ rather than risk 1-of-the-suit being passed out.
+  {
+    const longest9 = (["spades", "hearts", "diamonds", "clubs"] as const).find(
+      (n) => hand[n] >= 9,
+    );
+    if (longest9 && hand.hcp >= 12 && hand.goodSuitQuality !== false) {
+      return {
+        bid: "2♣",
+        category: "Strong 2♣ (Nine Playing Tricks)",
+        reasoning: `With a ${hand[longest9]}-card ${longest9} suit and ${hand.hcp} HCP you hold about nine playing tricks — game is likely even opposite nothing. Open the strong 2♣ and bid ${longest9} next; a 1-level opening could be passed out.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Strong: about nine playing tricks.",
+        expectedResponses: [{ partnerBid: "2♦", meaning: "Waiting" }],
+        confidence: "medium",
+      };
+    }
+  }
   const { tp } = analysis;
 
   // Strong 2♣ (22+ HCP balanced or 22+ TP unbalanced).

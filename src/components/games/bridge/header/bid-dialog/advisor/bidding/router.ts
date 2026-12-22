@@ -28,7 +28,12 @@ import {
   getRespondingToSuitAfterDouble,
   getResponseTo1NTDoubled,
 } from "./double-rebids";
-import { analyzeHand, suitFromBid } from "./hand-evaluation";
+import {
+  analyzeHand,
+  calcTPWithFit,
+  suitFromBid,
+  suitSymbol,
+} from "./hand-evaluation";
 import {
   getRebidAfterNT,
   getResponderNTRebid,
@@ -38,6 +43,11 @@ import {
   getJacoby2NTOpenerRebid,
   getRebidAfterSuit,
 } from "./opener-suit-rebids";
+import { refineOpenerRebid } from "./opener-rebid-refinements";
+import {
+  refineAdvancerRebid,
+  refineResponderRebid,
+} from "./second-turn-refinements";
 import { getOpeningBid } from "./openings";
 import {
   getCappellettiAdvance,
@@ -84,8 +94,86 @@ function getRecommendationRaw(
     case "responding-3nt-opening":
       return getResponseTo3NTOpening(hand);
 
-    case "responding-suit":
-      return getResponseToSuit(hand, context.partnerBid ?? "1♠");
+    case "responding-suit": {
+      const pOpen = context.partnerBid ?? "1♠";
+      const pSuitRS = suitFromBid(pOpen);
+      const openingRS = /^1[♣♦♥♠]$/.test(pOpen);
+      const supportRS = pSuitRS ? hand[pSuitRS] : 0;
+      const shortRS = [
+        hand.spades,
+        hand.hearts,
+        hand.diamonds,
+        hand.clubs,
+      ].some((n) => n <= 1);
+      if (openingRS && pSuitRS) {
+        const isMajorRS = pSuitRS === "hearts" || pSuitRS === "spades";
+        // Passed hand with 3+ support and limit values: the jump raise is
+        // the top call (a new suit would not be forcing).
+        if (
+          context.iAmPassedHand &&
+          isMajorRS &&
+          supportRS >= 3 &&
+          calcTPWithFit(hand) >= 10 &&
+          hand.hcp >= 9
+        ) {
+          return {
+            bid: `3${pOpen[1]}`,
+            category: "Passed-Hand Limit Raise",
+            reasoning: `As a passed hand you can't make a forcing bid, so show your ${supportRS}-card ${pSuitRS} support and limit-raise values (${hand.hcp} HCP plus shortness) directly: 3${pOpen[1]}.`,
+            handAnalysis: analyzeHand(hand),
+            whatYourBidTellsPartner: `Limit raise (10-12) — passed hand.`,
+            expectedResponses: [],
+            confidence: "medium",
+          };
+        }
+        // 19+ with a 5-card suit: a strong JUMP SHIFT.
+        const jsSuit = (
+          ["spades", "hearts", "diamonds", "clubs"] as const
+        ).find((n) => n !== pSuitRS && hand[n] >= 5);
+        if (!context.iAmPassedHand && hand.hcp >= 19 && jsSuit) {
+          const cheap = BID_ORDER.find(
+            (b, i) =>
+              i > BID_ORDER.indexOf(pOpen) && b.endsWith(suitSymbol(jsSuit)),
+          )!;
+          const js = `${parseInt(cheap[0]) + 1}${cheap.slice(1)}`;
+          return {
+            bid: js,
+            category: "Strong Jump Shift (19+)",
+            reasoning: `With ${hand.hcp} HCP and ${hand[jsSuit]} ${jsSuit}, slam is in view: jump shift to ${js} — game-forcing with slam interest.`,
+            handAnalysis: analyzeHand(hand),
+            whatYourBidTellsPartner: `19+ HCP, 5+ ${jsSuit} — game forcing, slam interest.`,
+            expectedResponses: [],
+            confidence: "medium",
+          };
+        }
+        // Game values with a long fit for partner's MINOR, shortness and no
+        // 4-card major: bid the minor game.
+        if (
+          !isMajorRS &&
+          supportRS >= 5 &&
+          hand.hcp >= 13 &&
+          hand.hcp <= 15 &&
+          shortRS &&
+          hand.hearts < 4 &&
+          hand.spades < 4 &&
+          // with a 5-card side suit, show it first (game-forcing new suit)
+          !(["spades", "hearts", "diamonds", "clubs"] as const).some(
+            (n) => n !== pSuitRS && hand[n] >= 5,
+          )
+        ) {
+          return {
+            bid: `5${pOpen[1]}`,
+            category: "Raise the Minor to Game (Long Fit, Shortness)",
+            reasoning: `With ${supportRS} ${pSuitRS}, ${hand.hcp} HCP, shortness and no 4-card major, bid game in partner's minor: 5${pOpen[1]}. A 2NT response would promise a balanced hand.`,
+            handAnalysis: analyzeHand(hand),
+            whatYourBidTellsPartner: `Game values, long ${pSuitRS} fit, shortness.`,
+            expectedResponses: [],
+            confidence: "medium",
+          };
+        }
+      }
+      return getResponseToSuit(hand, pOpen);
+    }
 
     case "responding-2c":
       return isRealBid(context.rhoBid)
@@ -131,23 +219,97 @@ function getRecommendationRaw(
         context.auctionOpeningBid,
       );
 
-    case "negative-double":
-      return getNegativeDouble(
-        hand,
-        context.myPreviousBid ?? "1♣",
-        context.rhoBid ?? "1♠",
-        vul,
+    case "negative-double": {
+      const openND = context.myPreviousBid ?? "1♣";
+      const ocND = context.rhoBid ?? "1♠";
+      const rec = getNegativeDouble(hand, openND, ocND, vul);
+      const openSuitND = suitFromBid(openND);
+      const ocLevel = parseInt(ocND[0]) || 1;
+      const unbidMajors = (["hearts", "spades"] as const).filter(
+        (m) => m !== openSuitND && m !== suitFromBid(ocND),
       );
+      const fourMajor = unbidMajors.find((m) => hand[m] >= 4);
+      // Passed hand with 3+ support for partner's MAJOR and limit-raise
+      // values: jump-raise now (a new suit is not forcing from a passed hand).
+      if (
+        context.iAmPassedHand &&
+        openSuitND &&
+        (openSuitND === "hearts" || openSuitND === "spades") &&
+        hand[openSuitND] >= 3 &&
+        hand.hcp >= 10 &&
+        hand.hcp <= 12
+      ) {
+        const jump = BID_ORDER.find(
+          (b, i) => i > BID_ORDER.indexOf(ocND) && b.endsWith(openND.slice(1)),
+        );
+        const jumpBid = jump
+          ? `${parseInt(jump[0]) + 1}${jump.slice(1)}`
+          : undefined;
+        if (jumpBid && parseInt(jumpBid[0]) <= 3) {
+          return {
+            bid: jumpBid,
+            category: "Passed-Hand Limit Raise in Competition",
+            reasoning: `You are a passed hand, so a new suit would not be forcing. With ${hand[openSuitND]}-card ${openSuitND} support and ${hand.hcp} HCP, show the limit raise now: ${jumpBid}.`,
+            handAnalysis: analyzeHand(hand),
+            whatYourBidTellsPartner: `Limit raise (10-12) with ${openSuitND} support — passed hand.`,
+            expectedResponses: [],
+            confidence: "medium",
+          };
+        }
+      }
+      // A negative double over a JUMP overcall (or at the 3-level) needs
+      // about 8+; with less, pass.
+      const ocWasJump =
+        ocLevel === 2 &&
+        !ocND.endsWith("NT") &&
+        BID_ORDER.indexOf(`1${ocND.slice(1)}`) > BID_ORDER.indexOf(openND);
+      if (rec.bid === "Double" && (ocWasJump || ocLevel >= 3) && hand.hcp < 8) {
+        return {
+          bid: "Pass",
+          category: "Pass (Too Weak to Double Their Jump Overcall)",
+          reasoning: `Over their jump overcall a negative double pushes partner to the 3-level, so it needs about 8+ points. With ${hand.hcp} HCP, pass — partner can still reopen.`,
+          handAnalysis: analyzeHand(hand),
+          whatYourBidTellsPartner: "Weak — nothing to say at this level.",
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
+      // With an unbid 4-card major and under 10 HCP, the negative double is
+      // the descriptive call — a cue-bid raise of partner's MINOR shows 10+.
+      if (
+        /Cuebid Raise/.test(rec.category) &&
+        fourMajor &&
+        hand.hcp >= 8 &&
+        hand.hcp < 10 &&
+        openSuitND &&
+        (openSuitND === "clubs" || openSuitND === "diamonds")
+      ) {
+        return {
+          bid: "Double",
+          category: "Negative Double (4-Card Major, Under 10)",
+          reasoning: `With ${hand.hcp} HCP and 4 ${fourMajor}, make a negative double — it shows the unbid major. A cue-bid raise of partner's ${openSuitND} would promise 10+.`,
+          handAnalysis: analyzeHand(hand),
+          whatYourBidTellsPartner: `4+ ${fourMajor}, about 8-9 points.`,
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
+      return rec;
+    }
 
-    case "responding-to-simple-oc":
-      return getResponseToSimpleOC(
-        hand,
-        context.partnerBid ?? "1♠",
-        // The opener's suit lives in rhoBid when RHO acted last, otherwise in
-        // lhoBid (e.g. LHO opened and RHO passed) — never default to clubs.
-        context.rhoBid ?? context.lhoBid,
-        context.auctionOpeningBid,
-      );
+    case "responding-to-simple-oc": {
+      const advanceOC = (h: Hand) =>
+        getResponseToSimpleOC(
+          h,
+          context.partnerBid ?? "1♠",
+          // The opener's suit lives in rhoBid when RHO acted last, otherwise
+          // in lhoBid (e.g. LHO opened and RHO passed) — never clubs by default.
+          context.rhoBid ?? context.lhoBid,
+          context.auctionOpeningBid,
+        );
+      if (!context.partnerActedBalancing) return advanceOC(hand);
+      return advanceBalancingOvercall(hand, context, advanceOC);
+    }
 
     case "responding-to-jump-oc": {
       const jumpOCInterference = [context.lhoBid, context.rhoBid]
@@ -161,6 +323,28 @@ function getRecommendationRaw(
     }
 
     case "responding-to-double": {
+      // Partner's balancing takeout double of a 1-level opening may be light:
+      // advance as if holding ~2 HCP fewer — no jumps on borrowed values.
+      const balancedOverOneLevel =
+        context.partnerActedBalancing &&
+        !context.partnerOpened &&
+        !!context.auctionOpeningBid &&
+        /^1[♣♦♥♠]$/.test(context.auctionOpeningBid) &&
+        [context.lhoBid, context.rhoBid].every(
+          (b) => !isRealBid(b) || b === context.auctionOpeningBid,
+        );
+      if (balancedOverOneLevel && hand.hcp >= 2) {
+        const adj = { ...hand, hcp: hand.hcp - 2 };
+        const r = getRecommendationRaw(adj, {
+          ...context,
+          partnerActedBalancing: false,
+        });
+        return {
+          ...r,
+          handAnalysis: analyzeHand(hand),
+          reasoning: `${r.reasoning} (Partner's double was in the balancing seat, so it may be a king light — your hand is valued about 2 points lower.)`,
+        };
+      }
       // The floor an advance must clear is the opponents' HIGHEST bid — the
       // doubled bid may be LHO's (e.g. their raise), not RHO's older call.
       const rtdFloor = [context.lhoBid, context.rhoBid]
@@ -170,8 +354,12 @@ function getRecommendationRaw(
         hand,
         rtdFloor ?? context.rhoBid ?? "1♠",
         context.partnerFirstBid,
-        [context.lhoBid, context.rhoBid].filter((b): b is string =>
-          isRealBid(b),
+        // An opponent's Jacoby transfer after their 1NT shows the NEXT suit,
+        // so the named suit is still unbid for the advancer.
+        [context.lhoBid, context.rhoBid].filter(
+          (b): b is string =>
+            isRealBid(b) &&
+            !(context.auctionOpeningBid === "1NT" && /^2[♦♥]$/.test(b)),
         ),
         // The bid partner's Double actually sat over — when this differs
         // from the current floor, RHO has already ADVANCED past it (e.g.
@@ -227,6 +415,20 @@ function getRecommendationRaw(
       );
 
     case "rebid-after-nt": {
+      // Partner's 5NT over my NT opening (no 4NT first): quantitative —
+      // "pick a slam". Accept with 6NT.
+      if (context.partnerBid === "5NT") {
+        return {
+          bid: "6NT",
+          category: "Accept Partner's 5NT Slam Invitation",
+          reasoning:
+            "Partner's 5NT after your notrump opening (with no 4NT first) invites slam — 6NT at least, 7NT if you are maximum and partner is too. Bid 6NT.",
+          handAnalysis: analyzeHand(hand),
+          whatYourBidTellsPartner: "Accepting the small slam.",
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
       const ntInterference = [context.lhoBid, context.rhoBid]
         .filter((b): b is string => isRealBid(b))
         .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
@@ -268,39 +470,65 @@ function getRecommendationRaw(
               (a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a),
             )[0]
           : undefined;
-      return getRebidAfterSuit(
+      return refineOpenerRebid(
         hand,
-        // Use the ORIGINAL opening bid here, not the latest rebid: handlers
-        // like the weak-2 2NT inquiry must compare against what I OPENED with,
-        // not what I rebid afterwards.
-        context.myFirstBid ?? context.myPreviousBid ?? "1♠",
-        context.partnerBid ?? "2♠",
-        {
-          contested: !!(context.lhoBid || context.rhoBid),
-          interferenceBid,
-          partnerFirstBid: context.partnerFirstBid,
-          alreadyDescribed: context.partnerHasNothingNew ?? false,
-          partnerCuedTheirSuit: context.partnerCuedTheirSuit ?? false,
-          myLatestBid: context.myPreviousBid,
-          oppShowedNT: [context.lhoBid, context.rhoBid].some(
-            (b) => !!b && isRealBid(b) && b.endsWith("NT"),
-          ),
-          partnerDoubledEarlier: context.partnerDoubledEarlier ?? false,
-          // An opponent's DOUBLE sat DIRECTLY over my opening (derived from
-          // the full auction timeline, not just "did LHO/RHO ever double") —
-          // partner's 2NT response in this auction is JORDAN (a limit raise
-          // of my suit), not a natural balanced invite, and must be answered
-          // on that ladder instead. A double elsewhere in the auction (e.g.
-          // over partner's own bid, or a later reopening double) must NOT
-          // trigger this reading.
-          oppDoubledMyOpening: context.oppDoubledMyOpeningDirectly ?? false,
-          oppDoubledSince:
-            context.lhoBid === "Double" || context.rhoBid === "Double",
-        },
+        context,
+        getRebidAfterSuit(
+          hand,
+          // Use the ORIGINAL opening bid here, not the latest rebid: handlers
+          // like the weak-2 2NT inquiry must compare against what I OPENED with,
+          // not what I rebid afterwards.
+          context.myFirstBid ?? context.myPreviousBid ?? "1♠",
+          context.partnerBid ?? "2♠",
+          {
+            contested: !!(context.lhoBid || context.rhoBid),
+            interferenceBid,
+            partnerFirstBid: context.partnerFirstBid,
+            alreadyDescribed: context.partnerHasNothingNew ?? false,
+            partnerCuedTheirSuit: context.partnerCuedTheirSuit ?? false,
+            myLatestBid: context.myPreviousBid,
+            oppShowedNT: [context.lhoBid, context.rhoBid].some(
+              (b) => !!b && isRealBid(b) && b.endsWith("NT"),
+            ),
+            partnerDoubledEarlier: context.partnerDoubledEarlier ?? false,
+            // An opponent's DOUBLE sat DIRECTLY over my opening (derived from
+            // the full auction timeline, not just "did LHO/RHO ever double") —
+            // partner's 2NT response in this auction is JORDAN (a limit raise
+            // of my suit), not a natural balanced invite, and must be answered
+            // on that ladder instead. A double elsewhere in the auction (e.g.
+            // over partner's own bid, or a later reopening double) must NOT
+            // trigger this reading.
+            oppDoubledMyOpening: context.oppDoubledMyOpeningDirectly ?? false,
+            oppDoubledSince:
+              context.lhoBid === "Double" || context.rhoBid === "Double",
+          },
+        ),
       );
     }
 
     case "auction-passed-out":
+      // My Cappelletti 2♣ (one-suiter) was doubled and passed back: I must
+      // name my real suit — 2♣ doubled is not where we want to play.
+      if (
+        context.myBidWasDoubled &&
+        context.myPreviousBid === "2♣" &&
+        context.auctionOpeningBid === "1NT" &&
+        hand.clubs < 6
+      ) {
+        const realSuit = [...(["spades", "hearts", "diamonds"] as const)].sort(
+          (a, b) => hand[b] - hand[a],
+        )[0];
+        const bid = `2${suitSymbol(realSuit)}`;
+        return {
+          bid,
+          category: "Name Your Real Suit (Cappelletti 2♣ Doubled)",
+          reasoning: `Your 2♣ was Cappelletti (a one-suiter, not clubs). It was doubled and passed back to you, so name your real suit: ${bid}.`,
+          handAnalysis: analyzeHand(hand),
+          whatYourBidTellsPartner: `My one-suiter is ${realSuit}.`,
+          expectedResponses: [],
+          confidence: "high",
+        };
+      }
       if (context.myBidWasDoubled) {
         // A double of a LOW-LEVEL suit bid in the pass-out seat is TAKEOUT —
         // the doubler's partner will almost always bid, so this pass simply
@@ -362,14 +590,18 @@ function getRecommendationRaw(
       );
 
     case "advancer-rebid":
-      return getAdvancerRebid(
+      return refineAdvancerRebid(
         hand,
-        context.partnerFirstBid,
-        context.partnerBid,
-        context.auctionOpeningBid,
-        context.myPreviousBid,
-        context.lhoBid,
-        context.rhoBid,
+        context,
+        getAdvancerRebid(
+          hand,
+          context.partnerFirstBid,
+          context.partnerBid,
+          context.auctionOpeningBid,
+          context.myPreviousBid,
+          context.lhoBid,
+          context.rhoBid,
+        ),
       );
 
     case "overcaller-rebid":
@@ -384,7 +616,11 @@ function getRecommendationRaw(
       );
 
     case "responder-rebid":
-      return getResponderRebid(hand, context);
+      return refineResponderRebid(
+        hand,
+        context,
+        getResponderRebid(hand, context),
+      );
 
     case "respond-to-partner-invitation":
       return getRespondToPartnerInvitation(
@@ -438,6 +674,12 @@ function getRecommendationRaw(
         context.partnerFirstBid,
         context.doubleWasLeadDirecting ?? false,
         context.doubledBid,
+        // I opened: my double was a reopening double
+        !!context.myFirstBid &&
+          isRealBid(context.myFirstBid) &&
+          context.myFirstBid === context.auctionOpeningBid &&
+          !context.partnerOpened,
+        context.myActionWasBalancing ?? false,
       );
     }
 
@@ -450,6 +692,23 @@ function getRecommendationRaw(
       );
 
     case "stayman-opener-rebid":
+      // After Stayman, responder's NEW minor at the 3-level is natural and
+      // forcing: with no fit, bid 3NT.
+      if (
+        (context.partnerBid === "3♣" || context.partnerBid === "3♦") &&
+        context.myFirstBid === "1NT" &&
+        hand[suitFromBid(context.partnerBid)!] < 4
+      ) {
+        return {
+          bid: "3NT",
+          category: "3NT Over Responder's Natural Minor (After Stayman)",
+          reasoning: `Partner's ${context.partnerBid} after Stayman is natural and forcing (a minor-suit hand with game interest). Without a fit for it, bid 3NT.`,
+          handAnalysis: analyzeHand(hand),
+          whatYourBidTellsPartner: "No fit for your minor — 3NT.",
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
       return getStaymanOpenerRebid(
         hand,
         context.myPreviousBid ?? "2♦",
@@ -595,6 +854,48 @@ function cleanPass(
     expectedResponses: [],
     confidence: "low",
   };
+}
+
+/**
+ * Partner's overcall came in the BALANCING seat, "borrowing" about a king
+ * from my hand: raise on 3+ trumps at the simple level with up to 12 HCP,
+ * jump-raise (invitational) with 13-15 and 4 trumps; other advances are
+ * unchanged (a hand that passed with real values was "trapped").
+ */
+function advanceBalancingOvercall(
+  hand: Hand,
+  context: AuctionContext,
+  advanceOC: (h: Hand) => BidRecommendation,
+): BidRecommendation {
+  const pBid = context.partnerBid ?? "";
+  const pSuit = suitFromBid(pBid);
+  if (pSuit && /^[12]/.test(pBid) && hand[pSuit] >= 3 && hand.hcp >= 6) {
+    const cheap = BID_ORDER.find(
+      (b, i) => i > BID_ORDER.indexOf(pBid) && b.endsWith(pBid.slice(1)),
+    )!;
+    const jump = `${parseInt(cheap[0]) + 1}${pBid.slice(1)}`;
+    const bid =
+      hand.hcp >= 13 && hand[pSuit] >= 4 && parseInt(jump[0]) <= 3
+        ? jump
+        : hand.hcp <= 12
+          ? cheap
+          : undefined;
+    if (bid) {
+      return {
+        bid,
+        category:
+          bid === cheap
+            ? "Raise Partner's Balancing Overcall"
+            : "Invitational Raise of Partner's Balancing Overcall",
+        reasoning: `Partner overcalled in the BALANCING seat, so they may be about a king light — and they already counted on some of your values. With ${hand.hcp} HCP and ${hand[pSuit]} ${pSuit}, ${bid === cheap ? `a simple raise to ${bid} is enough` : `jump to ${bid} to invite game`}.`,
+        handAnalysis: analyzeHand(hand),
+        whatYourBidTellsPartner: `${hand[pSuit]}+ ${pSuit} support.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+  return advanceOC(hand);
 }
 
 /**
