@@ -2633,14 +2633,14 @@ describe("bidding-logic | responding-1nt-doubled", () => {
     expect(rec.reasoning).toMatch(/opponent/i);
   });
 
-  it("weak hand with 5-card suit (2 HCP, 5 spades) → escape to 2♠", () => {
+  it("weak hand with 5 spades → escape by transfer, 2♥ (conventions stay on over the double)", () => {
     const rec = getRecommendation(
       mkHand(2, 5, 2, 3, 3),
       ctx("responding-1nt-doubled", { partnerBid: "1NT" }),
     );
-    expect(rec.bid).toBe("2♠");
-    expect(rec.reasoning).toMatch(/escape/i);
-    expect(rec.reasoning).toMatch(/opponent/i);
+    expect(rec.bid).toBe("2♥");
+    expect(rec.reasoning).toMatch(/escape by transfer/i);
+    expect(rec.reasoning).toMatch(/doubled/i);
   });
 
   it("deriveSituation: 1NT-Double → responding-1nt-doubled (not responding-suit-after-double)", () => {
@@ -7924,12 +7924,12 @@ describe("bidding-logic | responding-1nt-doubled", () => {
     expect(rec.category).toContain("Redouble");
   });
 
-  it("< 10 HCP with 5-card suit → escape to 2-level suit", () => {
+  it("< 10 HCP with 5 hearts → escape by transfer, 2♦", () => {
     const rec = getRecommendation(
       mkHand(5, 2, 5, 3, 3),
       ctx("responding-1nt-doubled"),
     );
-    expect(rec.bid).toBe("2♥");
+    expect(rec.bid).toBe("2♦");
     expect(rec.category).toMatch(/Escape/i);
   });
 
@@ -11017,7 +11017,7 @@ describe("bidding-logic | sim audit round 3", () => {
   });
 
   it("tooltip: opener's new-suit answer to partner's double is graded by jump", () => {
-    // P2 opened 1♠, P4 doubled 2♦ (negative), P2 answers 3♥ (jump = 15-17).
+    // P2 opened 1♠, P4 doubled 2♦ (negative), P2 answers 3♥ (jump = 16-18).
     const jump = getBidMeaning("3♥", "rho", {
       prevHighBid: "2♦",
       bidderPreviousBid: "1♠",
@@ -11025,7 +11025,7 @@ describe("bidding-logic | sim audit round 3", () => {
       auctionOpeningBid: "1♠",
     });
     expect(jump).toMatch(/answering their partner's double/i);
-    expect(jump).toMatch(/15-17/);
+    expect(jump).toMatch(/16-18/);
     const cheap = getBidMeaning("2♥", "rho", {
       prevHighBid: "2♦",
       bidderPreviousBid: "1♠",
@@ -14520,7 +14520,7 @@ describe("sim audit round 71 regressions", () => {
   it("opener never 'shows' the opponents' overcall suit as a new suit (seed 1146)", () => {
     const c = ctxAfter(["Pass", "Pass", "1♦", "Pass", "1♥", "1♠"]);
     const rec = getRecommendation(mkHand(14, 4, 2, 4, 3), c);
-    expect(rec.bid).not.toBe("2♠");
+    expect(rec.bid).toBe("1NT");
   });
 
   it("opener completes a blocked transfer only with 4-card support (seed 827)", () => {

@@ -10,14 +10,19 @@ import {
   suitDescriptors,
   suitSymbol,
 } from "./hand-evaluation";
-import type { BidRecommendation, Hand, Vulnerability } from "./types";
+import type {
+  BiddingPosition,
+  BidRecommendation,
+  Hand,
+  Vulnerability,
+} from "./types";
 
 // ─── Opening Bids ────────────────────────────────────────────────────────────
 
 export function getOpeningBid(
   hand: Hand,
   vul: Vulnerability,
-  seat?: number,
+  seat?: BiddingPosition,
 ): BidRecommendation {
   const rec = getOpeningBidAnySeat(hand, vul);
   // The strong 2♣ is never filtered by the 4th-seat Rule of 15.

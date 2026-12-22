@@ -43,6 +43,7 @@ describe("bidding | alternatives (why not)", () => {
       goodSuitQuality: false,
     };
     const alts = getAlternatives(h, ctx, getRecommendation(h, ctx), 10);
-    expect(alts.some((a) => /stopper/.test(a.whyNot))).toBe(true);
+    // joined so a failure prints every why-not line
+    expect(alts.map((a) => a.whyNot).join("\n")).toMatch(/stopper/);
   });
 });

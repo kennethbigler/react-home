@@ -613,12 +613,6 @@
       "advisor": "3♥",
       "reason": "Strong 5-card side suit vs shortness; side-suit quality unknown to engine."
     },
-    "1xyqp6k": {
-      "verdict": "UPSTREAM_DEBATABLE",
-      "expected": "3♦",
-      "advisor": "3NT",
-      "reason": "Minimum reverse opposite 2NT: 3♦ signoff and 3NT both defensible."
-    },
     "1y1lsjr": {
       "verdict": "UPSTREAM_DEBATABLE",
       "expected": "3♥",

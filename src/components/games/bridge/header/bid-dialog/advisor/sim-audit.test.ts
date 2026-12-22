@@ -385,7 +385,7 @@ const parseSeeds = (raw: string | undefined): number[] => {
 const SEEDS = parseSeeds(process.env.SIM_SEEDS);
 const OUT = process.env.SIM_OUT;
 
-describe("bidding-logic | SAYC seeded auction simulation", () => {
+describe("bidding | SAYC seeded auction simulation", () => {
   it("flags doubles of a partner's bid as illegal", () => {
     expect(
       isIllegalDoubleRecommendation(3, [

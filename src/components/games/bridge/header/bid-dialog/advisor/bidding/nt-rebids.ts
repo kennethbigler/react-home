@@ -196,6 +196,15 @@ export function getResponderNTRebid(
   }
 
   const partnerSuit = suitFromBid(partnerNaturalBid) ?? null;
+  // My DIRECT 2NT over partner's 1m (uncontested) showed 13-15 and was
+  // game-forcing — not the later 11-12 invitation.
+  const directGF2NT =
+    myNTBid === "2NT" &&
+    myFirstBid === "2NT" &&
+    !!partnerFirstBid &&
+    /^1[♣♦]$/.test(partnerFirstBid) &&
+    !isRealBid(interferenceLho) &&
+    !isRealBid(interferenceRho);
 
   // Partner bid 3NT — accept game
   if (partnerNaturalBid === "3NT") {
@@ -215,7 +224,8 @@ export function getResponderNTRebid(
   // agreed, so it is not Blackwood).  Accept only at the TOP of the range my
   // NT bid showed.
   if (partnerNaturalBid === "4NT") {
-    const rangeTop = myNTBid === "1NT" ? 10 : myNTBid === "2NT" ? 12 : 15;
+    const rangeTop =
+      myNTBid === "1NT" ? 10 : myNTBid === "2NT" && !directGF2NT ? 12 : 15;
     const accept = hcp >= rangeTop;
     return {
       bid: accept ? "6NT" : "Pass",
@@ -468,13 +478,6 @@ export function getResponderNTRebid(
 
     // My DIRECT 2NT over partner's 1m (uncontested) was 13-15 and
     // GAME-FORCING: partner's 3m rebid is not a signoff — bid 3NT.
-    const directGF2NT =
-      myNTBid === "2NT" &&
-      myFirstBid === "2NT" &&
-      !!partnerFirstBid &&
-      /^1[♣♦]$/.test(partnerFirstBid) &&
-      !isRealBid(interferenceLho) &&
-      !isRealBid(interferenceRho);
     if (directGF2NT && partnerNaturalBid === `3${partnerFirstBid[1]}`) {
       return {
         bid: "3NT",
@@ -585,6 +588,8 @@ export function getRebidAfterNT(
   /** The opponents' highest live bid, if any — a Stayman answer or transfer
    *  completion must clear it (or pass honestly). */
   oppFloorBid?: string,
+  /** My notrump came after a strong 2♣ opening (2NT = 22-24, 3NT = 25-27). */
+  after2C = false,
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { hcp } = hand;
@@ -733,16 +738,26 @@ export function getRebidAfterNT(
 
   // Partner bid 4NT (quantitative invite to 6NT)
   if (partnerResponse === "4NT") {
+    // Accept only at the TOP of the range my notrump showed.
+    const [lo, hi] =
+      myNTBid === "3NT"
+        ? [25, 27]
+        : myNTBid === "2NT"
+          ? after2C
+            ? [22, 24]
+            : [20, 21]
+          : [15, 17];
+    const accept = hcp >= hi;
     return {
-      bid: hcp >= 17 ? "6NT" : "Pass",
-      category: "Rebid after 1NT - 4NT (Quantitative)",
-      reasoning:
-        hcp >= 17
-          ? "Partner invites 6NT (quantitative 4NT with 16-17 HCP). With your maximum 17 HCP, accept."
-          : "Partner invites 6NT. With 15-16 HCP, decline.",
+      bid: accept ? "6NT" : "Pass",
+      category: `Rebid after ${myNTBid ?? "1NT"} - 4NT (Quantitative)`,
+      reasoning: accept
+        ? `Partner's 4NT invites 6NT (quantitative). Your ${myNTBid ?? "1NT"} showed ${lo}-${hi}; with a maximum ${hcp} HCP, accept.`
+        : `Partner's 4NT invites 6NT (quantitative). Your ${myNTBid ?? "1NT"} showed ${lo}-${hi}; with ${hcp} HCP you are not at the top — decline.`,
       handAnalysis: analysis,
-      whatYourBidTellsPartner:
-        hcp >= 17 ? "Accept slam invite." : "Decline slam invite.",
+      whatYourBidTellsPartner: accept
+        ? "Accept slam invite."
+        : "Decline slam invite.",
       expectedResponses: [],
       confidence: "high",
     };

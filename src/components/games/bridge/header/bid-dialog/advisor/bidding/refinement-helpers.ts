@@ -1,5 +1,6 @@
 /**
- * Small helpers shared by the refinement modules and the router.
+ * Small helpers shared by the refinement modules, the situation handlers
+ * and the contextual fallback.
  */
 import { analyzeHand } from "./hand-evaluation";
 import type { BidRecommendation, Hand } from "./types";

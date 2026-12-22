@@ -882,7 +882,14 @@ export function getResponderRebid(
         BID_ORDER.find((b, i) => i > idx && b.endsWith(sym))!;
       let bid: string;
       let why: string;
-      if (hand[mySuit] >= 6) {
+      // With game values a cheap rebid could be passed: bid the game.
+      if (hand.hcp >= 13 && hand[openSuit] >= 3) {
+        bid = `4${open.slice(1)}`;
+        why = `bid game in partner's ${openSuit} — you have game values and 3-card support`;
+      } else if (hand.hcp >= 13 && hand[mySuit] >= 6) {
+        bid = "3NT";
+        why = `bid 3NT — with game values a simple rebid of your ${mySuit} could be passed`;
+      } else if (hand[mySuit] >= 6) {
         bid = cheapest(mine.slice(1));
         why = `rebid your ${hand[mySuit]}-card ${mySuit}`;
       } else if (hand[openSuit] >= 3) {
@@ -1739,7 +1746,9 @@ export function getResponderRebid(
           partnerLatest &&
           /^[2-7][♠♥♦♣]$/.test(partnerLatest) &&
           partnerLatest.slice(1) === suitSymbol(fitSuit) &&
-          BID_ORDER.indexOf(partnerLatest) > BID_ORDER.indexOf(myBid);
+          BID_ORDER.indexOf(partnerLatest) > BID_ORDER.indexOf(myBid) &&
+          // my bid raised partner's suit — it was not my own new suit
+          suitFromBid(context.myFirstBid) !== fitSuit;
         if (partnerRaisedMyInvite) {
           const tryGameBid = `${fitIsMajor ? 4 : 5}${suitSymbol(fitSuit)}`;
           const tryAccept =

@@ -4,16 +4,31 @@
  * ladder misjudges and returns a corrected recommendation; otherwise the
  * base recommendation stands. Found with the saycbridge corpus.
  */
-import { BID_ORDER, isRealBid } from "./bid-order";
+import {
+  BID_ORDER,
+  cheapestBidAbove,
+  highestBid,
+  isRealBid,
+} from "./bid-order";
 import {
   calcTPWithFit,
   hasVoid,
+  isBalanced,
   SUIT_RANK,
   suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
 import { rec } from "./refinement-helpers";
+
+/** Was partner's `bid` a JUMP over the opponents' bids made before it? */
+function partnerJumpedTo(bid: string, context: AuctionContext): boolean {
+  const below = [context.lhoBid, context.rhoBid].filter(
+    (b): b is string =>
+      isRealBid(b) && BID_ORDER.indexOf(b) < BID_ORDER.indexOf(bid),
+  );
+  return cheapestBidAbove(highestBid(below), bid.slice(1)) !== bid;
+}
 
 export function refineOpenerRebid(
   hand: Hand,
@@ -37,6 +52,83 @@ export function refineOpenerRebid(
     /^2[♣♦♥]$/.test(pBid) &&
     SUIT_RANK[pBid[1]] < SUIT_RANK[open[1]];
 
+  // Partner responded 1NT (6-9/10): their later calls stay LIMITED.
+  if (pFirst === "1NT" && oneLevelOpen && pBid !== pFirst && isRealBid(pBid)) {
+    const myRebidSuit = suitFromBid(context.myPreviousBid);
+    const pSuitNow = suitFromBid(pBid);
+    // A new suit at the 2-level is a weak sign-off: pass.
+    if (
+      /^2[♣♦♥♠]$/.test(pBid) &&
+      pSuitNow !== mySuit &&
+      pSuitNow !== myRebidSuit &&
+      base.bid !== "Pass"
+    ) {
+      return rec(
+        hand,
+        "Pass",
+        "Pass Partner's Weak Sign-Off",
+        `Partner's 1NT response limited the hand (6-9), so ${pBid} is a weak sign-off with a long suit — not forcing. Pass.`,
+        "Accepting the sign-off.",
+      );
+    }
+    // 2NT / a 3-level preference after my REVERSE is a minimum: with less
+    // than 19 HCP there is no game opposite 6-9.
+    const myRebid = context.myPreviousBid ?? "";
+    const iReversed =
+      /^2[♦♥♠]$/.test(myRebid) && SUIT_RANK[myRebid[1]] > SUIT_RANK[open[1]];
+    const minimumAnswer =
+      iReversed && (pBid === "2NT" || (pBid[0] === "3" && pSuitNow === mySuit));
+    if (minimumAnswer && hcp <= 18 && base.bid !== "Pass") {
+      // Unbalanced with a 5-card first suit: sign off in it rather than
+      // play 2NT with a singleton.
+      if (pBid === "2NT" && mySuit && hand[mySuit] >= 5 && !isBalanced(hand)) {
+        return rec(
+          hand,
+          `3${open[1]}`,
+          "Sign Off in Your Long Suit After Partner's Minimum 2NT",
+          `Partner's 2NT is the minimum answer to your reverse. With ${hcp} HCP there is no game, and with an unbalanced hand your ${hand[mySuit]}-card ${mySuit} is a safer partscore than 2NT: ${`3${open[1]}`}.`,
+          `Minimum reverse, long ${mySuit} — to play.`,
+        );
+      }
+      return rec(
+        hand,
+        "Pass",
+        "Pass Partner's Minimum Answer",
+        `Partner's 1NT response showed 6-9, and ${pBid} is the cheapest answer to your strong rebid — a minimum. With ${hcp} HCP game is out of reach: pass.`,
+        "No game opposite a minimum.",
+      );
+    }
+    // 3NT from a 6-9 responder is to play: no slam try.
+    if (pBid === "3NT" && base.bid === "4NT") {
+      return rec(
+        hand,
+        "Pass",
+        "Pass Partner's 3NT",
+        "Partner's 1NT response capped the hand at about 9, so slam is out of reach: pass 3NT.",
+        "Accepting 3NT.",
+      );
+    }
+  }
+
+  // After a 2-over-1, responder's rebid of their own 6-card suit shows
+  // about 10-12 (the response promised 10+): move to game with 14+.
+  if (
+    cat === "Pass — Partner Signed Off in Their Suit" &&
+    oneLevelOpen &&
+    /^2[♣♦♥]$/.test(pFirst) &&
+    SUIT_RANK[pFirst[1]] < SUIT_RANK[open[1]] &&
+    pBid === `3${pFirst[1]}` &&
+    hcp >= 14
+  ) {
+    return rec(
+      hand,
+      "3NT",
+      "3NT Opposite the 2-Over-1 Rebid (14+)",
+      `Partner's 2-over-1 promised 10+, so the rebid of ${pFirst.slice(1)} shows about 10-12 with a long suit. With ${hcp} HCP game is on: bid 3NT.`,
+      "Game values — 3NT.",
+    );
+  }
+
   // A PASSED partner's jump raise of my major in competition is a limit
   // raise (10-12), not preemptive — the advisor bids it that way. Accept on
   // the uncontested limit-raise scale (14+ support points).
@@ -45,6 +137,7 @@ export function refineOpenerRebid(
     context.partnerIsPassedHand &&
     (mySuit === "hearts" || mySuit === "spades") &&
     pBid === `3${open[1]}` &&
+    partnerJumpedTo(pBid, context) &&
     calcTPWithFit(hand) >= 14
   ) {
     const game = `4${open[1]}`;

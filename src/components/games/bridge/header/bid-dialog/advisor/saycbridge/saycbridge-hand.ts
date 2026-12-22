@@ -6,6 +6,7 @@
  */
 import { answeredHand, getHandQuestions } from "../bidding/conditional-inputs";
 import { deriveSituation } from "../bidding/derive-situation";
+import { suitSymbol } from "../bidding/hand-evaluation";
 import type {
   AuctionContext,
   BiddingPosition,
@@ -50,24 +51,6 @@ function goodSuit(cards: string): boolean {
   return top3 >= 2 || top5 >= 3;
 }
 
-/**
- * The opponents' NATURAL suits (what the UI's stopper question is about):
- * skips Stayman 2♣ and Jacoby transfers after their 1NT/2NT.
- */
-function opponentSuits(calls: string[], mySeatIdx: number): string[] {
-  const suits = new Set<string>();
-  calls.forEach((call, i) => {
-    if (i % 2 === mySeatIdx % 2) return;
-    if (!/^[1-7][♠♥♦♣]$/.test(call)) return;
-    const partnerOfBidder = calls[i - 2];
-    const conventional =
-      (partnerOfBidder === "1NT" || partnerOfBidder === "2NT") &&
-      (call === "2♣" || call === "2♦" || call === "2♥" || call === "3♣");
-    if (!conventional) suits.add(call[1]);
-  });
-  return [...suits];
-}
-
 export function caseToInputs(c: SaycCase): {
   hand: Hand;
   context: AuctionContext;
@@ -90,7 +73,6 @@ export function caseToInputs(c: SaycCase): {
   const seatIdx = calls.length % 4;
   const seat = (seatIdx + 1) as BiddingPosition;
 
-  const oppSuits = opponentSuits(calls, seatIdx);
   const longest = [spades, hearts, diamonds, clubs].reduce((a, b) =>
     b.length > a.length ? b : a,
   );
@@ -102,9 +84,6 @@ export function caseToInputs(c: SaycCase): {
     clubs: clubs.length,
     aces: [...all].filter((r) => r === "A").length,
     kings: [...all].filter((r) => r === "K").length,
-    ...(oppSuits.length > 0 && {
-      hasStopperInOpponentSuit: oppSuits.every((s) => hasStopper(bySym[s])),
-    }),
     goodSuitQuality: goodSuit(longest),
   };
 
@@ -137,9 +116,14 @@ export function caseToInputs(c: SaycCase): {
     },
     vul,
   );
-  return {
-    hand: answeredHand(hand, getHandQuestions(hand, context)),
-    context,
-    seat,
-  };
+  // Answer the stopper question about the SAME suit the UI asks about.
+  const questions = getHandQuestions(hand, context);
+  const stopperSuit = questions.opponentSuit;
+  const answered: Hand = stopperSuit
+    ? {
+        ...hand,
+        hasStopperInOpponentSuit: hasStopper(bySym[suitSymbol(stopperSuit)]),
+      }
+    : hand;
+  return { hand: answeredHand(answered, questions), context, seat };
 }

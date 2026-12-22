@@ -31,6 +31,8 @@ const OUTPUT_PATH = join(
 const SOURCE_URL =
   "https://api.github.com/repos/eseidel/saycbridge/contents/src/tests/test_sayc.py";
 const USER_AGENT = "react-home-bridge-advisor";
+/** A slow upstream must never hold up a deploy. */
+const FETCH_TIMEOUT_MS = 15_000;
 const CHECK_ONLY = process.argv.includes("--check");
 const LOCAL_PATH = process.argv.slice(2).find((a) => !a.startsWith("--"));
 
@@ -110,6 +112,7 @@ function parseSaycExpectations(src) {
 async function fetchSource() {
   if (LOCAL_PATH) return readFileSync(LOCAL_PATH, "utf8");
   const res = await fetch(SOURCE_URL, {
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     headers: {
       Accept: "application/vnd.github.raw",
       "User-Agent": USER_AGENT,

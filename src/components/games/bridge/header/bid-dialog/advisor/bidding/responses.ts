@@ -2,6 +2,7 @@ import { BID_ORDER, isRealBid } from "./bid-order";
 import {
   analyzeHand,
   calcTPWithFit,
+  hasShortness,
   hasVoid,
   isBalanced,
   longerMinor,
@@ -1058,7 +1059,7 @@ export function getResponseToSuit(
     mySupport >= 5 &&
     hand.hcp >= 4 &&
     hand.hcp <= 9 &&
-    [hand.spades, hand.hearts, hand.diamonds, hand.clubs].some((n) => n <= 1)
+    hasShortness(hand)
   ) {
     return {
       bid: `4${suitSymbol(partnerSuit)}`,
