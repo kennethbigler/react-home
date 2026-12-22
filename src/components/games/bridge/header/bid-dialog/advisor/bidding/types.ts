@@ -254,6 +254,10 @@ export interface AuctionContext {
   partnerActedBalancing?: boolean;
   /** My latest action came in the balancing (pass-out) seat. */
   myActionWasBalancing?: boolean;
+  /** Partner's 1NT was a balancing overcall (about 11-14, not 15-17). */
+  partnerNTWasBalancing?: boolean;
+  /** My 1NT was a balancing overcall (about 11-14, not 15-17). */
+  myNTWasBalancing?: boolean;
   /** My latest bid was fourth-suit forcing (game-forcing). */
   iBidFourthSuit?: boolean;
   /** Partner made a Double at some point in the auction. */

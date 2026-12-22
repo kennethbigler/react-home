@@ -2,10 +2,14 @@ import { BID_ORDER, isRealBid } from "./bid-order";
 import {
   analyzeHand,
   calcTPWithFit,
+  hasVoid,
   isBalanced,
   longerMinor,
   longestSuitInfo,
+  SUIT_NAMES,
+  SUIT_RANK,
   suitBidLevel,
+  suitDescriptors,
   suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
@@ -909,9 +913,9 @@ export function getResponseToSuit(
     supportTP >= 13 &&
     !isBalanced(hand)
   ) {
-    const shortSuitSp = (["spades", "hearts", "diamonds", "clubs"] as const)
-      .filter((s) => s !== partnerSuit)
-      .find((s) => hand[s] <= 1);
+    const shortSuitSp = SUIT_NAMES.filter((s) => s !== partnerSuit).find(
+      (s) => hand[s] <= 1,
+    );
     if (shortSuitSp) {
       const shortLenSp = hand[shortSuitSp];
       // A splinter is a DOUBLE JUMP: skip both the natural new-suit response
@@ -1036,7 +1040,7 @@ export function getResponseToSuit(
   // With only 3-card minor support, fall through to 1NT / a new suit instead.
   // A minor "fit" with under 6 HCP is still too weak to respond: pass
   // (short-suit points don't make a 4-count a response).
-  if (!isPartnerMajor && haveFit && hand.hcp < 6 && tp < 6) {
+  if (!isPartnerMajor && haveFit && tp < 6) {
     return {
       bid: "Pass",
       category: "Pass (Too Weak)",
@@ -1135,12 +1139,6 @@ export function getResponseToSuit(
     tp <= 12 &&
     !(partnerBid === "1♥" && hand.spades >= 4)
   ) {
-    const RANK: Record<string, number> = {
-      clubs: 1,
-      diamonds: 2,
-      hearts: 3,
-      spades: 4,
-    };
     const candidates = (["clubs", "diamonds", "hearts"] as const)
       .filter((s) => s !== partnerSuit)
       .filter((s) => hand[s] >= (s === "hearts" ? 5 : 4))
@@ -1149,8 +1147,8 @@ export function getResponseToSuit(
           hand[b] !== hand[a]
             ? hand[b] - hand[a]
             : hand[a] >= 5
-              ? RANK[b] - RANK[a] // 5-5: higher-ranking first
-              : RANK[a] - RANK[b], // 4-4: up the line
+              ? SUIT_RANK[b] - SUIT_RANK[a] // 5-5: higher-ranking first
+              : SUIT_RANK[a] - SUIT_RANK[b], // 4-4: up the line
       );
     const suit = candidates[0];
     if (suit) {
@@ -1218,8 +1216,7 @@ export function getResponseToSuit(
         ? "With 6-9 HCP, fewer than 3 cards in partner's major and no 4 spades to show at the 1-level, bid 1NT. In SAYC this is NOT forcing — opener passes with a balanced minimum."
         : "With 6-10 TP and no available 4-card major at the 1-level, bid 1NT. It is not forcing — opener passes with a minimum balanced hand.",
       handAnalysis: analysis,
-      whatYourBidTellsPartner:
-        "6-10 pts, no fit for partner's suit, no 4-card major available at 1-level.",
+      whatYourBidTellsPartner: `${isPartnerMajor ? "6-9" : "6-10"} pts, no fit for partner's suit, no 4-card major available at 1-level.`,
       expectedResponses: [
         {
           partnerBid: "Pass",
@@ -1658,7 +1655,7 @@ export function getResponseToSuit(
         category: "Limit Raise of the Minor (11-12)",
         reasoning: `With ${hand.hcp} HCP and ${mySupport}-card ${partnerSuit} support, jump to 3${suitSymbol(partnerSuit)} — a limit raise. (A 2NT response would show 13-15 and force to game.)`,
         handAnalysis: analysis,
-        whatYourBidTellsPartner: `10-12 pts, ${mySupport}+ ${partnerSuit}. Invitational.`,
+        whatYourBidTellsPartner: `11-12 pts, ${mySupport}+ ${partnerSuit}. Invitational.`,
         expectedResponses: [],
         confidence: "medium",
       };
@@ -2009,6 +2006,7 @@ export function getResponseToPreempt(
     preemptLevel === 3 &&
     hand.spades < 6 &&
     hand.hearts < 6 &&
+    !hasVoid(hand) && // a void is no stopper
     bidAbovePartner("3NT") &&
     !interferenceBid
   ) {
@@ -2202,10 +2200,19 @@ export function getResponseToTwoClubInterference(
       confidence: "high",
     };
   }
-  const best = longestSuitInfo(hand);
-  if (best.length >= 5 && suitSymbol(best.name) !== oppSym) {
+  // Longest 5+ card suit that isn't theirs and can be shown by the 3-level.
+  const best = suitDescriptors(hand)
+    .filter(
+      (s) =>
+        s.count >= 5 &&
+        suitSymbol(s.name) !== oppSym &&
+        Number(cheapest(suitSymbol(s.name))?.[0] ?? 9) <= 3,
+    )
+    .sort((a, b) => b.count - a.count)
+    .map((s) => ({ name: s.name, length: s.count }))[0];
+  if (best) {
     const bid = cheapest(suitSymbol(best.name));
-    if (bid && Number(bid[0]) <= 3) {
+    if (bid) {
       return {
         bid,
         category: "Positive Response Over Interference",

@@ -1,8 +1,10 @@
 /**
  * Converts saycbridge test cases (github.com/eseidel/saycbridge, BSD-3-Clause)
  * into Bid Advisor inputs: the summary `Hand` the UI collects (HCP, lengths,
- * aces/kings, stopper and suit-quality answers) plus the auction state.
+ * and the optional aces/kings, stopper and suit-quality answers — kept only
+ * when the UI would ask that question) plus the auction state.
  */
+import { answeredHand, getHandQuestions } from "../bidding/conditional-inputs";
 import { deriveSituation } from "../bidding/derive-situation";
 import type {
   AuctionContext,
@@ -79,6 +81,9 @@ export function caseToInputs(c: SaycCase): {
     "♠": spades,
   };
   const all = clubs + diamonds + hearts + spades;
+  if (all.length !== 13) {
+    throw new Error(`${c.id || c.hand}: a hand must have 13 cards`);
+  }
   const calls = c.history.trim()
     ? c.history.trim().split(/\s+/).map(toCall)
     : [];
@@ -132,5 +137,9 @@ export function caseToInputs(c: SaycCase): {
     },
     vul,
   );
-  return { hand, context, seat };
+  return {
+    hand: answeredHand(hand, getHandQuestions(hand, context)),
+    context,
+    seat,
+  };
 }

@@ -5,6 +5,7 @@ import {
   hasFiveCardMajor,
   longerMinor,
   ruleOf20,
+  SUIT_NAMES,
   suitBidLevel,
   suitDescriptors,
   suitSymbol,
@@ -19,7 +20,8 @@ export function getOpeningBid(
   seat?: number,
 ): BidRecommendation {
   const rec = getOpeningBidAnySeat(hand, vul);
-  return seat === 4 ? applyFourthSeat(hand, rec) : rec;
+  // The strong 2♣ is never filtered by the 4th-seat Rule of 15.
+  return seat === 4 && rec.bid !== "2♣" ? applyFourthSeat(hand, rec) : rec;
 }
 
 /** SAYC 4th seat: never preempt (just pass it out), and open a marginal hand
@@ -30,7 +32,7 @@ function applyFourthSeat(
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const ruleOf15 = hand.hcp + hand.spades >= 15;
-  const isPreempt = /^[234][♦♥♠]$|^3♣$|^4♣$/.test(rec.bid) && rec.bid !== "2♣";
+  const isPreempt = /^[234][♦♥♠]$|^[34]♣$/.test(rec.bid);
   const sevenFourMajor = /^4[♥♠]$/.test(rec.bid) && hand.hcp >= 8;
   if (sevenFourMajor) return rec; // 4M to MAKE with a 7-4 major hand
   if (rec.bid === "Pass" && !ruleOf15) return rec;
@@ -48,7 +50,7 @@ function applyFourthSeat(
   }
   if (!isPreempt && rec.bid !== "Pass") return rec;
   const bid =
-    hand.spades >= 5
+    hand.spades >= 5 && hand.spades >= hand.hearts
       ? "1♠"
       : hand.hearts >= 5
         ? "1♥"
@@ -75,9 +77,7 @@ function getOpeningBidAnySeat(
   // A 9+ card suit with opening values is about nine playing tricks: open
   // the strong 2♣ rather than risk 1-of-the-suit being passed out.
   {
-    const longest9 = (["spades", "hearts", "diamonds", "clubs"] as const).find(
-      (n) => hand[n] >= 9,
-    );
+    const longest9 = SUIT_NAMES.find((n) => hand[n] >= 9);
     if (longest9 && hand.hcp >= 12 && hand.goodSuitQuality !== false) {
       return {
         bid: "2♣",

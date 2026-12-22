@@ -1,5 +1,5 @@
 import { BID_ORDER, isRealBid } from "./bid-order";
-import { suitFromBid, suitSymbol } from "./hand-evaluation";
+import { SUIT_NAMES, suitFromBid, suitSymbol } from "./hand-evaluation";
 
 export interface BidMeaningContext {
   /** Most recent non-pass bid before this one */
@@ -126,7 +126,7 @@ export function getBidMeaning(
     const escSuitName = suitFromBid(bid) ?? "clubs";
     return isPartner
       ? `${bid} after the opponents' DOUBLE of your ${prevHighBid}: a natural ESCAPE (the conventional calls stay on, so this bid is natural). It shows a weak hand with a 5+ card ${escSuitName} suit, removing the double. Normally pass.`
-      : `${bid} from opponent after the double of their partner's ${prevHighBid}: a natural escape (systems off) — weak with 5+ ${escSuitName}.`;
+      : `${bid} from opponent after the double of their partner's ${prevHighBid}: a natural escape — weak with 5+ ${escSuitName}.`;
   }
 
   // ── Blackwood / kings responses (recognizable from the previous high bid) ──
@@ -1490,9 +1490,7 @@ export function getBidMeaning(
       // opening nor the opponents' overcall) — a generic "often the unbid
       // major(s)" parenthetical is wrong whenever both majors are already
       // bid (leaving only the minors unbid) or only one major is unbid.
-      const unbidSuitNames = (
-        ["spades", "hearts", "diamonds", "clubs"] as const
-      ).filter(
+      const unbidSuitNames = SUIT_NAMES.filter(
         (s) =>
           !auctionOpeningBid?.includes(suitSymbol(s)) &&
           !prevHighBid?.includes(suitSymbol(s)),

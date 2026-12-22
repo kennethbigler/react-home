@@ -4,8 +4,9 @@ import {
   calcTPWithFit,
   hasVoid,
   SUIT_NAMES,
-  type SuitName,
+  SUIT_RANK,
   suitFromBid,
+  type SuitName,
   suitSymbol,
 } from "./hand-evaluation";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
@@ -710,7 +711,7 @@ export function getOvercallerRebid(
     partnerSuit === openerSuit
   ) {
     // Second suit to show?
-    const second = (["spades", "hearts", "diamonds", "clubs"] as const).find(
+    const second = SUIT_NAMES.find(
       (s) =>
         s !== myOcSuit &&
         s !== openerSuit &&
@@ -1206,12 +1207,6 @@ export function getResponderRebid(
       return cheapestOf(pLatestSuit) === partnerLatest ? 12 : 16; // jump raise only if a jump
     // A REVERSE (new higher-ranking suit at the 2-level over my 1-level
     // response) promises 17+.
-    const RANK_OM: Record<string, number> = {
-      clubs: 1,
-      diamonds: 2,
-      hearts: 3,
-      spades: 4,
-    };
     if (
       pLatestSuit &&
       pFirstSuit &&
@@ -1220,7 +1215,7 @@ export function getResponderRebid(
       lvl === 2 &&
       myRespLvl === 1 &&
       /^1[♣♦♥♠]$/.test(partnerFirst ?? "") &&
-      (RANK_OM[pLatestSuit] ?? 0) > (RANK_OM[pFirstSuit] ?? 0) &&
+      (SUIT_RANK[pLatestSuit] ?? 0) > (SUIT_RANK[pFirstSuit] ?? 0) &&
       maxOppIdx < 0
     )
       return 17;
@@ -1664,13 +1659,8 @@ export function getResponderRebid(
             )[0];
           if (side) {
             const cheap = cheapestIn(suitSymbol(side));
-            const RANK: Record<string, number> = {
-              clubs: 1,
-              diamonds: 2,
-              hearts: 3,
-              spades: 4,
-            };
-            const reverse = !!mySuit && (RANK[side] ?? 0) > (RANK[mySuit] ?? 0);
+            const reverse =
+              !!mySuit && (SUIT_RANK[side] ?? 0) > (SUIT_RANK[mySuit] ?? 0);
             bid =
               cheap && cheap[0] === "2" && !reverse
                 ? `3${suitSymbol(side)}`
@@ -1716,6 +1706,8 @@ export function getResponderRebid(
       mySuit !== "spades" &&
       pFirstSuit !== "spades" &&
       pLatestSuit !== "spades" &&
+      // with 4-card support for partner's second suit, raise it instead
+      !(pLatestSuit && hand[pLatestSuit] >= 4) &&
       hand.hcp >= 6 &&
       combined < 25
     ) {
@@ -2564,9 +2556,7 @@ export function getProtectiveRebid(
     const myOpenSuitNameCD = myOpenedNT
       ? undefined
       : (suitFromBid(myOpeningBid) ?? "clubs");
-    const secondSuitCD = (
-      ["spades", "hearts", "diamonds", "clubs"] as const
-    ).find(
+    const secondSuitCD = SUIT_NAMES.find(
       (su) =>
         su !== myOpenSuitNameCD &&
         su !== oppSuitName &&
@@ -2599,9 +2589,7 @@ export function getProtectiveRebid(
     }
     // A competitive double promises TAKEOUT SHAPE: 3+ cards in every unbid
     // suit — never with a singleton somewhere partner may jump to.
-    const unbidOkCD = (
-      ["spades", "hearts", "diamonds", "clubs"] as const
-    ).every(
+    const unbidOkCD = SUIT_NAMES.every(
       (su) =>
         (myOpenSuitNameCD !== undefined && su === myOpenSuitNameCD) ||
         su === oppSuitName ||

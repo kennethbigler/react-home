@@ -407,6 +407,36 @@ describe("games | bridge | BidAdvisor", () => {
     ).toBeInTheDocument();
   });
 
+  it("asks the strong-2♣ suit-quality question for a 9-card suit with 13 HCP", () => {
+    render(<BidAdvisor />);
+    fireEvent.change(screen.getByLabelText("HCP value"), {
+      target: { value: "13" },
+    });
+    const click = (name: string, times: number) => {
+      for (let i = 0; i < times; i++)
+        fireEvent.click(screen.getByRole("button", { name }));
+    };
+    click("Increase Clubs", 6); // 3→9
+    click("Decrease Spades", 2); // 3→1
+    click("Decrease Hearts", 1); // 3→2
+    click("Decrease Diamonds", 3); // 4→1
+    expect(screen.getByText(/count about nine tricks/i)).toBeInTheDocument();
+  });
+
+  it("shows what we know and nearby bids once an opponent has bid", () => {
+    render(<BidAdvisor />);
+    fireEvent.click(screen.getByLabelText("Position 2nd"));
+    fireEvent.change(screen.getByLabelText("HCP value"), {
+      target: { value: "11" },
+    });
+    fireEvent.mouseDown(screen.getByLabelText(/RHO \(1st\)/i));
+    fireEvent.click(within(screen.getByRole("listbox")).getAllByText("1♠")[0]);
+    expect(
+      screen.getByRole("region", { name: "What We Know So Far" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Other Bids Considered")).toBeInTheDocument();
+  });
+
   it("answering the suit-quality question keeps a valid recommendation", () => {
     render(<BidAdvisor />);
     makeWeakTwoHand();

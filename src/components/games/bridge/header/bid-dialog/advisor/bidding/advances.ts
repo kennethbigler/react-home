@@ -1,10 +1,12 @@
 import { BID_ORDER, isRealBid } from "./bid-order";
 import {
-  suitFromBid,
   analyzeHand,
   calcTPWithFit,
   hasVoid,
   longestSuitInfo,
+  SUIT_NAMES,
+  SUIT_RANK,
+  suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
 import { getResponseToOneNT, getResponseToPreempt } from "./responses";
@@ -203,16 +205,15 @@ export function getResponseToSimpleOC(
       auctionOpeningBid && !auctionOpeningBid.endsWith("NT")
         ? (suitFromBid(auctionOpeningBid) ?? "clubs")
         : null;
-    const myCandidate = (["spades", "hearts", "diamonds", "clubs"] as const)
-      .filter(
-        (s) =>
-          s !== partnerSuit &&
-          s !== oppSuitName &&
-          // Never advance "naturally" in the suit the opponents OPENED —
-          // partner reads that as a cuebid (limit-raise-or-better).
-          s !== openedSuitNameSOC &&
-          (hand[s as keyof Hand] as number) >= 5,
-      )
+    const myCandidate = SUIT_NAMES.filter(
+      (s) =>
+        s !== partnerSuit &&
+        s !== oppSuitName &&
+        // Never advance "naturally" in the suit the opponents OPENED —
+        // partner reads that as a cuebid (limit-raise-or-better).
+        s !== openedSuitNameSOC &&
+        (hand[s as keyof Hand] as number) >= 5,
+    )
       // Prefer the longest such suit (ties: the natural array order is fine).
       .sort(
         (a, b) =>
@@ -276,9 +277,9 @@ export function getResponseToSimpleOC(
   // The opponents' suit (oppSuitName, computed above) and partner's suit are NOT
   // biddable as a "longest suit" — bidding into the enemy suit is a cuebid, not
   // natural.  Longest suit I can actually bid (not partner's, not opponents'):
-  const myBiddableSuit = (["spades", "hearts", "diamonds", "clubs"] as const)
-    .filter((s) => s !== partnerSuit && s !== oppSuitName)
-    .sort((a, b) => hand[b] - hand[a])[0];
+  const myBiddableSuit = SUIT_NAMES.filter(
+    (s) => s !== partnerSuit && s !== oppSuitName,
+  ).sort((a, b) => hand[b] - hand[a])[0];
   const myBiddableLen = myBiddableSuit ? hand[myBiddableSuit] : 0;
   // Floor = the highest live call so far (partner's overcall and any opp bid).
   const advanceFloorIdx = Math.max(
@@ -671,8 +672,9 @@ export function getResponseToDouble(
     // Free bid: best suit outside the doubled suit and the opponents' advance
     // suit, at the cheapest level. Roughly 6+ at the 2-level; the 3-level
     // needs a little more (10+, or 8+ with a 5-card suit).
-    const freeCandidates = (["spades", "hearts", "diamonds", "clubs"] as const)
-      .filter((s) => s !== doubledSuitName && s !== advSuitName)
+    const freeCandidates = SUIT_NAMES.filter(
+      (s) => s !== doubledSuitName && s !== advSuitName,
+    )
       .map((s) => ({ name: s, count: hand[s] }))
       .sort((a, b) => b.count - a.count);
     const bestFree = freeCandidates[0];
@@ -689,7 +691,7 @@ export function getResponseToDouble(
       (freeLevel <= 2
         ? hcp >= 6
         : freeLevel === 3 && (hcp >= 10 || (hcp >= 8 && bestFree.count >= 5)));
-    // With 9-11 and a 4+ card MAJOR, jump one level (invitational), just
+    // With 10-11 and a 4+ card MAJOR, jump one level (invitational), just
     // as without their advance — a free bid alone shows only ~6+.
     if (
       canFreeBid &&
@@ -864,9 +866,9 @@ export function getResponseToDouble(
     const myOppLenRTD = oppSuitRTD
       ? (hand[oppSuitRTD as keyof Hand] as number)
       : 3;
-    const pullCandidates = (["spades", "hearts", "diamonds", "clubs"] as const)
-      .filter((sn) => sn !== oppSuitRTD && hand[sn] >= 5)
-      .sort((a, b) => hand[b] - hand[a]);
+    const pullCandidates = SUIT_NAMES.filter(
+      (sn) => sn !== oppSuitRTD && hand[sn] >= 5,
+    ).sort((a, b) => hand[b] - hand[a]);
     const pullSuit = pullCandidates[0];
     const pullBid = pullSuit
       ? BID_ORDER.find((b, i) => i > oppIdx && b.endsWith(suitSymbol(pullSuit)))
@@ -992,9 +994,7 @@ export function getResponseToDouble(
       .map(suitNameOfAdv)
       .filter((n): n is string => !!n),
   );
-  const unshownSuits = (
-    ["spades", "hearts", "diamonds", "clubs"] as const
-  ).filter((sn) => !oppSuitNamesAdv.has(sn));
+  const unshownSuits = SUIT_NAMES.filter((sn) => !oppSuitNamesAdv.has(sn));
   const longestName =
     [...unshownSuits].sort((a, b) => {
       const lenDiff =
@@ -1270,7 +1270,7 @@ export function getResponseToMichaels(
       };
     }
   }
-  if (ntAsk && parseInt(ntAsk[0]) <= 3 && ntAsk !== "3NT") {
+  if (ntAsk === "2NT") {
     return {
       bid: ntAsk,
       category: "Ask for Minor (Michaels)",
@@ -1317,9 +1317,8 @@ export function getResponseToUnusual2NT(
         : ["clubs", "diamonds"];
   // Longer suit first; on a tie prefer the major (game is cheaper), then
   // the higher minor.
-  const RANK = { clubs: 1, diamonds: 2, hearts: 3 } as const;
   const pick = [...shown].sort((a, b) =>
-    hand[b] !== hand[a] ? hand[b] - hand[a] : RANK[b] - RANK[a],
+    hand[b] !== hand[a] ? hand[b] - hand[a] : SUIT_RANK[b] - SUIT_RANK[a],
   )[0];
   const sym = suitSymbol(pick);
   const floorIdx = Math.max(
@@ -1334,7 +1333,8 @@ export function getResponseToUnusual2NT(
   // Game needs a real fit AND values: 4+ trumps with 11+ support points, or
   // 12+ HCP — shortness alone opposite a weak two-suiter is not enough.
   const bidGame =
-    ((hand[pick] >= 4 && supportTP >= 11) || hand.hcp >= 12) &&
+    ((hand[pick] >= 4 && supportTP >= 11) ||
+      (hand.hcp >= 12 && hand[pick] >= 3)) &&
     BID_ORDER.indexOf(game) > BID_ORDER.indexOf(cheapest);
   const bid = bidGame ? game : cheapest;
   const pair = `${shown[0]} and ${shown[1]}`;

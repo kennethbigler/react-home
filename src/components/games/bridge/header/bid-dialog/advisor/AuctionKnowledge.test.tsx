@@ -16,8 +16,8 @@ describe("games | bridge | AuctionKnowledge", () => {
     );
     expect(screen.getByText("What We Know So Far")).toBeInTheDocument();
     expect(screen.getByText("Partner:")).toBeInTheDocument();
-    expect(screen.getByText(/12–21 HCP/)).toBeInTheDocument();
-    expect(screen.getByText(/23–32 HCP combined/)).toBeInTheDocument();
+    expect(screen.getByText(/10–21 HCP/)).toBeInTheDocument();
+    expect(screen.getByText(/21–32 HCP combined/)).toBeInTheDocument();
   });
 
   it("renders nothing before anyone has bid", () => {

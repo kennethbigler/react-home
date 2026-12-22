@@ -4,7 +4,7 @@
  *
  * Every case either matches saycbridge's expected call, or is listed in
  * saycbridge-divergences.json with a reason. Refresh the corpus with
- * `npm run fetch-saycbridge-tests` (also run by the deploy script).
+ * `npm run fetch-saycbridge-tests` (the deploy script only reports new hands).
  */
 import { describe, expect, it } from "vitest";
 import { getRecommendation } from "../bidding/router";
@@ -15,7 +15,7 @@ import { caseToInputs, toCall, type SaycCase } from "./saycbridge-hand";
 const cases = corpus.cases as SaycCase[];
 const known = divergences.cases as Record<
   string,
-  { verdict: string; advisor: string; reason: string }
+  { verdict: string; expected: string; advisor: string; reason: string }
 >;
 
 const results = cases.map((c) => {
@@ -45,6 +45,20 @@ describe("saycbridge SAYC corpus", () => {
     const changed = results
       .filter((r) => known[r.c.id] && r.got !== known[r.c.id].advisor)
       .map((r) => `${r.c.id}: recorded ${known[r.c.id].advisor}, now ${r.got}`);
+    expect(changed).toEqual([]);
+  });
+
+  it("was reviewed against saycbridge's current expected call", () => {
+    // If upstream changes a listed case's expected call, the recorded
+    // reason may no longer apply: re-triage it.
+    const changed = results
+      .filter(
+        (r) => known[r.c.id] && toCall(r.c.expected) !== known[r.c.id].expected,
+      )
+      .map(
+        (r) =>
+          `${r.c.id}: reviewed against ${known[r.c.id].expected}, saycbridge now expects ${toCall(r.c.expected)}`,
+      );
     expect(changed).toEqual([]);
   });
 

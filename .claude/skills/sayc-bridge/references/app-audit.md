@@ -83,7 +83,7 @@ listed in `saycbridge-divergences.json` with a verdict:
 - Small pattern fixes live in `opener-rebid-refinements.ts` and
   `second-turn-refinements.ts` (applied after the base handlers).
 - The test fails when a listed case starts passing — delete its entry.
-- `npm run fetch-saycbridge-tests` refreshes the corpus (deploy runs it too).
+- `npm run fetch-saycbridge-tests` refreshes the corpus. Deploy only runs it with `--check`, which reports new hands without changing the corpus.
   New hands that fail must be fixed or triaged into the divergences file.
 - Hand strings are `clubs.diamonds.hearts.spades`; dealer is North.
 

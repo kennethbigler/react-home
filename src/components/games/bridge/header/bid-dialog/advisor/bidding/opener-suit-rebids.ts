@@ -786,9 +786,9 @@ export function getRebidAfterSuit(
     // Heuristic: if hcp >= 8 and a side suit has enough HCP density, show a feature.
     // Since we can't pinpoint exact side honors, recommend showing the longest side suit
     // and explain the feature concept to the beginner.
-    const sideFeatureSuit = (["spades", "hearts", "diamonds", "clubs"] as const)
-      .filter((s) => s !== weakSuit)
-      .sort((a, b) => hand[b] - hand[a])[0];
+    const sideFeatureSuit = SUIT_NAMES.filter((s) => s !== weakSuit).sort(
+      (a, b) => hand[b] - hand[a],
+    )[0];
 
     return {
       bid: `3${suitSymbol(sideFeatureSuit)}`,
@@ -2178,9 +2178,7 @@ export function getRebidAfterSuit(
     // than the opening suit, forcing the response to the 2-level or higher.
     // Example: 1♦ – 1♥ – 2♠  (opener's reverse, showing 4+ spades, 17+ TP)
     if (tp >= 17 && partnerBidLevel <= 2) {
-      const reverseSuit = (
-        ["spades", "hearts", "diamonds", "clubs"] as const
-      ).find(
+      const reverseSuit = SUIT_NAMES.find(
         (s) =>
           s !== myOpenSuit &&
           s !== partnerSuit &&
@@ -2259,9 +2257,7 @@ export function getRebidAfterSuit(
     // Example: 1♥ – 1♠ – 2♣  (opener has 4+ clubs, clubs ranks lower than hearts)
     // Example: 1♥ – 1♠ – 2♦  (opener has 4+ diamonds, diamonds ranks lower than hearts)
     if (!analysis.isBalanced) {
-      const lowerSuit = (
-        ["spades", "hearts", "diamonds", "clubs"] as const
-      ).find(
+      const lowerSuit = SUIT_NAMES.find(
         (s) =>
           s !== myOpenSuit &&
           s !== partnerSuit &&

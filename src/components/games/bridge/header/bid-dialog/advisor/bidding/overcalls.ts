@@ -3,8 +3,9 @@ import {
   analyzeHand,
   calcTPWithFit,
   longestSuitInfo,
-  type SuitName,
+  SUIT_NAMES,
   suitFromBid,
+  type SuitName,
   suitSymbol,
 } from "./hand-evaluation";
 import type { BidRecommendation, Hand, Vulnerability } from "./types";
@@ -274,6 +275,19 @@ export function getCappellettiAdvance(
     if (hcp >= 10 && maxMajor >= 4) {
       const m = spades > hearts ? "♠" : "♥";
       const cheap = cheapestIn(m);
+      // A 3-level answer (forced up by their bid) is already competitive —
+      // don't jump it to game.
+      if (parseInt(cheap[0]) >= 3) {
+        return {
+          bid: cheap,
+          category: "Compete in the Major Fit Over Their Bid",
+          reasoning: `Partner's 2♦ shows both majors, but the opponents' bid pushed your answer to the 3-level. With ${hcp} HCP and a 4-card fit, bid ${cheap}: it already shows real values at this level.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: "4-card fit with some values.",
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
       const jump = `${parseInt(cheap[0]) + 1}${m}`;
       return {
         bid: jump,
@@ -317,7 +331,7 @@ export function getCappellettiAdvance(
     const majorName = partnerBid === "2♥" ? "hearts" : "spades";
     // Weak with 3-card support: the 8-card fit belongs at the 2-level (Law
     // of Total Tricks) — pass.
-    if (majorLen >= 3 && majorLen <= 3 && hcp <= 5 && !interferenceBid) {
+    if (majorLen === 3 && hcp <= 5 && !interferenceBid) {
       return {
         bid: "Pass",
         category: `Pass Cappelletti ${partnerBid} (Weak, 3-Card Fit)`,
@@ -1148,7 +1162,8 @@ export function getOvercall(
     /^1[♣♦♥♠]$/.test(auctionOpeningBid) &&
     /^2[♣♦♥♠]$/.test(opponentBid) &&
     opponentBid.slice(1) === auctionOpeningBid.slice(1) &&
-    hcp >= 7
+    hcp >= 7 &&
+    hcp <= 14 // stronger hands use the normal overcall/double ladder
   ) {
     const theirs = suitFromBid(opponentBid);
     const five = SUIT_ORDER_BAL.filter((n) => n !== theirs && hand[n] >= 5)
@@ -1560,9 +1575,7 @@ export function getOvercall(
     !(auctionOpeningBid === "1NT" && /^2[♦♥]$/.test(lhoBid))
       ? (suitFromBid(lhoBid) ?? undefined)
       : undefined;
-  const unOpenedSuits = (
-    ["spades", "hearts", "diamonds", "clubs"] as const
-  ).filter(
+  const unOpenedSuits = SUIT_NAMES.filter(
     (s) =>
       s !== suitOpponent &&
       (secondOppSuit === undefined || s !== secondOppSuit),
@@ -1932,7 +1945,7 @@ export function getNegativeDouble(
         confidence: "high",
       };
     }
-    const ntNatural = (["spades", "hearts", "diamonds", "clubs"] as const).find(
+    const ntNatural = SUIT_NAMES.find(
       (s) =>
         !openerBid.includes(suitSymbol(s)) &&
         (hand[s as keyof Hand] as number) >= 5,
@@ -1986,9 +1999,7 @@ export function getNegativeDouble(
   ) {
     const floorIdxHigh = BID_ORDER.indexOf(overcall);
     // Natural bid: 5+ card unbid suit with opening-ish values for the level.
-    const highCandidates = (
-      ["spades", "hearts", "diamonds", "clubs"] as const
-    ).filter(
+    const highCandidates = SUIT_NAMES.filter(
       (s) =>
         !openerBid.includes(suitSymbol(s)) &&
         !overcall.includes(suitSymbol(s)) &&
@@ -2055,9 +2066,7 @@ export function getNegativeDouble(
   // SAYC: the negative double is for hands that CANNOT bid their suit directly.
   // With a 5+ card unbid suit and enough strength for the required level, bid it.
   const overcallIdxND = BID_ORDER.indexOf(overcall);
-  const naturalCandidates = (
-    ["spades", "hearts", "diamonds", "clubs"] as const
-  ).filter(
+  const naturalCandidates = SUIT_NAMES.filter(
     (s) =>
       !openerBid.includes(suitSymbol(s)) &&
       !overcall.includes(suitSymbol(s)) &&

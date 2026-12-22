@@ -5,26 +5,15 @@
  * base recommendation stands. Found with the saycbridge corpus.
  */
 import { BID_ORDER, isRealBid } from "./bid-order";
-import { analyzeHand, suitFromBid } from "./hand-evaluation";
+import {
+  calcTPWithFit,
+  hasVoid,
+  SUIT_RANK,
+  suitFromBid,
+  suitSymbol,
+} from "./hand-evaluation";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
-
-const RANK: Record<string, number> = { "♣": 1, "♦": 2, "♥": 3, "♠": 4 };
-
-const rec = (
-  hand: Hand,
-  bid: string,
-  category: string,
-  reasoning: string,
-  tells: string,
-): BidRecommendation => ({
-  bid,
-  category,
-  reasoning,
-  handAnalysis: analyzeHand(hand),
-  whatYourBidTellsPartner: tells,
-  expectedResponses: [],
-  confidence: "medium",
-});
+import { rec } from "./refinement-helpers";
 
 export function refineOpenerRebid(
   hand: Hand,
@@ -46,7 +35,27 @@ export function refineOpenerRebid(
     oneLevelOpen &&
     pBid === pFirst &&
     /^2[♣♦♥]$/.test(pBid) &&
-    RANK[pBid[1]] < RANK[open[1]];
+    SUIT_RANK[pBid[1]] < SUIT_RANK[open[1]];
+
+  // A PASSED partner's jump raise of my major in competition is a limit
+  // raise (10-12), not preemptive — the advisor bids it that way. Accept on
+  // the uncontested limit-raise scale (14+ support points).
+  if (
+    cat === "Pass Over Partner's Preemptive Raise (Competitive)" &&
+    context.partnerIsPassedHand &&
+    (mySuit === "hearts" || mySuit === "spades") &&
+    pBid === `3${open[1]}` &&
+    calcTPWithFit(hand) >= 14
+  ) {
+    const game = `4${open[1]}`;
+    return rec(
+      hand,
+      game,
+      "Accept the Passed-Hand Limit Raise",
+      `Partner is a passed hand, so the jump to ${pBid} over the interference is a LIMIT raise (10-12 with support) — not a preemptive raise. With ${calcTPWithFit(hand)} support points, accept: ${game}.`,
+      "Accepting your limit raise — game.",
+    );
+  }
 
   // Partner's first response JUMP-SHIFTED (17+): slam is likely.
   const partnerJumpShift =
@@ -54,7 +63,7 @@ export function refineOpenerRebid(
     !contested &&
     pBid === pFirst &&
     /^2[♦♥♠]$/.test(pBid) &&
-    RANK[pBid[1]] > RANK[open[1]];
+    SUIT_RANK[pBid[1]] > SUIT_RANK[open[1]];
   if (partnerJumpShift && mySuit) {
     if (hcp + 17 >= 33 && hand[mySuit] >= 6) {
       return rec(
@@ -115,7 +124,8 @@ export function refineOpenerRebid(
   // rebidding it (a rebid promises 6).
   if (
     /^Rebid Own Suit/.test(cat) &&
-    contested &&
+    // only interference AFTER partner's response releases me from it
+    isRealBid(context.rhoBid) &&
     /^1/.test(pFirst) &&
     mySuit &&
     hand[mySuit] === 5 &&
@@ -138,19 +148,9 @@ export function refineOpenerRebid(
         n !== mySuit &&
         (n === "hearts" || n === "spades"
           ? hand[n] >= 5
-          : hand[n] >= 4 && RANK[n === "clubs" ? "♣" : "♦"] < RANK[open[1]]),
+          : hand[n] >= 4 && SUIT_RANK[n] < SUIT_RANK[open[1]]),
     );
-    const sBid = second
-      ? cheapest(
-          second === "clubs"
-            ? "♣"
-            : second === "diamonds"
-              ? "♦"
-              : second === "hearts"
-                ? "♥"
-                : "♠",
-        )
-      : undefined;
+    const sBid = second ? cheapest(suitSymbol(second)) : undefined;
     if (second && sBid && sBid[0] === "2") {
       return rec(
         hand,
@@ -271,18 +271,15 @@ export function refineOpenerRebid(
 
   // Slam try with a VOID: Blackwood can't tell which aces work — bid 5 of
   // the trump suit (asks partner to bid slam with good trumps).
-  const hasVoid = [hand.spades, hand.hearts, hand.diamonds, hand.clubs].some(
-    (n) => n === 0,
-  );
   if (
-    hasVoid &&
+    hasVoid(hand) &&
     mySuit &&
     (/^Slam Exploration After Raise/.test(cat) ||
       (/^Accept Partner's Placement After 2♣/.test(cat) && pFirst !== "2♦"))
   ) {
-    const trumpSym = /^Accept/.test(cat) ? pBid[1] : open[1];
-    const five = `5${trumpSym}`;
-    if (BID_ORDER.indexOf(five) > BID_ORDER.indexOf(pBid)) {
+    const trumpSuit = suitFromBid(/^Accept/.test(cat) ? pBid : open);
+    const five = trumpSuit ? `5${suitSymbol(trumpSuit)}` : undefined;
+    if (five && BID_ORDER.indexOf(five) > BID_ORDER.indexOf(pBid)) {
       return rec(
         hand,
         five,

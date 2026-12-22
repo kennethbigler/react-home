@@ -471,6 +471,20 @@ describe("games | bridge | HandInput", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("words the suit-quality question for a strong 2♣ nine-card suit", () => {
+    render(
+      <HandInput
+        hand={defaultHand}
+        onChange={vi.fn()}
+        showSuitQualityInput={true}
+        longSuitLabel="clubs"
+        suitQualityPurpose="strong"
+      />,
+    );
+    expect(screen.getByText(/count about nine tricks/i)).toBeInTheDocument();
+    expect(screen.queryByText(/suit for a preempt/i)).not.toBeInTheDocument();
+  });
+
   it("shows suit-quality checkbox when showSuitQualityInput=true", () => {
     render(
       <HandInput
