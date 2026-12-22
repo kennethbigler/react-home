@@ -22,7 +22,7 @@ Stack: Vitest (globals, jsdom), `@testing-library/react`, `vi` for mocks. Versio
 | Each covered file | 50% | 50% | 50% | 50% |
 
 Per-file floor: `scripts/check-per-file-coverage.mjs`.
-Excluded (see `coverage.exclude` in `vite.config.ts` for the authoritative list): `src/images/**`, `src/.DS_Store`, `src/index.css`, `src/vite-env.d.ts`, `src/@types/**`, `**/types.ts`, `**/index.ts`, `src/components/games/bridge/header/bid-dialog/advisor/bidding-logic.ts`.
+Excluded (see `coverage.exclude` in `vite.config.ts` for the authoritative list): `src/images/**`, `src/.DS_Store`, `src/index.css`, `src/vite-env.d.ts`, `src/@types/**`, `**/types.ts`, `**/index.ts`.
 
 ## Conventions
 

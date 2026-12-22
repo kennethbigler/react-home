@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import AuctionContextInput from "./AuctionContext";
-import type { AuctionState } from "./bidding-logic";
+import type { AuctionState } from "./bidding/types";
 
 // Suit symbols (♥, ♦) are wrapped in <span> nodes by colorSuits(), so
 // getByText("1♥") won't find them as a single text node.  Use this matcher

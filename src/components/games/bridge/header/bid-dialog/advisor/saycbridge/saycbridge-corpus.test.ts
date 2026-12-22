@@ -39,11 +39,13 @@ describe("saycbridge SAYC corpus", () => {
     expect(unexpected).toEqual([]);
   });
 
-  it("has no stale divergences (a fixed case must be removed from the list)", () => {
-    const nowPassing = results
-      .filter((r) => r.ok && known[r.c.id])
-      .map((r) => r.c.id);
-    expect(nowPassing).toEqual([]);
+  it("still gives the recorded call on every known divergence", () => {
+    // A fixed case must be removed from the list; any other change to the
+    // advisor's call on a divergent case must be re-triaged.
+    const changed = results
+      .filter((r) => known[r.c.id] && r.got !== known[r.c.id].advisor)
+      .map((r) => `${r.c.id}: recorded ${known[r.c.id].advisor}, now ${r.got}`);
+    expect(changed).toEqual([]);
   });
 
   it("lists only divergences that exist in the corpus", () => {

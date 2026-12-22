@@ -16,13 +16,11 @@ import {
 } from "@mui/material";
 import { alpha, type Theme } from "@mui/material/styles";
 import { useState } from "react";
-import type { AuctionState, BidRound, BiddingPosition } from "./bidding-logic";
-import {
-  getBidMeaning,
-  getFinalContractInfo,
-  getRelatives,
-  getValidBidsAfter,
-} from "./bidding-logic";
+import type { AuctionState, BidRound, BiddingPosition } from "./bidding/types";
+import { getBidMeaning } from "./bidding/bid-meaning";
+import { getFinalContractInfo } from "./bidding/derive-situation";
+import { getRelatives } from "./bidding/positions";
+import { getValidBidsAfter } from "./bidding/bid-order";
 import { colorSuits } from "@/components/games/bridge/suitColor";
 
 // ─── Props ────────────────────────────────────────────────────────────────────

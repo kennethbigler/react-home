@@ -12,10 +12,8 @@ import {
   Paper,
   Typography,
 } from "@mui/material";
-import type {
-  AlternativeBid,
-  BidRecommendation as BidRecommendationType,
-} from "./bidding-logic";
+import type { AlternativeBid } from "./bidding/alternatives";
+import type { BidRecommendation as BidRecommendationType } from "./bidding/types";
 import { colorSuits } from "@/components/games/bridge/suitColor";
 
 interface BidRecommendationProps {

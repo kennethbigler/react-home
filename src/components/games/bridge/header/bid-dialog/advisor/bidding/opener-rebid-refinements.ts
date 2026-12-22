@@ -1,0 +1,297 @@
+/**
+ * Targeted SAYC refinements applied on top of the base opener rebid
+ * (getRebidAfterSuit). Each rule recognises one auction pattern the base
+ * ladder misjudges and returns a corrected recommendation; otherwise the
+ * base recommendation stands. Found with the saycbridge corpus.
+ */
+import { BID_ORDER, isRealBid } from "./bid-order";
+import { analyzeHand, suitFromBid } from "./hand-evaluation";
+import type { AuctionContext, BidRecommendation, Hand } from "./types";
+
+const RANK: Record<string, number> = { "♣": 1, "♦": 2, "♥": 3, "♠": 4 };
+
+const rec = (
+  hand: Hand,
+  bid: string,
+  category: string,
+  reasoning: string,
+  tells: string,
+): BidRecommendation => ({
+  bid,
+  category,
+  reasoning,
+  handAnalysis: analyzeHand(hand),
+  whatYourBidTellsPartner: tells,
+  expectedResponses: [],
+  confidence: "medium",
+});
+
+export function refineOpenerRebid(
+  hand: Hand,
+  context: AuctionContext,
+  base: BidRecommendation,
+): BidRecommendation {
+  const open = context.myFirstBid ?? context.myPreviousBid ?? "";
+  const pBid = context.partnerBid ?? "";
+  const pFirst = context.partnerFirstBid ?? pBid;
+  const contested = isRealBid(context.lhoBid) || isRealBid(context.rhoBid);
+  const { hcp } = hand;
+  const cat = base.category;
+  const mySuit = suitFromBid(open);
+  const pSuit = suitFromBid(pBid);
+  const cheapest = (sym: string, over = pBid) =>
+    BID_ORDER.find((b, i) => i > BID_ORDER.indexOf(over) && b.endsWith(sym));
+  const oneLevelOpen = /^1[♣♦♥♠]$/.test(open);
+  const twoOverOne =
+    oneLevelOpen &&
+    pBid === pFirst &&
+    /^2[♣♦♥]$/.test(pBid) &&
+    RANK[pBid[1]] < RANK[open[1]];
+
+  // Partner's first response JUMP-SHIFTED (17+): slam is likely.
+  const partnerJumpShift =
+    oneLevelOpen &&
+    !contested &&
+    pBid === pFirst &&
+    /^2[♦♥♠]$/.test(pBid) &&
+    RANK[pBid[1]] > RANK[open[1]];
+  if (partnerJumpShift && mySuit) {
+    if (hcp + 17 >= 33 && hand[mySuit] >= 6) {
+      return rec(
+        hand,
+        "6NT",
+        "Slam Opposite Partner's Jump Shift",
+        `Partner's jump shift (${pBid}) shows about 17+. With ${hcp} HCP and a long ${mySuit} suit the partnership has 33+ — bid 6NT.`,
+        "Slam values opposite your jump shift.",
+      );
+    }
+  }
+
+  // After a 2-over-1, a raise of partner's suit at the 3-level is already
+  // forcing — jump only with real extras (15+ HCP).
+  if (
+    /^Jump Support/.test(cat) &&
+    twoOverOne &&
+    pSuit &&
+    (pSuit === "clubs" || pSuit === "diamonds") &&
+    hcp < 15
+  ) {
+    const raise = cheapest(pBid[1]);
+    if (raise) {
+      return rec(
+        hand,
+        raise,
+        "Raise Partner's 2-Over-1 Suit (Forcing)",
+        `Partner's ${pBid} promised 10+, so a simple raise to ${raise} is forcing and leaves room to find 3NT or slam. A jump would show extras you don't have (${hcp} HCP).`,
+        `${hand[pSuit]}-card ${pSuit} support — forcing.`,
+      );
+    }
+  }
+
+  // 1♠–2♥ promises 5 hearts: 3-card support is a fit — raise it.
+  if (
+    open === "1♠" &&
+    pBid === "2♥" &&
+    pFirst === "2♥" &&
+    !contested &&
+    hand.hearts >= 3 &&
+    base.bid !== "3♥" &&
+    base.bid !== "4♥"
+  ) {
+    const shortOR = [hand.spades, hand.diamonds, hand.clubs].some(
+      (n) => n <= 1,
+    );
+    const bid = hcp >= 15 || (hand.hearts >= 4 && shortOR) ? "4♥" : "3♥";
+    return rec(
+      hand,
+      bid,
+      "Raise Partner's 2♥ (5-Card Suit) With 3-Card Support",
+      `Partner's 2♥ response to 1♠ promises 5+ hearts, so your ${hand.hearts} make an 8-card fit. ${bid === "4♥" ? `With ${hcp} HCP bid game.` : "Raise to 3♥ (forcing after the 2/1)."}`,
+      "Heart fit found.",
+    );
+  }
+
+  // Over interference a minimum with only a 5-card suit passes rather than
+  // rebidding it (a rebid promises 6).
+  if (
+    /^Rebid Own Suit/.test(cat) &&
+    contested &&
+    /^1/.test(pFirst) &&
+    mySuit &&
+    hand[mySuit] === 5 &&
+    hcp <= 13
+  ) {
+    return rec(
+      hand,
+      "Pass",
+      "Pass Over the Interference (Minimum, 5-Card Suit)",
+      `The opponents' interference released you from partner's forcing response. With a minimum and only 5 ${mySuit}, pass — rebidding the suit would promise 6.`,
+      "Minimum opener — nothing more to add.",
+    );
+  }
+
+  // After a 1NT response: show a second suit rather than a jump rebid —
+  // a lower-ranking 4-card minor, or a second 5-card major.
+  if (/^Jump Rebid After 1NT/.test(cat) && mySuit) {
+    const second = (["hearts", "spades", "diamonds", "clubs"] as const).find(
+      (n) =>
+        n !== mySuit &&
+        (n === "hearts" || n === "spades"
+          ? hand[n] >= 5
+          : hand[n] >= 4 && RANK[n === "clubs" ? "♣" : "♦"] < RANK[open[1]]),
+    );
+    const sBid = second
+      ? cheapest(
+          second === "clubs"
+            ? "♣"
+            : second === "diamonds"
+              ? "♦"
+              : second === "hearts"
+                ? "♥"
+                : "♠",
+        )
+      : undefined;
+    if (second && sBid && sBid[0] === "2") {
+      return rec(
+        hand,
+        sBid,
+        "Show the Second Suit After 1NT",
+        `With ${hand[second]} ${second} as well as your ${mySuit}, show the second suit (${sBid}) — partner can choose between them. A jump rebid would hide it.`,
+        `${hand[mySuit]}+ ${mySuit} and ${hand[second]}+ ${second}.`,
+      );
+    }
+  }
+
+  // Partner's invitational 2NT after my suit rebid: accept with a maximum
+  // and delayed 3-card support for partner's major.
+  if (/^Rebid 6-Card/.test(cat) && pBid === "2NT" && hcp >= 14) {
+    const pMajor = suitFromBid(pFirst);
+    if (
+      pMajor &&
+      (pMajor === "hearts" || pMajor === "spades") &&
+      hand[pMajor] >= 3
+    ) {
+      return rec(
+        hand,
+        `3${pFirst[1]}`,
+        "Accept the Invite With Delayed Support",
+        `Partner's 2NT invites game. With a maximum (${hcp} HCP) and 3-card ${pMajor} support, bid 3${pFirst[1]} — game-forcing, and partner can choose 4${pFirst[1]} or 3NT.`,
+        `Maximum with 3-card ${pMajor} support.`,
+      );
+    }
+  }
+
+  // A minimum facing partner's invitational preference: just pass.
+  if (/^Invite Over Partner's Preference/.test(cat) && hcp <= 14) {
+    return rec(
+      hand,
+      "Pass",
+      "Pass Partner's Invitation (Minimum)",
+      `Partner's ${pBid} is invitational. With a minimum (${hcp} HCP) decline by passing — a further "invite" below game means nothing.`,
+      "Minimum — declining.",
+    );
+  }
+
+  // Partner is a PASSED hand: a reverse is not forcing, so jump-shift with
+  // game values instead.
+  if (/^Reverse Bid/.test(cat) && context.partnerIsPassedHand && hcp >= 19) {
+    const js = `${parseInt(base.bid[0]) + 1}${base.bid.slice(1)}`;
+    return rec(
+      hand,
+      js,
+      "Jump Shift Opposite a Passed Hand (19+)",
+      `Partner is a passed hand, so a reverse would not be forcing. With ${hcp} HCP jump to ${js} to force to game.`,
+      "Game-forcing two-suiter.",
+    );
+  }
+
+  // Jordan 2NT (limit raise+) with 14+: accept.
+  if (/^Sign Off After Jordan 2NT/.test(cat) && hcp >= 14 && mySuit) {
+    const game =
+      mySuit === "hearts" || mySuit === "spades" ? `4${open[1]}` : "3NT";
+    return rec(
+      hand,
+      game,
+      "Accept Jordan 2NT (14+)",
+      `Partner's Jordan 2NT shows a limit raise or better (10+). With ${hcp} HCP that is enough for game: ${game}.`,
+      "Accepting the limit raise.",
+    );
+  }
+
+  // No slam leaps in competition without an agreed fit.
+  if (
+    /Game on Combined Values/.test(cat) &&
+    contested &&
+    parseInt(base.bid[0]) >= 6
+  ) {
+    const pS = suitFromBid(pFirst);
+    if (pS && hand[pS] >= 4) {
+      const bid = cheapest(
+        pFirst[1],
+        [context.lhoBid, context.rhoBid, pBid]
+          .filter((b): b is string => isRealBid(b))
+          .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0],
+      );
+      if (bid) {
+        return rec(
+          hand,
+          bid,
+          "Compete in Partner's Suit",
+          `The opponents jumped to game. With 4-card ${pS} support you can compete with ${bid}; a slam leap with no agreed fit is a gamble.`,
+          `${pS} support — competing.`,
+        );
+      }
+    }
+    return rec(
+      hand,
+      "Pass",
+      "Pass (No Fit to Compete)",
+      "The opponents have bid game and no fit is agreed — pass.",
+      "Nothing more to say.",
+    );
+  }
+
+  // 2♣ opener: responder's new suit after my rebid is natural, not a forced
+  // preference — rebid a 6-card suit.
+  if (/Forced Preference/.test(cat) && open === "2♣") {
+    const myRebidSuit = suitFromBid(context.myPreviousBid);
+    if (myRebidSuit && hand[myRebidSuit] >= 6) {
+      const bid = cheapest(context.myPreviousBid![1]);
+      if (bid) {
+        return rec(
+          hand,
+          bid,
+          "Rebid Your 6-Card Suit (Strong 2♣)",
+          `Partner's ${pBid} is a natural suit, not a preference. With ${hand[myRebidSuit]} ${myRebidSuit}, rebid them: ${bid}.`,
+          `6+ ${myRebidSuit}.`,
+        );
+      }
+    }
+  }
+
+  // Slam try with a VOID: Blackwood can't tell which aces work — bid 5 of
+  // the trump suit (asks partner to bid slam with good trumps).
+  const hasVoid = [hand.spades, hand.hearts, hand.diamonds, hand.clubs].some(
+    (n) => n === 0,
+  );
+  if (
+    hasVoid &&
+    mySuit &&
+    (/^Slam Exploration After Raise/.test(cat) ||
+      (/^Accept Partner's Placement After 2♣/.test(cat) && pFirst !== "2♦"))
+  ) {
+    const trumpSym = /^Accept/.test(cat) ? pBid[1] : open[1];
+    const five = `5${trumpSym}`;
+    if (BID_ORDER.indexOf(five) > BID_ORDER.indexOf(pBid)) {
+      return rec(
+        hand,
+        five,
+        "Slam Try With a Void (5 of the Trump Suit)",
+        `Slam is close, but with a void Blackwood can't tell which aces are useful. Bid ${five}: it asks partner to bid slam with good trumps.`,
+        "Slam interest — bid six with good trumps.",
+      );
+    }
+  }
+
+  return base;
+}

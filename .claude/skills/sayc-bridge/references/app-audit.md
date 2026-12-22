@@ -13,7 +13,7 @@ Verify, for each seat at each call:
    auction alone — not from knowing the other hands.
 
 Fix bugs and copy in code as you go. Prefer small, targeted changes in
-`bidding-logic` / handlers over rewriting the UI.
+the engine modules over rewriting the UI.
 
 ## Code map (react-home)
 
@@ -23,7 +23,7 @@ Fix bugs and copy in code as you go. Prefer small, targeted changes in
 | Hand + auction inputs | `…/advisor/HandInput.tsx`, `…/advisor/AuctionContext.tsx` |
 | Recommendation panels | `…/advisor/BidRecommendation.tsx` — *Your Hand Analysis*, *Why This Bid*, *What It Tells Partner* |
 | Bid i-icon (tooltip) | `AuctionContext.tsx` → `getBidMeaning(...)` |
-| Engine | `…/advisor/bidding-logic.ts` (+ handler modules under `…/advisor/bidding/`) |
+| Engine | `…/advisor/bidding/` — `router.ts` (`getRecommendation`), `derive-situation.ts`, one module per auction phase. Import modules directly (no barrel). |
 | Seeded full-deal sim | `…/advisor/sim-audit.test.ts` |
 
 Entry points the UI and the sim both use: `deriveSituation` → `getRecommendation`;
@@ -77,6 +77,11 @@ listed in `saycbridge-divergences.json` with a verdict:
 | `UPSTREAM_DEBATABLE` / `UPSTREAM_WRONG` | Advisor's call is acceptable per SAYC |
 | `NEEDS_CARD_DETAIL` | Needs exact cards the advisor deliberately doesn't ask for |
 
+- Target: **zero `ENGINE_GAP` entries** (reached Dec 2026, 723/919 exact
+  matches). Fix the engine; only re-verdict a case when the advisor's call
+  matches what SAYC/triage names correct and saycbridge alone differs.
+- Small pattern fixes live in `opener-rebid-refinements.ts` and
+  `second-turn-refinements.ts` (applied after the base handlers).
 - The test fails when a listed case starts passing — delete its entry.
 - `npm run fetch-saycbridge-tests` refreshes the corpus (deploy runs it too).
   New hands that fail must be fixed or triaged into the divergences file.

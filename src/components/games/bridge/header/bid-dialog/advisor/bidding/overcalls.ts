@@ -691,13 +691,7 @@ export function getOvercall(
   const opponentIsNT = opponentBid.endsWith("NT");
   const opponentSuit = opponentIsNT
     ? null
-    : opponentBid.includes("♠")
-      ? "spades"
-      : opponentBid.includes("♥")
-        ? "hearts"
-        : opponentBid.includes("♦")
-          ? "diamonds"
-          : "clubs";
+    : (suitFromBid(opponentBid) ?? "clubs");
 
   // ── Overcall over an NT bid (1NT/2NT/3NT from RHO) ──────────────────────────
   if (opponentIsNT) {
@@ -814,6 +808,28 @@ export function getOvercall(
         (b, i) => i > ntFloorIdxOC && b.endsWith(suitSymbol(bestSuit.name)),
       ) ?? `7${suitSymbol(bestSuit.name)}`;
     const nextLevel = parseInt(suitBid[0]);
+
+    // (1m)-P-(1NT): a cuebid of the opener's MINOR is still Michaels —
+    // both majors, 5-5.
+    if (
+      opponentBid === "1NT" &&
+      auctionOpeningBid &&
+      /^1[♣♦]$/.test(auctionOpeningBid) &&
+      hand.spades >= 5 &&
+      hand.hearts >= 5 &&
+      hcp >= 6
+    ) {
+      const cueMinor = `2${auctionOpeningBid[1]}`;
+      return {
+        bid: cueMinor,
+        category: "Michaels Cuebid of the Opener's Minor (Both Majors)",
+        reasoning: `Their 1NT was a response to ${auctionOpeningBid}. Cue-bidding the opener's minor (${cueMinor}) is still Michaels: it shows 5-5 in the majors, so partner can pick one. A plain 2♠ would lose your hearts.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "5+ spades and 5+ hearts — pick a major.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
 
     // Preemptive bid with very long suit.  A 2-level entry takes a 6-card
     // suit; the 3-level a 7-card suit (6 non-vul); the 4-level an 8+ card
@@ -1111,15 +1127,7 @@ export function getOvercall(
   for (const b of [auctionOpeningBid, lhoBid]) {
     if (b && isTransferBid(b)) continue;
     if (b && /^[1-7][♠♥♦♣]$/.test(b)) {
-      oppShownSuits.add(
-        b.includes("♠")
-          ? "spades"
-          : b.includes("♥")
-            ? "hearts"
-            : b.includes("♦")
-              ? "diamonds"
-              : "clubs",
-      );
+      oppShownSuits.add(suitFromBid(b) ?? "clubs");
     }
   }
   const suits = [
@@ -1160,6 +1168,58 @@ export function getOvercall(
         reasoning: `The opponents found a fit and stopped at ${opponentBid}, so the points are split roughly evenly and partner has some values. Don't sell out cheaply: with ${hcp} HCP and ${hand[five.n]} ${five.n}, balance with ${five.bid}.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `5+ ${five.n}, modest values — competing, not inviting.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+
+  // ── Double before a suit overcall: (a) in the balancing seat with 15+
+  // (too strong for a balancing overcall — double, then bid the suit);
+  // (b) over a 3-level preempt with takeout shape and a 4-card major.
+  {
+    const theirSuitDB = suitFromBid(opponentBid);
+    const unbidDB = SUIT_ORDER_BAL.filter((n) => n !== theirSuitDB);
+    const shapeDB =
+      !!theirSuitDB &&
+      hand[theirSuitDB] <= 1 &&
+      unbidDB.every((n) => hand[n] >= 3);
+    const lvlDB = parseInt(opponentBid[0]) || 0;
+    if (
+      theirSuitDB &&
+      balancing === true &&
+      hcp >= 15 &&
+      hcp <= 18 &&
+      hand[theirSuitDB] <= 2 &&
+      lvlDB === 1 &&
+      // no singleton/void in a suit partner may bid
+      unbidDB.every((n) => hand[n] >= 2)
+    ) {
+      return {
+        bid: "Double",
+        category: "Balancing Double (Too Strong for a Balancing Overcall)",
+        reasoning: `In the balancing seat a simple overcall shows a modest hand (it may be a king light). With ${hcp} HCP you are too strong: double first, then bid your suit — that sequence shows the extra values.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "A strong balancing hand — I'll bid again.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    if (
+      theirSuitDB &&
+      lvlDB === 3 &&
+      shapeDB &&
+      hcp >= 13 &&
+      (["spades", "hearts"] as const).some(
+        (m) => m !== theirSuitDB && hand[m] >= 4,
+      )
+    ) {
+      return {
+        bid: "Double",
+        category: "Takeout Double of the Preempt (Covers the Majors)",
+        reasoning: `Over their ${opponentBid} preempt, a takeout double with shortness in their suit lets partner choose — including the major where you hold 4. A minor-suit overcall would hide it.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Opening values, short in their suit, support for the unbid suits.`,
         expectedResponses: [],
         confidence: "medium",
       };
@@ -1212,8 +1272,14 @@ export function getOvercall(
   // Michaels is a DIRECT cuebid of the opponents' 1-level OPENING.  A suit bid
   // deep in their auction (e.g. opener's 2♣ rebid) is not a Michaels target —
   // cueing it would be meaningless (and can even be an illegal bid).
+  const oppOpenLevel = parseInt(opponentBid[0]);
+  // Also over a WEAK TWO opening (cue at the 3-level: other major + minor).
+  const overWeakTwo =
+    oppOpenLevel === 2 &&
+    /^2[♦♥♠]$/.test(opponentBid) &&
+    (auctionOpeningBid === undefined || opponentBid === auctionOpeningBid);
   const michaelsApplies =
-    parseInt(opponentBid[0]) === 1 &&
+    (oppOpenLevel === 1 || overWeakTwo) &&
     (auctionOpeningBid === undefined || opponentBid === auctionOpeningBid);
   // SAYC: Michaels is weak (to ~11) or strong (16+); a middling 12-15
   // two-suiter simply overcalls its higher suit.
@@ -1221,11 +1287,14 @@ export function getOvercall(
     michaelsQualifies &&
     michaelsApplies &&
     // (in the balancing seat, or with 6-6 shape, show both suits anyway)
-    (hcp <= 11 ||
-      hcp >= 16 ||
-      balancing === true ||
-      (hand.spades >= 6 && hand.hearts >= 6))
+    (overWeakTwo
+      ? hcp >= 12
+      : hcp <= 11 ||
+        hcp >= 16 ||
+        balancing === true ||
+        (hand.spades >= 6 && hand.hearts >= 6))
   ) {
+    const cueLevel = oppOpenLevel + 1;
     const michaelsMeaning =
       suitOpponent === "clubs" || suitOpponent === "diamonds"
         ? "both majors (5+ hearts and 5+ spades)"
@@ -1233,9 +1302,9 @@ export function getOvercall(
           ? "5+ spades + 5+ unspecified minor"
           : "5+ hearts + 5+ unspecified minor";
     return {
-      bid: `2${suitSymbol(suitOpponent)}`,
+      bid: `${cueLevel}${suitSymbol(suitOpponent)}`,
       category: "Michaels Cuebid (5-5 Two-Suiter)",
-      reasoning: `With 5-5 in the two suits Michaels shows over this opening, bid the Michaels cuebid (2${suitSymbol(suitOpponent)}). Over ${suitOpponent === "clubs" || suitOpponent === "diamonds" ? "a minor" : "a major"} opening, this shows ${michaelsMeaning}. No point minimum, but vulnerability matters.`,
+      reasoning: `With 5-5 in the two suits Michaels shows over this opening, bid the Michaels cuebid (${cueLevel}${suitSymbol(suitOpponent)}). Over ${suitOpponent === "clubs" || suitOpponent === "diamonds" ? "a minor" : "a major"} opening, this shows ${michaelsMeaning}. No point minimum, but vulnerability matters.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: `Two-suited hand (5-5+): ${michaelsMeaning}. Partner picks the best suit.`,
       expectedResponses: [
@@ -1284,8 +1353,9 @@ export function getOvercall(
     // Like a weak two-bid, a WJO denies a 4-card MAJOR on the side — with one,
     // a simple overcall keeps that suit in play instead of burying it.
     if (
-      (preemptCandidate.name !== "hearts" && hand.hearts >= 4) ||
-      (preemptCandidate.name !== "spades" && hand.spades >= 4)
+      hcp >= 8 &&
+      ((preemptCandidate.name !== "hearts" && hand.hearts >= 4) ||
+        (preemptCandidate.name !== "spades" && hand.spades >= 4))
     )
       skipPreempt = true;
   }
@@ -1301,7 +1371,8 @@ export function getOvercall(
       const lvl = Math.min(4, Math.max(absoluteLvl, parseInt(minLegalWJO[0])));
       const jumpBid = `${lvl}${wjoSuitSym}`;
       const isTrueJump = jumpBid !== minLegalWJO;
-      if (isTrueJump || hcp >= 7) {
+      // (in the balancing seat a light long-suit bid can "borrow a king")
+      if (isTrueJump || hcp >= (balancing ? 6 : 7)) {
         const levelName = !isTrueJump
           ? "Light Long-Suit Overcall"
           : lvl === 4
@@ -1482,7 +1553,11 @@ export function getOvercall(
   // 1♦-P-1♥), only the OTHER TWO suits are unbid — and the double then
   // promises 4+ cards in each of them, plus shortness in both of theirs.
   const secondOppSuit =
-    lhoBid && isRealBid(lhoBid) && !lhoBid.endsWith("NT")
+    lhoBid &&
+    isRealBid(lhoBid) &&
+    !lhoBid.endsWith("NT") &&
+    // an opponent's Jacoby transfer (after their 1NT) names no real suit
+    !(auctionOpeningBid === "1NT" && /^2[♦♥]$/.test(lhoBid))
       ? (suitFromBid(lhoBid) ?? undefined)
       : undefined;
   const unOpenedSuits = (
@@ -1505,7 +1580,13 @@ export function getOvercall(
   // In the balancing (pass-out) seat the double is about a KING lighter —
   // partner may have been trapped with values, so ~9-10 HCP with perfect
   // shape reopens rather than selling out.
-  const doubleFloorTO = balancing ? 9 : 12;
+  const doubleFloorTO = balancing
+    ? 9
+    : twoOppSuits && unOpenedSuits.every((s) => hand[s] >= 5)
+      ? 8
+      : inOpponentSuit === 0
+        ? 10
+        : 12;
   if (hcp >= doubleFloorTO && hcp <= 15 && hasGoodShape) {
     return {
       bid: "Double",
@@ -1783,13 +1864,7 @@ export function getNegativeDouble(
     // suit (4+ for a major, 5+ for a minor) and real shortness, jump-raise
     // competitively — the Law of Total Tricks covers the level, and passing
     // hands the opponents an uncontested run.
-    const openSuitNameND = openerBid.includes("♠")
-      ? "spades"
-      : openerBid.includes("♥")
-        ? "hearts"
-        : openerBid.includes("♦")
-          ? "diamonds"
-          : "clubs";
+    const openSuitNameND = suitFromBid(openerBid) ?? "clubs";
     const openIsMajorND =
       openSuitNameND === "spades" || openSuitNameND === "hearts";
     const fitLenND = hand[openSuitNameND as keyof Hand] as number;
@@ -1939,13 +2014,7 @@ export function getNegativeDouble(
       }
     }
     // Raise partner with a real fit and near-invitational values.
-    const fitSuitName = openerBid.includes("♠")
-      ? "spades"
-      : openerBid.includes("♥")
-        ? "hearts"
-        : openerBid.includes("♦")
-          ? "diamonds"
-          : "clubs";
+    const fitSuitName = suitFromBid(openerBid) ?? "clubs";
     const fitLen = hand[fitSuitName as keyof Hand] as number;
     const tpFit = calcTPWithFit(hand);
     // Vulnerable, a high-level competitive raise needs real extras — going

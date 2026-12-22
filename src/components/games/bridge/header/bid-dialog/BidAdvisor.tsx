@@ -1,6 +1,6 @@
 import { Box, Divider, Grid, Paper, Typography } from "@mui/material";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   bridgeRead,
   pendingContractAtom,
@@ -8,23 +8,30 @@ import {
 } from "@/jotai/bridge-atom";
 import {
   deriveSituation,
-  getAlternatives,
   getFinalContractDeclarerSeat,
   getFinalContractInfo,
-  getRecommendation,
-  getRelatives,
-} from "./advisor/bidding-logic";
+} from "./advisor/bidding/derive-situation";
+import {
+  getAlternatives,
+  type AlternativeBid,
+} from "./advisor/bidding/alternatives";
+import { getRecommendation } from "./advisor/bidding/router";
+import { getRelatives } from "./advisor/bidding/positions";
 import type {
-  AlternativeBid,
   AuctionState,
   BidRecommendation as BidRecommendationType,
   Hand,
   Vulnerability,
-} from "./advisor/bidding-logic";
+} from "./advisor/bidding/types";
 import AuctionContextInput from "./advisor/AuctionContext";
 import AuctionKnowledge from "./advisor/AuctionKnowledge";
 import BidRecommendation from "./advisor/BidRecommendation";
 import HandInput from "./advisor/HandInput";
+import {
+  SUIT_NAMES,
+  suitFromBid,
+  suitSymbol,
+} from "./advisor/bidding/hand-evaluation";
 
 const DEFAULT_HAND: Hand = {
   hcp: 0,
@@ -39,6 +46,30 @@ const DEFAULT_STATE: AuctionState = {
   completedRounds: [],
   currentRound: {},
 };
+
+// Situations where the advisor keeps the aces / kings inputs visible.
+const BLACKWOOD_ACE_SITUATIONS = new Set<string>([
+  "blackwood-ace-response",
+  "blackwood-response",
+  "blackwood-kings",
+]);
+const KINGS_SITUATIONS = new Set<string>([
+  "blackwood-kings-response",
+  "gerber-kings-response",
+  "blackwood-kings",
+]);
+
+// Situations where a stopper in the opponent's suit can change the call
+// (usually a notrump bid).
+const STOPPER_SITUATIONS = new Set<string>([
+  "responding-1nt", // partner's 1NT with opponent interference
+  "responding-to-simple-oc", // responding to partner's overcall
+  "responding-to-jump-oc",
+  "responding-to-double", // responding to partner's takeout double
+  "overcalling", // we are overcalling an opponent's bid
+  "rebid-after-negative-double", // opener rebids after partner's negative double
+  "responding-weak2", // responding to partner's weak 2 with interference
+]);
 
 // Maps a contract bid's plain suit symbol to the emoji variant the Score form
 // uses for its dropdown options.  NT passes through unchanged.
@@ -88,179 +119,76 @@ export default function BidAdvisor() {
     auctionState.myPosition,
   );
 
-  const auctionContext = useMemo(
-    () => deriveSituation(auctionState, vulnerability),
-    [auctionState, vulnerability],
-  );
+  // The engine is cheap (a few µs per call), so everything below is plain
+  // render-time derivation — no memoization needed.
+  const auctionContext = deriveSituation(auctionState, vulnerability);
+  const { situation } = auctionContext;
   // Keep the aces input visible through the ENTIRE Blackwood sequence — the
   // kings follow-up needs the ace count to veto a grand slam with an ace
   // missing.
-  const isBlackwoodAsk =
-    auctionContext.situation === "blackwood-ace-response" ||
-    auctionContext.situation === "blackwood-response" ||
-    auctionContext.situation === "blackwood-kings";
-  const isBlackwoodKings =
-    auctionContext.situation === "blackwood-kings-response" ||
-    auctionContext.situation === "gerber-kings-response" ||
-    auctionContext.situation === "blackwood-kings";
+  const isBlackwoodAsk = BLACKWOOD_ACE_SITUATIONS.has(situation);
+  const isBlackwoodKings = KINGS_SITUATIONS.has(situation);
 
-  // Show stopper question when there is an opponent suit in play.
-  // We look for a suit bid by RHO (or LHO if they opened and we're competing).
-  // Exclude conventional bids that look like suit bids but are not natural:
-  //   • 2♣ Stayman — when LHO or RHO opened NT and partner/RHO replied 2♣
+  // Show stopper question when there is an opponent suit in play: RHO's suit,
+  // else LHO's. 2♣ over an opponent's NT is Stayman, not a natural suit.
   const lhoIsNT = auctionContext.lhoBid?.endsWith("NT") ?? false;
   const rhoIsNT = auctionContext.rhoBid?.endsWith("NT") ?? false;
-  const isConventional2C = (bid: string) =>
-    bid === "2♣" && (lhoIsNT || rhoIsNT);
-  const opponentSuitBid =
-    (auctionContext.rhoBid?.match(/[♠♥♦♣]/) &&
-    !isConventional2C(auctionContext.rhoBid)
-      ? auctionContext.rhoBid
-      : null) ??
-    (auctionContext.lhoBid?.match(/[♠♥♦♣]/) &&
-    !isConventional2C(auctionContext.lhoBid)
-      ? auctionContext.lhoBid
-      : null);
-  const isOpponentSuitBid =
-    opponentSuitBid !== null && !opponentSuitBid.endsWith("NT");
-  const opponentSuitName = isOpponentSuitBid
-    ? opponentSuitBid.includes("♠")
-      ? "spades"
-      : opponentSuitBid.includes("♥")
-        ? "hearts"
-        : opponentSuitBid.includes("♦")
-          ? "diamonds"
-          : "clubs"
-    : null;
-  const opponentSuitSymbol = opponentSuitName
-    ? (opponentSuitBid!.match(/[♠♥♦♣]/)?.[0] ?? "")
-    : "";
+  const naturalSuit = (bid: string | undefined) =>
+    bid === "2♣" && (lhoIsNT || rhoIsNT) ? undefined : suitFromBid(bid);
+  const opponentSuitName =
+    naturalSuit(auctionContext.rhoBid) ?? naturalSuit(auctionContext.lhoBid);
 
-  // Only show stopper input in situations where NT bids require a stopper
-  const stopperSituations: string[] = [
-    "responding-1nt", // responding to partner's 1NT with opponent interference
-    "responding-to-simple-oc", // responding to partner's overcall
-    "responding-to-jump-oc",
-    "responding-to-double", // responding to partner's takeout double
-    "overcalling", // we are overcalling an opponent's bid
-    "rebid-after-negative-double", // opener rebids after partner's negative double
-    "responding-weak2", // responding to partner's weak 2 with interference
-  ];
   // Only ask about the stopper when it would actually CHANGE the recommended
-  // bid.  Compute the recommendation both with and without a stopper; if the
-  // bid is the same either way (e.g. a weak hand that passes regardless), the
-  // question is pointless noise, so suppress it.
-  const stopperCouldMatter =
-    isOpponentSuitBid && stopperSituations.includes(auctionContext.situation);
-  const stopperChangesBid = useMemo(() => {
-    if (!stopperCouldMatter || !handIsValid) return false;
-    const withStopper = getRecommendation(
-      { ...hand, hasStopperInOpponentSuit: true },
-      auctionContext,
-    );
-    const withoutStopper = getRecommendation(
-      { ...hand, hasStopperInOpponentSuit: false },
-      auctionContext,
-    );
-    return withStopper.bid !== withoutStopper.bid;
-  }, [hand, auctionContext, stopperCouldMatter, handIsValid]);
+  // bid: compute the recommendation both ways and hide the question when the
+  // answer makes no difference (e.g. a weak hand that passes regardless).
+  const bidDiffers = (key: "hasStopperInOpponentSuit" | "goodSuitQuality") =>
+    getRecommendation({ ...hand, [key]: true }, auctionContext).bid !==
+    getRecommendation({ ...hand, [key]: false }, auctionContext).bid;
+
   const showStopperInput =
-    stopperCouldMatter && stopperChangesBid && !biddingComplete;
+    !biddingComplete &&
+    handIsValid &&
+    opponentSuitName !== undefined &&
+    STOPPER_SITUATIONS.has(situation) &&
+    bidDiffers("hasStopperInOpponentSuit");
 
   const opponentSuitLabel = opponentSuitName
-    ? `${opponentSuitSymbol} ${opponentSuitName}`
+    ? `${suitSymbol(opponentSuitName)} ${opponentSuitName}`
     : "the opponent's suit";
 
   // ── Suit-quality question (weak-2 / preempt openings) ────────────────────────
   // SAYC preempts require a GOOD suit, but the tool only knows length + HCP.
   // Ask about suit quality ONLY in the preempt zone (an opening bid, a 6+ card
-  // longest suit, 5–10 HCP) and ONLY when the answer would change the bid —
-  // same compute-both-ways gating used for the stopper question above.
-  const longestSuitLength = Math.max(
-    hand.spades,
-    hand.hearts,
-    hand.diamonds,
-    hand.clubs,
+  // longest suit, 5–10 HCP) and ONLY when the answer would change the bid.
+  const longestSuitName = SUIT_NAMES.reduce((best, s) =>
+    hand[s] > hand[best] ? s : best,
   );
-  const qualityCouldMatter =
-    (auctionContext.situation === "opening" ||
-      auctionContext.situation === "overcalling") &&
-    longestSuitLength >= 6 &&
-    hand.hcp >= 5 &&
-    hand.hcp <= 10;
-  const qualityChangesBid = useMemo(() => {
-    if (!qualityCouldMatter || !handIsValid) return false;
-    const good = getRecommendation(
-      { ...hand, goodSuitQuality: true },
-      auctionContext,
-    );
-    const poor = getRecommendation(
-      { ...hand, goodSuitQuality: false },
-      auctionContext,
-    );
-    return good.bid !== poor.bid;
-  }, [hand, auctionContext, qualityCouldMatter, handIsValid]);
   const showSuitQualityInput =
-    qualityCouldMatter && qualityChangesBid && !biddingComplete;
-  const longestSuitName =
-    longestSuitLength === hand.spades
-      ? "spades"
-      : longestSuitLength === hand.hearts
-        ? "hearts"
-        : longestSuitLength === hand.diamonds
-          ? "diamonds"
-          : "clubs";
+    !biddingComplete &&
+    handIsValid &&
+    (situation === "opening" || situation === "overcalling") &&
+    hand[longestSuitName] >= 6 &&
+    hand.hcp >= 5 &&
+    hand.hcp <= 10 &&
+    bidDiffers("goodSuitQuality");
 
-  const recommendation = useMemo<BidRecommendationType | null>(() => {
-    if (!handIsValid) return null;
-    const context = deriveSituation(auctionState, vulnerability);
-    // Strip hasStopperInOpponentSuit when the stopper question is not shown so
-    // stale data from a previous auction state doesn't skew the recommendation.
-    const effectiveHand: Hand = {
-      ...hand,
-      // Strip each conditional input when its question is not shown, so stale
-      // data from a previous auction state can't skew the recommendation.
-      hasStopperInOpponentSuit: showStopperInput
-        ? hand.hasStopperInOpponentSuit
-        : undefined,
-      goodSuitQuality: showSuitQualityInput ? hand.goodSuitQuality : undefined,
-    };
-    return getRecommendation(effectiveHand, context);
-  }, [
-    hand,
-    auctionState,
-    handIsValid,
-    vulnerability,
-    showStopperInput,
-    showSuitQualityInput,
-  ]);
-
+  // Strip each conditional input when its question is not shown, so stale
+  // data from a previous auction state can't skew the recommendation.
+  const effectiveHand: Hand = {
+    ...hand,
+    hasStopperInOpponentSuit: showStopperInput
+      ? hand.hasStopperInOpponentSuit
+      : undefined,
+    goodSuitQuality: showSuitQualityInput ? hand.goodSuitQuality : undefined,
+  };
+  const recommendation: BidRecommendationType | null = handIsValid
+    ? getRecommendation(effectiveHand, auctionContext)
+    : null;
   // Nearby calls and the smallest hand change that would make each right —
   // the "why not" list, and a close-call flag when 1 HCP decides it.
-  const alternatives = useMemo<AlternativeBid[]>(() => {
-    if (!recommendation) return [];
-    const context = deriveSituation(auctionState, vulnerability);
-    return getAlternatives(
-      {
-        ...hand,
-        hasStopperInOpponentSuit: showStopperInput
-          ? hand.hasStopperInOpponentSuit
-          : undefined,
-        goodSuitQuality: showSuitQualityInput
-          ? hand.goodSuitQuality
-          : undefined,
-      },
-      context,
-      recommendation,
-    );
-  }, [
-    recommendation,
-    hand,
-    auctionState,
-    vulnerability,
-    showStopperInput,
-    showSuitQualityInput,
-  ]);
+  const alternatives: AlternativeBid[] = recommendation
+    ? getAlternatives(effectiveHand, auctionContext, recommendation)
+    : [];
 
   // Hand the CURRENTLY DISPLAYED auction's contract to the Score modal so it can
   // pre-fill suit/level/side.  This must track the live auction in both

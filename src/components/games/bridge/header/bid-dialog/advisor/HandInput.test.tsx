@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import HandInput from "./HandInput";
-import type { Hand } from "./bidding-logic";
+import type { Hand } from "./bidding/types";
 
 const defaultHand: Hand = {
   hcp: 15,

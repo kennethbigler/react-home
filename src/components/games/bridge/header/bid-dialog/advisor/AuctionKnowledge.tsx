@@ -1,9 +1,9 @@
 import { Box, Typography } from "@mui/material";
 import {
   describeKnowledge,
-  type AuctionState,
   inferAuctionKnowledge,
-} from "./bidding-logic";
+} from "./bidding/auction-knowledge";
+import type { AuctionState } from "./bidding/types";
 import { colorSuits } from "@/components/games/bridge/suitColor";
 
 interface AuctionKnowledgeProps {

@@ -1,5 +1,5 @@
 import { BID_ORDER, isRealBid } from "./bid-order";
-import { suitSymbol } from "./hand-evaluation";
+import { suitFromBid, suitSymbol } from "./hand-evaluation";
 
 export interface BidMeaningContext {
   /** Most recent non-pass bid before this one */
@@ -72,13 +72,7 @@ export function getBidMeaning(
       /^[2-4][♠♥♦♣]$/.test(bid) &&
       bid !== partnerCapp
     ) {
-      const suitNameCA = bid.includes("♠")
-        ? "spades"
-        : bid.includes("♥")
-          ? "hearts"
-          : bid.includes("♦")
-            ? "diamonds"
-            : "clubs";
+      const suitNameCA = suitFromBid(bid) ?? "clubs";
       // A 2♦ reply to partner's Cappelletti 2♣ (one-suiter, suit unknown) is
       // the artificial RELAY asking opener to reveal their real suit — it is
       // never a natural pick of diamonds, unlike advances of the two-suited
@@ -109,13 +103,7 @@ export function getBidMeaning(
     /^[23][♠♥♦♣]$/.test(bid) &&
     bid !== "2♦"
   ) {
-    const suitNameCC = bid.includes("♠")
-      ? "spades"
-      : bid.includes("♥")
-        ? "hearts"
-        : bid.includes("♦")
-          ? "diamonds"
-          : "clubs";
+    const suitNameCC = suitFromBid(bid) ?? "clubs";
     return isPartner
       ? `${bid}: naming your real suit over partner's Cappelletti relay (2♦) — your earlier 2♣ was a concealed one-suiter, and this reveals it as ${suitNameCC}. Says nothing about extra strength; the level is forced by the relay, not a promise of values.`
       : `${bid} from opponent: naming their real suit over their partner's Cappelletti relay (2♦) — their earlier 2♣ was a concealed one-suiter. Says nothing about extra strength.`;
@@ -135,13 +123,7 @@ export function getBidMeaning(
     /^[23][♠♥♦♣]$/.test(bid) &&
     !conventionsStayOn
   ) {
-    const escSuitName = bid.includes("♠")
-      ? "spades"
-      : bid.includes("♥")
-        ? "hearts"
-        : bid.includes("♦")
-          ? "diamonds"
-          : "clubs";
+    const escSuitName = suitFromBid(bid) ?? "clubs";
     return isPartner
       ? `${bid} after the opponents' DOUBLE of your ${prevHighBid}: a natural ESCAPE (the conventional calls stay on, so this bid is natural). It shows a weak hand with a 5+ card ${escSuitName} suit, removing the double. Normally pass.`
       : `${bid} from opponent after the double of their partner's ${prevHighBid}: a natural escape (systems off) — weak with 5+ ${escSuitName}.`;
@@ -642,13 +624,7 @@ export function getBidMeaning(
           bidderPartnerPreviousBid &&
           /^1[♠♥♦♣]$/.test(bidderPartnerPreviousBid)
         ) {
-          const agreedSuitSp = bidderPartnerPreviousBid.includes("♠")
-            ? "spades"
-            : bidderPartnerPreviousBid.includes("♥")
-              ? "hearts"
-              : bidderPartnerPreviousBid.includes("♦")
-                ? "diamonds"
-                : "clubs";
+          const agreedSuitSp = suitFromBid(bidderPartnerPreviousBid) ?? "clubs";
           return isPartner
             ? `${bid}: a SPLINTER — a DOUBLE jump agreeing your ${bidderPartnerPreviousBid} opening as trumps (4+ support, game-forcing) and showing a singleton or void in ${bid.slice(1)}. NOT a natural ${bid.slice(1)} suit; judge slam by how well your honors fit opposite the shortness.`
             : `${bid} from opponent: a splinter — a game-forcing raise of their partner's ${agreedSuitSp} with a singleton/void in ${bid.slice(1)}, not a natural suit.`;
@@ -728,13 +704,7 @@ export function getBidMeaning(
     partnerKnownSilent &&
     /^1[♠♥♦♣]$/.test(bid)
   ) {
-    const suitName = bid.includes("♠")
-      ? "spades"
-      : bid.includes("♥")
-        ? "hearts"
-        : bid.includes("♦")
-          ? "diamonds"
-          : "clubs";
+    const suitName = suitFromBid(bid) ?? "clubs";
     return isPartner
       ? `${bid} OVERCALL (someone had already opened): a good 5+ card ${suitName} suit with roughly 8-16 HCP. This is NOT an opening bid — it is competing over the opponents' opening.`
       : `${bid} overcall from opponent: good 5+ card ${suitName} suit, roughly 8-16 HCP.`;
@@ -1428,13 +1398,7 @@ export function getBidMeaning(
         bidderPreviousBid === undefined &&
         bid.slice(1) !== prevHighBid.slice(1);
       if (splinterFloorHi) {
-        const openSuitName = prevHighBid.includes("♠")
-          ? "spades"
-          : prevHighBid.includes("♥")
-            ? "hearts"
-            : prevHighBid.includes("♦")
-              ? "diamonds"
-              : "clubs";
+        const openSuitName = suitFromBid(prevHighBid) ?? "clubs";
         const shortSuitName = bid.includes("♣") ? "clubs" : "diamonds";
         return isPartner
           ? `${bid}: a SPLINTER — a game-forcing raise of your ${openSuitName} opening (4+ trump support) showing a singleton or void in ${shortSuitName}. NOT Gerber, NOT natural — the level is entirely about shortness, not strength beyond the game-force minimum.`
