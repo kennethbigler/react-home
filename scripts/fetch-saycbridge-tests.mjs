@@ -8,9 +8,14 @@
  * checked by `npm run verify`: any that the advisor gets "wrong" must either be
  * fixed in the engine or listed (with a reason) in saycbridge-divergences.json.
  *
- * On network failure the cached corpus is kept (exit 0 when a cache exists).
+ * On network failure, or a parse that looks broken (under 90% of the cached
+ * case count), the cached corpus is kept (exit 0 when a cache exists).
  *
- * Usage: node scripts/fetch-saycbridge-tests.mjs [path/to/test_sayc.py]
+ * --check (used by the deploy script) only REPORTS new/removed hands: it never
+ * writes the corpus and never fails, so a fixture refresh cannot change or
+ * block a release. Refresh for real with the npm script, then run the tests.
+ *
+ * Usage: node scripts/fetch-saycbridge-tests.mjs [--check] [path/to/test_sayc.py]
  *   or:  npm run fetch-saycbridge-tests
  */
 
@@ -26,6 +31,8 @@ const OUTPUT_PATH = join(
 const SOURCE_URL =
   "https://api.github.com/repos/eseidel/saycbridge/contents/src/tests/test_sayc.py";
 const USER_AGENT = "react-home-bridge-advisor";
+const CHECK_ONLY = process.argv.includes("--check");
+const LOCAL_PATH = process.argv.slice(2).find((a) => !a.startsWith("--"));
 
 /** Remove a trailing `# comment` that is not inside a string; return both. */
 function splitComment(line) {
@@ -55,7 +62,7 @@ function caseId(group, hand, history, vul) {
  * Parses test_sayc.py: a dict of `"test_group": [ [hand, call, history?, vul?], … ]`
  * plus later `sayc_expectations["test_group"] = [ … ]` assignments.
  */
-export function parseSaycExpectations(src) {
+function parseSaycExpectations(src) {
   const cases = [];
   let group = null;
   let pending = ""; // entry text carried across lines
@@ -101,8 +108,7 @@ export function parseSaycExpectations(src) {
 }
 
 async function fetchSource() {
-  const local = process.argv[2];
-  if (local) return readFileSync(local, "utf8");
+  if (LOCAL_PATH) return readFileSync(LOCAL_PATH, "utf8");
   const res = await fetch(SOURCE_URL, {
     headers: {
       Accept: "application/vnd.github.raw",
@@ -133,8 +139,14 @@ const main = async () => {
     throw err;
   }
   const cases = parseSaycExpectations(src);
-  if (cases.length < 100) {
-    throw new Error(`Parsed only ${cases.length} saycbridge cases — aborting`);
+  const cachedCount = cached?.cases?.length ?? 0;
+  if (cases.length < Math.max(100, cachedCount * 0.9)) {
+    const msg = `Parsed only ${cases.length} saycbridge cases (cached: ${cachedCount}) — the upstream format may have changed`;
+    if (cached) {
+      console.warn(`⚠️  ${msg}. Keeping the cached saycbridge corpus.`);
+      return;
+    }
+    throw new Error(msg);
   }
   const oldIds = new Set((cached?.cases ?? []).map((c) => c.id));
   const added = cases.filter((c) => !oldIds.has(c.id));
@@ -146,13 +158,17 @@ const main = async () => {
     license: "BSD-3-Clause — see LICENSE-saycbridge.txt",
     cases,
   };
-  writeFileSync(OUTPUT_PATH, `${JSON.stringify(out, null, 2)}\n`);
+  if (!CHECK_ONLY) {
+    writeFileSync(OUTPUT_PATH, `${JSON.stringify(out, null, 2)}\n`);
+  }
   console.log(
-    `saycbridge: ${cases.length} cases (${added.length} new, ${removed.length} removed)`,
+    `saycbridge: ${cases.length} cases (${added.length} new, ${removed.length} removed)${CHECK_ONLY ? " — check only, corpus not changed" : ""}`,
   );
   if (added.length > 0) {
     console.log(
-      "New hands — run `npm run test:no-watch -- saycbridge` and fix the engine or add a reason to saycbridge-divergences.json:",
+      CHECK_ONLY
+        ? "New hands upstream — run `npm run fetch-saycbridge-tests`, then `npm run test:no-watch -- saycbridge`, and fix the engine or add a reason to saycbridge-divergences.json:"
+        : "New hands — run `npm run test:no-watch -- saycbridge` and fix the engine or add a reason to saycbridge-divergences.json:",
     );
     for (const c of added.slice(0, 20)) {
       console.log(
@@ -165,6 +181,7 @@ const main = async () => {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main().catch((err) => {
     console.error(err);
-    process.exit(1);
+    // A check never blocks the caller (e.g. a deploy).
+    process.exit(CHECK_ONLY ? 0 : 1);
   });
 }

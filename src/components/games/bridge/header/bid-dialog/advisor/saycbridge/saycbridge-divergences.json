@@ -1,983 +1,1179 @@
 {
-  "_about": "saycbridge cases where the Bid Advisor deliberately differs; the corpus test fails if any other case differs, or if a listed case changes its call. UPSTREAM_DEBATABLE / UPSTREAM_WRONG = advisor call is acceptable per SAYC. NEEDS_CARD_DETAIL = depends on exact cards the advisor deliberately does not ask for. ENGINE_GAP = advisor is wrong (fix it, then delete the entry); there are none as of 2026-12-22.",
+  "_about": "saycbridge cases where the Bid Advisor deliberately differs; the corpus test fails if any other case differs, or if a listed case changes its call or saycbridge changes the expected call it was reviewed against. UPSTREAM_DEBATABLE / UPSTREAM_WRONG = advisor call is acceptable per SAYC. NEEDS_CARD_DETAIL = depends on exact cards the advisor deliberately does not ask for. ENGINE_GAP = advisor is wrong (fix it, then delete the entry); there are none as of 2026-12-22.",
   "cases": {
     "109g1yy": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♠",
       "advisor": "4NT",
       "reason": "Note says 6♠ makes; engine's slam try at least as good as 4♠."
     },
     "10mihrm": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "3♠",
       "reason": "18 HCP + singleton with 5-card fit = ~21 support pts → jump raise is per point count; 2♠ also fine."
     },
     "11hw824": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1♦",
       "advisor": "1NT",
       "reason": "1♦ up-the-line vs 1NT both common."
     },
     "11rh1zz": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "4♥",
       "reason": "9 HCP + doubleton = 10 dummy pts → game per count; book invites. Borderline."
     },
     "11tqok7": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3NT",
       "advisor": "3♦",
       "reason": "GF auction, 2NT economical; but engine label \"12-14\" at 17 HCP shows FSF not recognized."
     },
     "1248l74": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "3♣",
       "reason": "Void in partner's hearts; natural forcing 3♣ is fine; 2NT feature ask odd with misfit."
     },
     "12phqqa": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Double",
       "advisor": "3♥",
       "reason": "Stolen-bid double over 3♣ is an agreement; transfer (systems on) is sound."
     },
     "12sq94u": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "2NT",
       "advisor": "3NT",
       "reason": "4-3-3-3 downgrade judgment; by ranges 10 HCP = 3NT."
     },
     "133xzcj": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "2♠",
       "advisor": "2NT",
       "reason": "2NT vs 2♠ depends on diamond stopper (9863) in unbid suit; engine cannot see it."
     },
     "13w0v96": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1♠",
       "advisor": "1NT",
       "reason": "Balancing 1NT (10-15) legal, but AKT87 major usually shown; both playable."
     },
     "13ygcxj": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "4♠",
       "reason": "18hcp + 3-card fit + stiff: 4♠ vs 3♠ invite both reasonable."
     },
     "14docqp": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "3♠",
       "reason": "18 HCP + singleton ace + 4 trumps; jump raise defensible by support points."
     },
     "14r3joa": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "Pass",
       "advisor": "2♣",
       "reason": "Weak 5-5 with poor suits and AK in opener's suit — pass hinges on honor placement."
     },
     "1596pp1": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1NT",
       "advisor": "2♣",
       "reason": "4333 balanced: 1NT vs raise on 4 weak clubs; both OK."
     },
     "15ijwjo": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "3♣",
       "reason": "14 HCP after 2/1: 2♠/3♣/3♠ all arguable; skill silent on high-reverse strength."
     },
     "15kpusg": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "2♣",
       "reason": "Cappelletti 2♣ reaches 3♣ anyway; direct preemptive 3♣ is style."
     },
     "15m2641": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "1♠",
       "reason": "5 spades + singleton in RHO's suit worth an invite; 1♠ underbids, 3♠ overbids. Middle 2♠."
     },
     "15oiciu": {
       "verdict": "UPSTREAM_WRONG",
+      "expected": "Pass",
       "advisor": "4♠",
       "reason": "13 HCP + singleton: accept limit raise."
     },
     "17feisv": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Double",
       "advisor": "Pass",
       "reason": "Lead-directing double of an artificial Blackwood reply is expert practice outside SAYC; passing is acceptable."
     },
     "17hx2pz": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♦",
       "advisor": "3♥",
       "reason": "Advisor signs off in the agreed hearts (3♥) over the game try — the call triage named correct; saycbridge's 3♦ is odd."
     },
     "17sibl0": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♣",
       "advisor": "5♣",
       "reason": "4♣ GF raise not SAYC; engine's 2NT with a singleton is also imperfect."
     },
     "18o2vdq": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♠",
       "advisor": "4NT",
       "reason": "21 HCP opposite an opener with spade fit: Blackwood reasonable; 4♠ is a book choice."
     },
     "18xv6kp": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "Pass",
       "reason": "7 HCP + 6-card major: skill invite ≈ 8-9; borderline."
     },
     "18yez13": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "Pass",
       "reason": "Whether responder's 2♠ after a reverse is forcing is style; minimum reverse with stiff spade may pass."
     },
     "19hqcku": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "5♣",
       "advisor": "3NT",
       "reason": "J98 in their suit: 3NT vs 5♣ judgment; depends on stopper definition."
     },
     "19m58xe": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "Pass",
       "reason": "Skill: over strong 2♣ overcalls are natural/sound; 2NT minors is an agreement. Upstream note unsure."
     },
     "19m5afd": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "2♥",
       "reason": "AQ953 qualifies as a good suit; skill allows a 2-level 5-card overcall. Pass also sound (4 spades)."
     },
     "19pobru": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "2♦",
       "reason": "Responses after Stayman is doubled are agreement-based; skill silent. 2♦ fine."
     },
     "19qwozn": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♦",
       "advisor": "4♥",
       "reason": "17 HCP 5-4-2-2: game try usual; 4♥ per re-valued points defensible."
     },
     "19yxrfn": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "4♥",
       "reason": "Upstream note itself doubts 3♥; 14 HCP + doubleton opposite overcall can bid game."
     },
     "1a0c987": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "2♣",
       "reason": "16 HCP balancing: Cappelletti penalty Dbl or Pass; 2♣ with 5-card suit weak. Upstream unsure."
     },
     "1ahloug": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Double",
       "advisor": "2NT",
       "reason": "16 balanced with A4 stopper: 2NT (15-18) textbook; Dbl also ok."
     },
     "1axbmv": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♥",
       "advisor": "4♥",
       "reason": "13 HCP, 4-card fit, stiff spade opposite Michaels: 4♥ fine; upstream unsure 2♥/3♥."
     },
     "1by4fik": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "5NT",
       "advisor": "3♠",
       "reason": "Advisor cue-bids 3♠ (game-forcing) opposite the doubler's strong suit, as triage recommended; saycbridge leaps to 5NT."
     },
     "1c22qxj": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1♠",
       "advisor": "2♣",
       "reason": "Upstream unsure (1♠ on AKQT vs 2♣ on 5 clubs). Both OK."
     },
     "1c7avu4": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "4♦",
       "reason": "Premise is a fake 3-card reverse the engine would not make; 3♠ (delayed support) better than 4♦ but low value."
     },
     "1csvdmt": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "1♠",
       "reason": "11 HCP KQJxxx: 1♠ or weak 2♠ both fine."
     },
     "1cueqjn": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1NT",
       "advisor": "Pass",
       "reason": "18 balanced, no club stopper; upstream itself unsure. Pass or 1NT both defensible."
     },
     "1cwtoc1": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "1NT",
       "reason": "21 HCP is the boundary; engine's 19-21 for X-then-1NT is a common scheme (upstream uses 18-20)."
     },
     "1d5fvr2": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♣",
       "advisor": "5♣",
       "reason": "4♣ GF raise is not SAYC; engine's 2NT with a singleton is also imperfect."
     },
     "1dcnbq6": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♦",
       "advisor": "2♣",
       "reason": "Upstream note itself doubts whether weak one-suiters use Cappelletti."
     },
     "1diekf1": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "4♦",
       "advisor": "3♣",
       "reason": "Same as 1xya2g2: side-suit quality unknown."
     },
     "1dig0rc": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "2♦",
       "reason": "2♦ (weak 4-carder) vs 3♥ (good 6, 16-18) both acceptable."
     },
     "1dq9ka5": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♦",
       "advisor": "2♦",
       "reason": "After X, 2♦ (NF) or 3♦ (weak jump shift) both playable with 6 diamonds, 8 HCP."
     },
     "1eet8sy": {
       "verdict": "UPSTREAM_WRONG",
+      "expected": "4♦",
       "advisor": "4♥",
       "reason": "Opposite a passed-hand raise (6-10), 19 HCP bids game; 4♦ slam try is unwarranted."
     },
     "1eomdxj": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "2♠",
       "reason": "Jump to 3♠ = self-sufficient suit is an add-on agreement; natural 2♠ is standard SAYC."
     },
     "1evyu7z": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♦",
       "advisor": "3♦",
       "reason": "Flat 18 with doubleton only reaches 19 TP; 2♦ looks better (partner may hold 3 diamonds) but 3♦ is within count."
     },
     "1f1472q": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♥",
       "advisor": "2♥",
       "reason": "5 HCP flat 5-card support: 2♥ normal; 4♥ preempt wants shape."
     },
     "1ggdcie": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "2♠",
       "advisor": "3NT",
       "reason": "3NT needs spade stopper (732); engine cannot see unbid-suit stoppers."
     },
     "1gipdd9": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1NT",
       "advisor": "2♣",
       "reason": "7 HCP passed hand: 1NT vs 2♣ preference both acceptable."
     },
     "1gv0dd1": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "3♣",
       "reason": "Advisor gives 3♣ preference (4 clubs) to opener's forcing reverse — triage accepted 3♣ or 2NT; saycbridge prefers 2NT."
     },
     "1h2ugmt": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♦",
       "advisor": "Pass",
       "reason": "10 balanced passed hand opposite 12-14 1NT: Pass fine; 2♦ also ok."
     },
     "1hbevpb": {
       "verdict": "UPSTREAM_WRONG",
+      "expected": "5♦",
       "advisor": "5♣",
       "reason": "History \"1S 2S 4S 4N\" puts the hand in the opener's seat, but the expected 5♦ answers partner's 4NT as the Michaels bidder — the history appears to be missing a Pass."
     },
     "1hlq3xq": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♣",
       "advisor": "2♠",
       "reason": "Either opp cuebid (2♣ or 2♠) shows good heart raise; style choice."
     },
     "1ior7cz": {
       "verdict": "UPSTREAM_WRONG",
+      "expected": "Pass",
       "advisor": "2♣",
       "reason": "AKJT94, 13 HCP, 6 cards: textbook 2-level overcall; 4 diamonds don't stop it."
     },
     "1isux0x": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "3♥",
       "reason": "Small heart singleton arguably better than singleton ♣K; style."
     },
     "1j0ytgg": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♥",
       "advisor": "1NT",
       "reason": "Passed-hand advance: 1NT (A62 stopper) or 2♥ both fine."
     },
     "1j24lm7": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "2♦",
       "reason": "Passed-hand 1♠ is NF; Pass, 2♦, 2♠ all reasonable."
     },
     "1j8gb1j": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "2♥",
       "reason": "Upstream note hedges; 2♥ reverse (forcing) and 3♥ jump shift both workable."
     },
     "1jdfea9": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "3♠",
       "reason": "2NT vs 3♠ both valid game tries after a raise."
     },
     "1jrcccy": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "2♥",
       "reason": "Vulnerable 2-level overcall on a 5-card suit with 12 HCP is thin; engine could tighten by vulnerability."
     },
     "1jwp288": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "Pass",
       "reason": "2NT invite or Pass both fine; upstream unsure."
     },
     "1k0r4sn": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♦",
       "advisor": "3NT",
       "reason": "Same pattern: 3♦ slam try vs 3NT; engine's 3NT acceptable."
     },
     "1kknqgd": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♦",
       "advisor": "3♣",
       "reason": "Advisor makes the 16-18 jump rebid 3♣ with 6 clubs (triage: correct); saycbridge uses a 3-card fake reverse 2♦."
     },
     "1ktyytj": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "Pass",
       "reason": "Advisor passes 2♦ with 6 diamonds and short majors (triage: correct); saycbridge's 2NT is non-standard."
     },
     "1ku5amu": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3NT",
       "advisor": "4♣",
       "reason": "Light opener, stiff heart opposite responder's GF 3♥; 4♣ showing 6 clubs is as good as 3NT."
     },
     "1kx3yyn": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "4♥",
       "advisor": "3NT",
       "reason": "Opener's 2♥ denied diamond stopper; 3NT vs 4♥ depends on our diamonds (742)."
     },
     "1l0vvjz": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "Pass",
       "reason": "7hcp, opener's 2♣ may be 3 cards after forcing 1NT; 3♣ raise is aggressive. Pass fine."
     },
     "1l30me1": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Double",
       "advisor": "1♠",
       "reason": "5-4 majors after 1♣-(1♦): neg dbl or 1♠ both standard."
     },
     "1l9cmn0": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♣",
       "advisor": "3♣",
       "reason": "Advisor uses fourth-suit forcing (3♣) with 19 HCP, as triage recommended; saycbridge's 4♣ is non-standard."
     },
     "1lnaf2e": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "5♣",
       "reason": "18 HCP, singleton ♦, raised clubs: 5♣ vs 3♥ probe both reasonable."
     },
     "1lwa2p7": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "Pass",
       "reason": "Light 16hcp reverse; pass of 2♠ or 3♣ both playable."
     },
     "1m6p4tg": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "4♠",
       "reason": "Same 9 HCP borderline: invite vs game."
     },
     "1mbjnuu": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3NT",
       "advisor": "2NT",
       "reason": "Upstream note itself questions 3NT vs 2NT; 2NT acceptable."
     },
     "1mseke0": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♣",
       "advisor": "Pass",
       "reason": "Pass of 12-14 1NT with 6hcp fine; 2♣ with 5 clubs 4-2-2-5 is a matter of taste."
     },
     "1n55ldg": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "4♠",
       "reason": "3♠ (forcing, slam probe) and 4♠ (to play) both sound."
     },
     "1n7rnaf": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♦",
       "advisor": "1♥",
       "reason": "Upstream FIXME; 1♥ vs 2♦ on 5 HCP + void both arguable."
     },
     "1o92jt": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♦",
       "advisor": "Pass",
       "reason": "3♥ (forcing in SAYC, engine labels invitational) or 4♦ both reasonable."
     },
     "1p2yf9j": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "1♠",
       "reason": "Upstream itself says 1♠ is fine; 4th-seat 2♠ is an optional treatment."
     },
     "1p5j2b8": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♦",
       "advisor": "2NT",
       "reason": "4♦ GF raise not SAYC; 2NT with 3-2-6-2 is acceptable."
     },
     "1ptnr4m": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♦",
       "advisor": "3♣",
       "reason": "Advisor makes the 16-18 jump rebid 3♣ (triage: correct); saycbridge uses a fake reverse 2♦."
     },
     "1qvcqiw": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Redouble",
       "advisor": "2♠",
       "reason": "Transfer-doubled follow-ups are agreement-based. Common: complete only with 3+, XX = good hearts."
     },
     "1r30whf": {
       "verdict": "UPSTREAM_WRONG",
+      "expected": "2♠",
       "advisor": "4♠",
       "reason": "Expected 2♠ is insufficient (partner already bid 2♠, a 9-11 jump). 18 HCP + 4 trumps + singleton → game."
     },
     "1r5q5b0": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1♠",
       "advisor": "2♥",
       "reason": "10 HCP is in Michaels weak range; 1♠ overcall also fine."
     },
     "1r9z9su": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♠",
       "advisor": "4NT",
       "reason": "24 HCP + fit; book itself endorses an immediate 4NT."
     },
     "1smvqgp": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Double",
       "advisor": "Pass",
       "reason": "15 balanced balancing penalty X is reasonable; engine needs 16+. Optional tweak."
     },
     "1ssfddx": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "3♣",
       "reason": "5-5 minimum after 2/1: 2♠ vs 3♣ style."
     },
     "1stqcnn": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♦",
       "advisor": "2♠",
       "reason": "Same: weak minor transfer is fine per skill; upstream plays 3♦ invitational/preemptive."
     },
     "1t92ux": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "2♣",
       "reason": "Same: 3-card support, temporizing 2/1 is standard."
     },
     "1tenkmo": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "3♠",
       "reason": "Help-suit 3♣ vs 3♠ both game tries."
     },
     "1tna73": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♥",
       "advisor": "1♥",
       "reason": "15 HCP; jump shift with AKQ987 + fit aggressive but book-sanctioned."
     },
     "1toybfd": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "3♥",
       "reason": "7 HCP 5-5 opposite 12-15 raise: pass or try both reasonable."
     },
     "1ul8rfp": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "Double",
       "reason": "6 HCP light for 2-level neg dbl; double with 7 hearts also common."
     },
     "1uox919": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♦",
       "advisor": "1NT",
       "reason": "Upstream note says 1NT also valid (12-14 balanced with spade stopper)."
     },
     "1ut7ihv": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "Pass",
       "reason": "7 HCP 5-5 majors: borderline invite; both OK."
     },
     "1whlask": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "Pass",
       "reason": "Competing to 3♥ on 3-card support after (2♠) is style; LOTT says 8-card fit → 2-level."
     },
     "1wucrki": {
       "verdict": "UPSTREAM_WRONG",
+      "expected": "Pass",
       "advisor": "2♠",
       "reason": "16 HCP 5-4 ♠/♣ in balancing seat: Cappelletti 2♠ correct; passing too timid."
     },
     "1wvlbtk": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "Pass",
       "advisor": "2NT",
       "reason": "8 HCP 4-3-3-3 with quacks: downgrade depends on card quality."
     },
     "1xeoxgt": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "2♠",
       "reason": "3-card support, 11hcp: cuebid limit raise is standard; jump raise usually promises 4."
     },
     "1xtdyp3": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "2♠",
       "reason": "Solid 7-card suit, 11 HCP: 2♠ simple or 3♠ weak jump both fine."
     },
     "1xwlvl6": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "3♠",
       "reason": "2NT vs 3♠ both valid game tries."
     },
     "1xya2g2": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "4♦",
       "advisor": "3♥",
       "reason": "Strong 5-card side suit vs shortness; side-suit quality unknown to engine."
     },
     "1xyqp6k": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♦",
       "advisor": "3NT",
       "reason": "Minimum reverse opposite 2NT: 3♦ signoff and 3NT both defensible."
     },
     "1y1lsjr": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "3NT",
       "reason": "AQ7 sits behind the 2♥ opener = solid stopper; 3NT with 21 is natural. Upstream 3♥ cue also OK."
     },
     "1ydszo8": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "1♥",
       "reason": "Over the takeout double, Pass (majors behind doubler) or 1♥ both fine."
     },
     "1yl6dab": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3NT",
       "advisor": "2♠",
       "reason": "3NT gamble on AK-seventh is reasonable; transfer signoff also fine per skill."
     },
     "1yqosqi": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "2NT",
       "advisor": "4♣",
       "reason": "Splinter with singleton K is discouraged; engine cannot see which suit holds the king."
     },
     "1yxl3qg": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1♥",
       "advisor": "1NT",
       "reason": "19 balanced (5332) with stopper: 1NT or 1♥ (5-card suit, 17+) both fine."
     },
     "27228p": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♥",
       "advisor": "Pass",
       "reason": "6hcp opposite 16-18 jump rebid; doubleton support borderline. Pass acceptable."
     },
     "2ylc3c": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♦",
       "advisor": "3♣",
       "reason": "Upstream note itself questions 4♦ over 3♣."
     },
     "3ck3os": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1♦",
       "advisor": "1♠",
       "reason": "Same; up-the-line vs show major is style with 6-10."
     },
     "3femnl": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "6♠",
       "advisor": "7♠",
       "reason": "Grand Slam Force answer depends on which trump honours (A/K/Q) are held; the advisor asks only for aces/kings counts."
     },
     "498jdi": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♥",
       "advisor": "2♠",
       "reason": "5-5 majors scramble: either works; 2♥ keeps a 2♠ escape."
     },
     "4pufut": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Double",
       "advisor": "5♦",
       "reason": "18 HCP after 4♥: Dbl (cards) or 5♦ both reasonable."
     },
     "4xj0wa": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3NT",
       "advisor": "3♦",
       "reason": "FSF is GF; 2NT with spade stopper correct; upstream note FIXME. Engine reads 2♠ as natural though."
     },
     "5futrl": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3NT",
       "advisor": "2♣",
       "reason": "17 HCP 3-card support: 2♣ then support is standard; upstream unsure."
     },
     "6ogbbn": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Double",
       "advisor": "Pass",
       "reason": "Diamond void argues 5♠ or pass, not a defensive double; judgment."
     },
     "6qpo7t": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♥",
       "advisor": "1♥",
       "reason": "Balancing jump = intermediate is expert practice, not in skill. 1♥ with 13 is fine."
     },
     "6uhuig": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "5♣",
       "reason": "Advisor competes with 5♣ (club fit) over their 4♥ — triage named 5♣ or Pass acceptable; saycbridge prefers Pass."
     },
     "6yhon9": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1NT",
       "advisor": "2♦",
       "reason": "15 HCP 1-4-5-3, can't reverse: 1NT (stiff A) vs 2♦ both least-lie."
     },
     "7eyq60": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♥",
       "advisor": "2♠",
       "reason": "Upstream note uncertain (\"?\"); 6-5 9 HCP: 2♠ invite or 4♥ both playable."
     },
     "7jgjqj": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1♦",
       "advisor": "Pass",
       "reason": "4-card AKQJ overcall is expert style; Pass legal SAYC (5+ suits)."
     },
     "7mac22": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "3♠",
       "reason": "NV 1st seat, AJT 7-card suit: 3♠ normal; upstream Pass (outside QJT) is style."
     },
     "7o9n9y": {
       "verdict": "UPSTREAM_WRONG",
+      "expected": "2NT",
       "advisor": "2♣",
       "reason": "Jacoby 2NT needs 4+ trumps; 3 hearts → 2♣ then strong support."
     },
     "7thiun": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "2♠",
       "reason": "Common agreement: pass with a doubleton after transfer is doubled. Not SAYC core."
     },
     "8vpnj3": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "Pass",
       "advisor": "4♠",
       "reason": "13 HCP 5332 with four queens: accept/decline hinges on honor quality."
     },
     "98f6lu": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♥",
       "advisor": "3♥",
       "reason": "Advisor shows the second major with a game-forcing 3♥ (triage: acceptable alternative); saycbridge jumps to 4♥."
     },
     "98v8qm": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♦",
       "advisor": "Pass",
       "reason": "Depends on 2♣'s meaning; vs natural 2♣ partner's X is penalty → pass. Upstream assumes stolen-bid."
     },
     "9cadw8": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3NT",
       "advisor": "3♠",
       "reason": "3♠ forcing fine; upstream 3NT dubious with 6 spades. Engine label \"Invitational\" is wrong (forcing)."
     },
     "9dt7x6": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "5NT",
       "advisor": "Pass",
       "reason": "1NT-4NT with 16: judgment. 5NT is not a SAYC reply; pass (or 6NT/5♥) acceptable."
     },
     "9mdilv": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3NT",
       "advisor": "4♠",
       "reason": "4-3 spade fit vs 3NT with stiff heart: judgment."
     },
     "a02crk": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♠",
       "advisor": "2♦",
       "reason": "Skill lists both: 12+ → cue-bid or jump to game. 4♠ with 5 spades is practical; 2♦ fine."
     },
     "ad33yg": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "Pass",
       "reason": "8 HCP Michaels at the 3-level over a weak two is aggressive; pass acceptable."
     },
     "aih7nx": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "3♠",
       "reason": "18 HCP + singleton ace + 4 trumps ≈ 21 support pts → jump raise per count; 2♠ conservative."
     },
     "akqo0i": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "Double",
       "reason": "Balancing 2NT vs X-then-NT with 19; upstream note itself questions 2NT."
     },
     "b0rdr1": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1NT",
       "advisor": "Double",
       "reason": "16 HCP > balancing 1NT range → Dbl then NT; upstream unsure."
     },
     "b6bywv": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "2♣",
       "reason": "Advisor bids Cappelletti 2♣ (one-suiter), the SAYC-defence call triage named correct; saycbridge prefers a natural 3♠ jump."
     },
     "bv25ed": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "Pass",
       "reason": "3rd-seat 5-card weak two is optional style; skill requires good 6-card suit."
     },
     "cx8ub8": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "3NT",
       "reason": "Stayman then 3♣ slam try is a book idea; 3NT with 14 and long clubs is sound."
     },
     "d77oam": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1♣",
       "advisor": "Pass",
       "reason": "3rd-seat light opening allowed but optional; engine can't see seat anyway."
     },
     "d7iwrv": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "Pass",
       "reason": "Meaning of 3♥ after 2NT ask unclear; playing 4-4 club fit at 3♣ is fine."
     },
     "eea4nk": {
       "verdict": "UPSTREAM_WRONG",
+      "expected": "Pass",
       "advisor": "4♥",
       "reason": "13 HCP + singleton + 2 aces ≈ 16 support pts: accept limit raise."
     },
     "fv2g0x": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♦",
       "advisor": "Pass",
       "reason": "Doubled in 1♠ with AKJ9; Pass or 2♦ fine. Label 'auction-passed-out' used deliberately (myBidWasDoubled)."
     },
     "gm4cgx": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1NT",
       "advisor": "2♣",
       "reason": "3-1-4-5: 1NT (stiff in partner's suit) vs 2♣ (5 cards) both flawed."
     },
     "gr3plt": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♦",
       "advisor": "2♣",
       "reason": "2♣ then pass partner's 2♦ relay plays diamonds; direct 3♦ is style."
     },
     "hnmem4": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "1♥",
       "reason": "KQT86 1-level overcall with 8 HCP is normal SAYC; upstream's pass (length in their suit) is a style choice."
     },
     "hrl4ft": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1NT",
       "advisor": "2♦",
       "reason": "2-4-3-4 7hcp: 1NT (balanced, no fit) and 2♦ preference (3-card) both standard."
     },
     "i06e6u": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "2♠",
       "reason": "11hcp + stiff in opener's 2nd suit: 3♠ invite (book) vs 4♠; both defensible."
     },
     "iaagjd": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "Double",
       "reason": "Skill: 2NT over weak two = 15-18; 20 HCP → X then NT is consistent. 2NT also common."
     },
     "indz8w": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "2♣",
       "reason": "Jacoby needs 4 trumps; temporizing 2♣ then game is SAYC; upstream unsure."
     },
     "iz9uz1": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "4♠",
       "reason": "18 + void: 4♠ ok; new-suit slam try better but judgment."
     },
     "j31fi3": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "2♠",
       "reason": "\"No void when preempting\" is textbook style, not a SAYC rule; engine could add it (knows lengths)."
     },
     "j6icqb": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "2♦",
       "advisor": "3NT",
       "reason": "3NT vs FSF hinges on diamond stopper (742); engine has no unbid-suit stopper info."
     },
     "jhsrp2": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "3♥",
       "reason": "Two singletons; which to show first is style."
     },
     "jobf8o": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "3NT",
       "reason": "Singleton is in opener's suit; 3NT and natural 3♥ both reasonable with Qxx diamonds."
     },
     "jol04a": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "2♥",
       "reason": "No major fit vs Michaels: 2♥ least evil; 2NT ask also possible."
     },
     "jow5it": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "5♦",
       "advisor": "3NT",
       "reason": "Direct 5♦ is crude; 3NT opposite 12-14 balanced is a normal practical choice."
     },
     "jwgqtd": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♣",
       "advisor": "4♦",
       "reason": "10 HCP + 5 trumps + singleton ≈ splinter values; singleton J unknowable."
     },
     "k5fs4t": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1♠",
       "advisor": "4♠",
       "reason": "8-card suit + void: 4th-seat 4♠ to make is fine; upstream bids 4♥ in 4th seat in nlzd3v."
     },
     "kzaw2f": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4NT",
       "advisor": "2NT",
       "reason": "Advisor bids Unusual 2NT planning to bid on (triage: correct); saycbridge prefers a direct 4NT for the strong minor two-suiter."
     },
     "lxg1o1": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♥",
       "advisor": "4♠",
       "reason": "Advisor bids 4♠ with 19 HCP and a 4-card fit (triage: correct game); saycbridge prefers a 2♥ cue-bid first. Both reach game."
     },
     "mcuy47": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "Pass",
       "reason": "Same as p4y9fr, 2nd seat."
     },
     "mp8g4c": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "1♠",
       "reason": "16 HCP + great suit + fit: jump shift borderline (skill: 17+ or great suit)."
     },
     "mqmmrv": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "2♥",
       "advisor": "3NT",
       "reason": "3NT vs exploratory 2♥ hinges on spade stopper (Qxx) in unbid suit; engine has no unbid-suit stopper info."
     },
     "muozjh": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "3♥",
       "reason": "2NT vs 3♥ both valid game tries."
     },
     "n1j0d2": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "3♦",
       "advisor": "2NT",
       "reason": "3NT vs FSF 3♦ hinges on diamond stopper (J85) in unbid suit; engine has no unbid-suit stopper info."
     },
     "n2iif7": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "1♠",
       "reason": "11 HCP vul, AK suit fits simple overcall (8-16); weak jump overcall is style."
     },
     "nbratr": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♠",
       "advisor": "4♠",
       "reason": "11 HCP + void after cuebid: 3♠ or 4♠ judgment."
     },
     "nkf9b2": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "4♥",
       "reason": "Advisor bids 4♥ game with 18 HCP + fit + singleton (triage: correct); saycbridge prefers a 2♠ cue-bid first."
     },
     "nsqkno": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♥",
       "advisor": "3♣",
       "reason": "13 HCP after 2/1: 2♥ vs 3♣; skill silent on 3-level new-suit strength."
     },
     "o92951": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "Pass",
       "advisor": "3NT",
       "reason": "17 = max accepts by ranges; upstream downgrades 4-3-3-3."
     },
     "oaw517": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♥",
       "advisor": "3♥",
       "reason": "9 HCP + 6-card hearts: invite (skill) vs game borderline."
     },
     "p210wm": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "Double",
       "reason": "19 balanced: 2NT descriptive, double also flexible (partner may be trapping)."
     },
     "p4y9fr": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "Pass",
       "reason": "Book allows 3♣ on good 6-card clubs (no weak 2♣); skill says 7-card. Optional engine tweak."
     },
     "ps69ui": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Pass",
       "advisor": "3♠",
       "reason": "Same hand, 2nd seat NV; 3♠ acceptable."
     },
     "pup742": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1♦",
       "advisor": "1♠",
       "reason": "Weak hand bypassing diamonds to show a major is common."
     },
     "qxzh6g": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♠",
       "advisor": "3♠",
       "reason": "15hcp + strong 6-card suit (17 TP): 2♠ or 3♠ both defensible."
     },
     "shuedr": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Double",
       "advisor": "2♠",
       "reason": "Singleton heart favors reopening double, but 2♠ with 6 spades is also standard."
     },
     "tdqeec": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "Pass",
       "reason": "Meaning of 1NT-overcaller's reopening double unclear; pull vs sit both arguable."
     },
     "v7cd3v": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♥",
       "advisor": "4♠",
       "reason": "Slam try opposite passed-hand raise is speculative; 4♠ fine."
     },
     "vomsoq": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♥",
       "advisor": "Double",
       "reason": "2♥ on AQJT9 is natural; engine's \"strength double\" reading of X over 1NT response is non-standard (usually takeout)."
     },
     "vrbggj": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♣",
       "advisor": "3NT",
       "reason": "14 HCP opposite 15-17 = no slam; 3NT standard (10-15). Upstream 2♣-then-3♣ is style."
     },
     "vzf0ct": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♥",
       "advisor": "Double",
       "reason": "20hcp club void: double (partner may pass for penalty) or 3♥; both reasonable."
     },
     "wnltv3": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "1NT",
       "advisor": "Pass",
       "reason": "Pass 1♠ (3-card), 1NT, or 2♠ all reasonable for passed hand."
     },
     "x7vboa": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "Redouble",
       "advisor": "2♦",
       "reason": "XX = strong clubs is a common agreement, not SAYC core; 2♦ acceptable."
     },
     "x8b411": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4♥",
       "advisor": "Pass",
       "reason": "Partner's competitive jump raise is preemptive; 4♥ hopeful; judgment."
     },
     "xc0nzw": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♣",
       "advisor": "Pass",
       "reason": "XX as transfer to clubs is non-SAYC; SAYC redouble = values, opener passes."
     },
     "xfackd": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "1NT",
       "reason": "21 HCP boundary of engine's 19-21 X-then-NT range; 2NT also reasonable."
     },
     "xfullo": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "2♣",
       "reason": "Advisor shows the second suit (2♣), one of the two calls triage accepted; saycbridge prefers 2NT."
     },
     "xjlfeb": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "Pass",
       "advisor": "2NT",
       "reason": "8hcp 4-3-3-3 with quacks: downgrade to pass is card-detail judgment; 2NT invite per skill."
     },
     "y7b8yc": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2NT",
       "advisor": "Pass",
       "reason": "16 opposite passed-hand 6-10 1NT: invite borderline; stiff Q in partner's suit."
     },
     "yi8sbv": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "2♦",
       "advisor": "1NT",
       "reason": "2♦ raise vs 1NT; upstream says 'possibly 1N'."
     },
     "ykfc5u": {
       "verdict": "NEEDS_CARD_DETAIL",
+      "expected": "2♥",
       "advisor": "1NT",
       "reason": "Whether K2 counts as a stopper is a user input; with \"yes\", 1NT 15-18 is right."
     },
     "yz3mb0": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "4NT",
       "advisor": "2NT",
       "reason": "Same hand over 1♠: Unusual 2NT then bid on is sound; saycbridge prefers 4NT."
     },
     "zrofev": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "Pass",
       "reason": "Same, 3rd seat; strongest case for the 6-card 3♣."
     },
     "zx7wd2": {
       "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♣",
       "advisor": "2♠",
       "reason": "Skill: 3♣ = forcing/slam-ish, 2♠ = minor transfer; ACBL booklet plays 3m invitational. Skill/booklet conflict."
     }

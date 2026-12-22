@@ -2,6 +2,7 @@ import { BID_ORDER, isRealBid } from "./bid-order";
 import {
   analyzeHand,
   calcTPWithFit,
+  hasVoid,
   longerMinor,
   longestSuitInfo,
   SUIT_NAMES,
@@ -687,7 +688,9 @@ export function getAfterOwnDouble(
     !leadDirecting &&
     hcp >= 19 &&
     partnerBid &&
-    /^[1-3][♥♠]$/.test(partnerBid)
+    /^[1-3][♥♠]$/.test(partnerBid) &&
+    // partner's bid in the suit I doubled is a cue-bid, not a natural major
+    suitFromBid(partnerBid) !== suitFromBid(doubledBid ?? opponentBid)
   ) {
     const pMaj = partnerBid.includes("♠") ? "spades" : "hearts";
     if (hand[pMaj] >= 4) {
@@ -727,21 +730,25 @@ export function getAfterOwnDouble(
     const cheapNTAOD = BID_ORDER.find(
       (b, i) => i > ntFloorIdx && b.endsWith("NT"),
     );
-    // 19-21 cheapest NT; 22-23 one jump; 24+ straight to 3NT.
+    // 19-21 cheapest NT; 22 one jump; 23+ straight to 3NT (saycbridge case jjtrvd:
+    // 23 HCP after 1♥-X-P-1♠-P bids 3NT).
     const ntRebidAOD =
       cheapNTAOD && hcp >= 23
         ? "3NT"
         : cheapNTAOD && hcp >= 22
           ? `${Math.min(parseInt(cheapNTAOD[0]) + 1, 3)}NT`
           : cheapNTAOD;
+    const ntRange = hcp >= 23 ? "23+" : hcp >= 22 ? "22" : "19-21";
     if (ntRebidAOD && parseInt(ntRebidAOD[0]) <= 3) {
       return {
         bid: ntRebidAOD,
         category: `The Promised NT Rebid (${hcp >= 22 ? "22+" : "19-21"} Balanced After Double)`,
-        reasoning: `Your double was the STRENGTH double — 19+ balanced, too strong for a direct NT overcall — and the plan was always to rebid notrump. Partner's ${partnerBid} was forced (0+ points), so raising it promises a fit you never showed. Bid ${ntRebidAOD}: 19-21 balanced with their suit stopped.`,
+        reasoning: `Your double was the STRENGTH double — 19+ balanced, too strong for a direct NT overcall — and the plan was always to rebid notrump. Partner's ${partnerBid} was forced (0+ points), so raising it promises a fit you never showed. Bid ${ntRebidAOD}: ${ntRange} balanced with their suit stopped.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner:
-          "19-21 balanced with a stopper — raise toward 3NT with ~6+ points.",
+          ntRebidAOD === "3NT"
+            ? `${ntRange} balanced with a stopper — game.`
+            : `${ntRange} balanced with a stopper — raise toward 3NT with ~${hcp >= 22 ? 3 : 6}+ points.`,
         expectedResponses: [
           { partnerBid: "Pass", meaning: "A true bust" },
           { partnerBid: "Raise / 3NT", meaning: "6+ points — game" },
@@ -979,12 +986,7 @@ export function getAfterOwnDouble(
     const stopper = hand.hasStopperInOpponentSuit === true;
     let bid: string | undefined;
     let why = "";
-    const hasVoidNeg = [
-      hand.spades,
-      hand.hearts,
-      hand.diamonds,
-      hand.clubs,
-    ].some((n) => n === 0);
+    const hasVoidNeg = hasVoid(hand);
     // Opener rebid THEIR OWN suit and I hold 4+ of it with game values and
     // a void: cue-bid their suit (game-forcing, slam interest).
     const oppSymNeg = (doubledBid ?? opponentBid)?.match(/[♠♥♦♣]$/)?.[0];
@@ -1510,8 +1512,7 @@ export function getRespondingToSuitAfterDouble(
   );
   // A new suit after the double is bid at the CHEAPEST level — a jump
   // shift here is preemptive in SAYC, never a way to show 9+ points.
-  const preferredBid = cheapestLegal ?? `2${longestSym}`;
-  const newSuitBid = preferredBid;
+  const newSuitBid = cheapestLegal ?? `2${longestSym}`;
   return {
     bid: newSuitBid,
     category: "Bid New Suit After Opponent's Double",

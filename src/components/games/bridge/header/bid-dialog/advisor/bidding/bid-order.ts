@@ -107,3 +107,27 @@ export function isRealBid(bid: string | undefined): bid is string {
     bid !== "Interpret response"
   );
 }
+
+/** The highest real bid among `bids` (Pass/Double/undefined ignored). */
+export function highestBid(
+  bids: readonly (string | undefined)[],
+): string | undefined {
+  return bids
+    .filter(isRealBid)
+    .reduce<string | undefined>(
+      (hi, b) =>
+        hi === undefined || BID_ORDER.indexOf(b) > BID_ORDER.indexOf(hi)
+          ? b
+          : hi,
+      undefined,
+    );
+}
+
+/** The cheapest bid in suit/strain `sym` above `floor` (any level if none). */
+export function cheapestBidAbove(
+  floor: string | undefined,
+  sym: string,
+): string | undefined {
+  const idx = floor ? BID_ORDER.indexOf(floor) : -1;
+  return BID_ORDER.find((b, i) => i > idx && b.endsWith(sym));
+}

@@ -770,7 +770,9 @@ function deriveSituationCore(
         return {
           situation: "grand-slam-force-response",
           vulnerability: vul,
-          agreedSuit: agreedSuit ?? myOpenSuit5,
+          // The suit both partners have bid; the opening suit only as a
+          // last resort.
+          agreedSuit: agreedSuit ?? deriveAgreedSuitBefore4NT() ?? myOpenSuit5,
         };
       }
       return { situation: "blackwood-kings-response", vulnerability: vul };
@@ -2358,6 +2360,10 @@ export function deriveSituation(
   };
   const pIdx = lastActionIdx(partner);
   const mIdx = lastActionIdx(myPosition);
+  const ntBalancing = (seat: BiddingPosition) => {
+    const i = flatSH.findIndex((e) => e.seat === seat && e.call === "1NT");
+    return i >= 0 && balancingAt(i);
+  };
   // Was my latest bid FOURTH-SUIT FORCING? (our side had bid three suits
   // and my bid named the fourth, below 3NT, with no opponent suit bids.)
   const iBidFourthSuit = (() => {
@@ -2385,6 +2391,8 @@ export function deriveSituation(
     ...(passedHand(partner) && { partnerIsPassedHand: true }),
     ...(pIdx >= 0 && balancingAt(pIdx) && { partnerActedBalancing: true }),
     ...(mIdx >= 0 && balancingAt(mIdx) && { myActionWasBalancing: true }),
+    ...(ntBalancing(partner) && { partnerNTWasBalancing: true }),
+    ...(ntBalancing(myPosition) && { myNTWasBalancing: true }),
     ...(iBidFourthSuit && { iBidFourthSuit: true }),
     ...(flatSH.some((e) => e.seat === partner && e.call === "Double") && {
       partnerHasDoubled: true,

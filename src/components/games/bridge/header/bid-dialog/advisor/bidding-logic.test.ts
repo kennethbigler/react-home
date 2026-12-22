@@ -774,12 +774,12 @@ describe("bidding-logic | responding-suit", () => {
     expect(rec.bid).toBe("1NT");
   });
 
-  it("11-12 balanced, no 4-card major over 1♣ → not 2NT (SAYC: 2NT = 13-15 GF)", () => {
+  it("11 balanced, no 4-card major over 1♣ → 1NT, not 2NT (SAYC: 2NT = 13-15 GF)", () => {
     const rec = getRecommendation(
       mkHand(11, 3, 3, 4, 3),
       ctx("responding-suit", { partnerBid: "1♣" }),
     );
-    expect(rec.bid).not.toBe("2NT");
+    expect(rec.bid).toBe("1NT");
   });
 
   it("11 TP with 4 spades over 1♣ → 1♠ (show major first)", () => {
@@ -9267,14 +9267,14 @@ describe("bidding-logic | responding-preempt — various branches", () => {
     expect(rec.category).toContain("16+ HCP");
   });
 
-  it("10 HCP, 5 hearts (preempt was 2♦) → no forcing new suit (needs ~14+)", () => {
+  it("10 HCP, 5 hearts (preempt was 2♦) → Pass, no forcing new suit (needs ~14+)", () => {
     // preemptLevel = 2 from partner's 2♦; 5 hearts ≠ diamonds → bid 2♥
     const rec = getRecommendation(
       mkHand(10, 1, 5, 1, 6),
       ctx("responding-preempt", { partnerBid: "2♦" }),
     );
     // A forcing new suit opposite a preempt needs ~14+; a 10-count misfit passes.
-    expect(rec.bid).not.toBe("2♥");
+    expect(rec.bid).toBe("Pass");
   });
 
   it("support (3+) for preempt + weak hand → raise preempt", () => {

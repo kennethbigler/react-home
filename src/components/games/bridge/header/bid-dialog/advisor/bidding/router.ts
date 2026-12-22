@@ -8,7 +8,7 @@ import {
   getResponseToSimpleOC,
   getResponseToUnusual2NT,
 } from "./advances";
-import { BID_ORDER, isRealBid } from "./bid-order";
+import { BID_ORDER, highestBid, isRealBid } from "./bid-order";
 import {
   getBlackwoodAceResponse,
   getBlackwoodFollowUp,
@@ -18,7 +18,6 @@ import {
   getGrandSlamForceResponse,
   getKingsFollowUp,
   getMinorTransferFollowUp,
-  getStaymanFollowUp,
   getTransferFollowUp,
 } from "./conventions";
 import {
@@ -28,17 +27,8 @@ import {
   getRespondingToSuitAfterDouble,
   getResponseTo1NTDoubled,
 } from "./double-rebids";
-import {
-  analyzeHand,
-  calcTPWithFit,
-  suitFromBid,
-  suitSymbol,
-} from "./hand-evaluation";
-import {
-  getRebidAfterNT,
-  getResponderNTRebid,
-  getStaymanOpenerRebid,
-} from "./nt-rebids";
+import { analyzeHand } from "./hand-evaluation";
+import { getRebidAfterNT, getResponderNTRebid } from "./nt-rebids";
 import {
   getJacoby2NTOpenerRebid,
   getRebidAfterSuit,
@@ -49,16 +39,11 @@ import {
   refineResponderRebid,
 } from "./second-turn-refinements";
 import { getOpeningBid } from "./openings";
-import {
-  getCappellettiAdvance,
-  getNegativeDouble,
-  getOvercall,
-} from "./overcalls";
+import { getCappellettiAdvance, getOvercall } from "./overcalls";
 import {
   getResponseTo3NTOpening,
   getResponseToOneNT,
   getResponseToPreempt,
-  getResponseToSuit,
   getResponseToTwoClub,
   getResponseToTwoClubInterference,
   getResponseToTwoNT,
@@ -71,6 +56,17 @@ import {
   getRespondToPartnerInvitation,
   getResponderRebid,
 } from "./second-turn-rebids";
+import { contextualFallback } from "./contextual-fallback";
+import {
+  advanceBalancingOvercall,
+  cappellettiDoubledOverride,
+  leadDirectingAdvance,
+  negativeDoubleInContext,
+  notrumpOpenerOverride,
+  respondToSuitOpening,
+  staymanOpenerRebidInContext,
+  staymanResponseInContext,
+} from "./situation-handlers";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
 
 // ─── Main Router ─────────────────────────────────────────────────────────────
@@ -94,86 +90,8 @@ function getRecommendationRaw(
     case "responding-3nt-opening":
       return getResponseTo3NTOpening(hand);
 
-    case "responding-suit": {
-      const pOpen = context.partnerBid ?? "1♠";
-      const pSuitRS = suitFromBid(pOpen);
-      const openingRS = /^1[♣♦♥♠]$/.test(pOpen);
-      const supportRS = pSuitRS ? hand[pSuitRS] : 0;
-      const shortRS = [
-        hand.spades,
-        hand.hearts,
-        hand.diamonds,
-        hand.clubs,
-      ].some((n) => n <= 1);
-      if (openingRS && pSuitRS) {
-        const isMajorRS = pSuitRS === "hearts" || pSuitRS === "spades";
-        // Passed hand with 3+ support and limit values: the jump raise is
-        // the top call (a new suit would not be forcing).
-        if (
-          context.iAmPassedHand &&
-          isMajorRS &&
-          supportRS >= 3 &&
-          calcTPWithFit(hand) >= 10 &&
-          hand.hcp >= 9
-        ) {
-          return {
-            bid: `3${pOpen[1]}`,
-            category: "Passed-Hand Limit Raise",
-            reasoning: `As a passed hand you can't make a forcing bid, so show your ${supportRS}-card ${pSuitRS} support and limit-raise values (${hand.hcp} HCP plus shortness) directly: 3${pOpen[1]}.`,
-            handAnalysis: analyzeHand(hand),
-            whatYourBidTellsPartner: `Limit raise (10-12) — passed hand.`,
-            expectedResponses: [],
-            confidence: "medium",
-          };
-        }
-        // 19+ with a 5-card suit: a strong JUMP SHIFT.
-        const jsSuit = (
-          ["spades", "hearts", "diamonds", "clubs"] as const
-        ).find((n) => n !== pSuitRS && hand[n] >= 5);
-        if (!context.iAmPassedHand && hand.hcp >= 19 && jsSuit) {
-          const cheap = BID_ORDER.find(
-            (b, i) =>
-              i > BID_ORDER.indexOf(pOpen) && b.endsWith(suitSymbol(jsSuit)),
-          )!;
-          const js = `${parseInt(cheap[0]) + 1}${cheap.slice(1)}`;
-          return {
-            bid: js,
-            category: "Strong Jump Shift (19+)",
-            reasoning: `With ${hand.hcp} HCP and ${hand[jsSuit]} ${jsSuit}, slam is in view: jump shift to ${js} — game-forcing with slam interest.`,
-            handAnalysis: analyzeHand(hand),
-            whatYourBidTellsPartner: `19+ HCP, 5+ ${jsSuit} — game forcing, slam interest.`,
-            expectedResponses: [],
-            confidence: "medium",
-          };
-        }
-        // Game values with a long fit for partner's MINOR, shortness and no
-        // 4-card major: bid the minor game.
-        if (
-          !isMajorRS &&
-          supportRS >= 5 &&
-          hand.hcp >= 13 &&
-          hand.hcp <= 15 &&
-          shortRS &&
-          hand.hearts < 4 &&
-          hand.spades < 4 &&
-          // with a 5-card side suit, show it first (game-forcing new suit)
-          !(["spades", "hearts", "diamonds", "clubs"] as const).some(
-            (n) => n !== pSuitRS && hand[n] >= 5,
-          )
-        ) {
-          return {
-            bid: `5${pOpen[1]}`,
-            category: "Raise the Minor to Game (Long Fit, Shortness)",
-            reasoning: `With ${supportRS} ${pSuitRS}, ${hand.hcp} HCP, shortness and no 4-card major, bid game in partner's minor: 5${pOpen[1]}. A 2NT response would promise a balanced hand.`,
-            handAnalysis: analyzeHand(hand),
-            whatYourBidTellsPartner: `Game values, long ${pSuitRS} fit, shortness.`,
-            expectedResponses: [],
-            confidence: "medium",
-          };
-        }
-      }
-      return getResponseToSuit(hand, pOpen);
-    }
+    case "responding-suit":
+      return respondToSuitOpening(hand, context);
 
     case "responding-2c":
       return isRealBid(context.rhoBid)
@@ -181,9 +99,7 @@ function getRecommendationRaw(
         : getResponseToTwoClub(hand);
 
     case "responding-weak2": {
-      const w2Interference = [context.lhoBid, context.rhoBid]
-        .filter((b): b is string => isRealBid(b))
-        .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+      const w2Interference = highestBid([context.lhoBid, context.rhoBid]);
       const w2Contested =
         isRealBid(context.rhoBid) ||
         isRealBid(context.lhoBid) ||
@@ -198,9 +114,7 @@ function getRecommendationRaw(
     }
 
     case "responding-preempt": {
-      const preemptInterference = [context.lhoBid, context.rhoBid]
-        .filter((b): b is string => isRealBid(b))
-        .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+      const preemptInterference = highestBid([context.lhoBid, context.rhoBid]);
       return getResponseToPreempt(
         hand,
         context.partnerBid ?? "3♥",
@@ -219,83 +133,8 @@ function getRecommendationRaw(
         context.auctionOpeningBid,
       );
 
-    case "negative-double": {
-      const openND = context.myPreviousBid ?? "1♣";
-      const ocND = context.rhoBid ?? "1♠";
-      const rec = getNegativeDouble(hand, openND, ocND, vul);
-      const openSuitND = suitFromBid(openND);
-      const ocLevel = parseInt(ocND[0]) || 1;
-      const unbidMajors = (["hearts", "spades"] as const).filter(
-        (m) => m !== openSuitND && m !== suitFromBid(ocND),
-      );
-      const fourMajor = unbidMajors.find((m) => hand[m] >= 4);
-      // Passed hand with 3+ support for partner's MAJOR and limit-raise
-      // values: jump-raise now (a new suit is not forcing from a passed hand).
-      if (
-        context.iAmPassedHand &&
-        openSuitND &&
-        (openSuitND === "hearts" || openSuitND === "spades") &&
-        hand[openSuitND] >= 3 &&
-        hand.hcp >= 10 &&
-        hand.hcp <= 12
-      ) {
-        const jump = BID_ORDER.find(
-          (b, i) => i > BID_ORDER.indexOf(ocND) && b.endsWith(openND.slice(1)),
-        );
-        const jumpBid = jump
-          ? `${parseInt(jump[0]) + 1}${jump.slice(1)}`
-          : undefined;
-        if (jumpBid && parseInt(jumpBid[0]) <= 3) {
-          return {
-            bid: jumpBid,
-            category: "Passed-Hand Limit Raise in Competition",
-            reasoning: `You are a passed hand, so a new suit would not be forcing. With ${hand[openSuitND]}-card ${openSuitND} support and ${hand.hcp} HCP, show the limit raise now: ${jumpBid}.`,
-            handAnalysis: analyzeHand(hand),
-            whatYourBidTellsPartner: `Limit raise (10-12) with ${openSuitND} support — passed hand.`,
-            expectedResponses: [],
-            confidence: "medium",
-          };
-        }
-      }
-      // A negative double over a JUMP overcall (or at the 3-level) needs
-      // about 8+; with less, pass.
-      const ocWasJump =
-        ocLevel === 2 &&
-        !ocND.endsWith("NT") &&
-        BID_ORDER.indexOf(`1${ocND.slice(1)}`) > BID_ORDER.indexOf(openND);
-      if (rec.bid === "Double" && (ocWasJump || ocLevel >= 3) && hand.hcp < 8) {
-        return {
-          bid: "Pass",
-          category: "Pass (Too Weak to Double Their Jump Overcall)",
-          reasoning: `Over their jump overcall a negative double pushes partner to the 3-level, so it needs about 8+ points. With ${hand.hcp} HCP, pass — partner can still reopen.`,
-          handAnalysis: analyzeHand(hand),
-          whatYourBidTellsPartner: "Weak — nothing to say at this level.",
-          expectedResponses: [],
-          confidence: "medium",
-        };
-      }
-      // With an unbid 4-card major and under 10 HCP, the negative double is
-      // the descriptive call — a cue-bid raise of partner's MINOR shows 10+.
-      if (
-        /Cuebid Raise/.test(rec.category) &&
-        fourMajor &&
-        hand.hcp >= 8 &&
-        hand.hcp < 10 &&
-        openSuitND &&
-        (openSuitND === "clubs" || openSuitND === "diamonds")
-      ) {
-        return {
-          bid: "Double",
-          category: "Negative Double (4-Card Major, Under 10)",
-          reasoning: `With ${hand.hcp} HCP and 4 ${fourMajor}, make a negative double — it shows the unbid major. A cue-bid raise of partner's ${openSuitND} would promise 10+.`,
-          handAnalysis: analyzeHand(hand),
-          whatYourBidTellsPartner: `4+ ${fourMajor}, about 8-9 points.`,
-          expectedResponses: [],
-          confidence: "medium",
-        };
-      }
-      return rec;
-    }
+    case "negative-double":
+      return negativeDoubleInContext(hand, context, vul);
 
     case "responding-to-simple-oc": {
       const advanceOC = (h: Hand) =>
@@ -312,9 +151,7 @@ function getRecommendationRaw(
     }
 
     case "responding-to-jump-oc": {
-      const jumpOCInterference = [context.lhoBid, context.rhoBid]
-        .filter((b): b is string => isRealBid(b))
-        .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+      const jumpOCInterference = highestBid([context.lhoBid, context.rhoBid]);
       return getResponseToJumpOC(
         hand,
         context.partnerBid ?? "2♠",
@@ -323,6 +160,8 @@ function getRecommendationRaw(
     }
 
     case "responding-to-double": {
+      const leadDirecting = leadDirectingAdvance(hand, context);
+      if (leadDirecting) return leadDirecting;
       // Partner's balancing takeout double of a 1-level opening may be light:
       // advance as if holding ~2 HCP fewer — no jumps on borrowed values.
       const balancedOverOneLevel =
@@ -347,9 +186,7 @@ function getRecommendationRaw(
       }
       // The floor an advance must clear is the opponents' HIGHEST bid — the
       // doubled bid may be LHO's (e.g. their raise), not RHO's older call.
-      const rtdFloor = [context.lhoBid, context.rhoBid]
-        .filter((b): b is string => isRealBid(b))
-        .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+      const rtdFloor = highestBid([context.lhoBid, context.rhoBid]);
       return getResponseToDouble(
         hand,
         rtdFloor ?? context.rhoBid ?? "1♠",
@@ -370,9 +207,10 @@ function getRecommendationRaw(
     }
 
     case "responding-to-preempt-oc": {
-      const preemptOCInterference = [context.lhoBid, context.rhoBid]
-        .filter((b): b is string => isRealBid(b))
-        .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+      const preemptOCInterference = highestBid([
+        context.lhoBid,
+        context.rhoBid,
+      ]);
       return getResponseToPreemptOC(
         hand,
         context.partnerBid ?? "3♠",
@@ -415,23 +253,9 @@ function getRecommendationRaw(
       );
 
     case "rebid-after-nt": {
-      // Partner's 5NT over my NT opening (no 4NT first): quantitative —
-      // "pick a slam". Accept with 6NT.
-      if (context.partnerBid === "5NT") {
-        return {
-          bid: "6NT",
-          category: "Accept Partner's 5NT Slam Invitation",
-          reasoning:
-            "Partner's 5NT after your notrump opening (with no 4NT first) invites slam — 6NT at least, 7NT if you are maximum and partner is too. Bid 6NT.",
-          handAnalysis: analyzeHand(hand),
-          whatYourBidTellsPartner: "Accepting the small slam.",
-          expectedResponses: [],
-          confidence: "medium",
-        };
-      }
-      const ntInterference = [context.lhoBid, context.rhoBid]
-        .filter((b): b is string => isRealBid(b))
-        .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+      const ntOverride = notrumpOpenerOverride(hand, context);
+      if (ntOverride) return ntOverride;
+      const ntInterference = highestBid([context.lhoBid, context.rhoBid]);
       return getRebidAfterNT(
         hand,
         context.partnerBid ?? "Pass",
@@ -461,15 +285,7 @@ function getRecommendationRaw(
     case "rebid-after-suit": {
       // The binding interference floor is the opponents' HIGHEST bid (so a
       // rebid clears it).  Passed through so level math isn't blind to it.
-      const oppBids = [context.lhoBid, context.rhoBid].filter(
-        (b): b is string => isRealBid(b),
-      );
-      const interferenceBid =
-        oppBids.length > 0
-          ? oppBids.sort(
-              (a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a),
-            )[0]
-          : undefined;
+      const interferenceBid = highestBid([context.lhoBid, context.rhoBid]);
       return refineOpenerRebid(
         hand,
         context,
@@ -507,27 +323,9 @@ function getRecommendationRaw(
     }
 
     case "auction-passed-out":
-      // My Cappelletti 2♣ (one-suiter) was doubled and passed back: I must
-      // name my real suit — 2♣ doubled is not where we want to play.
-      if (
-        context.myBidWasDoubled &&
-        context.myPreviousBid === "2♣" &&
-        context.auctionOpeningBid === "1NT" &&
-        hand.clubs < 6
-      ) {
-        const realSuit = [...(["spades", "hearts", "diamonds"] as const)].sort(
-          (a, b) => hand[b] - hand[a],
-        )[0];
-        const bid = `2${suitSymbol(realSuit)}`;
-        return {
-          bid,
-          category: "Name Your Real Suit (Cappelletti 2♣ Doubled)",
-          reasoning: `Your 2♣ was Cappelletti (a one-suiter, not clubs). It was doubled and passed back to you, so name your real suit: ${bid}.`,
-          handAnalysis: analyzeHand(hand),
-          whatYourBidTellsPartner: `My one-suiter is ${realSuit}.`,
-          expectedResponses: [],
-          confidence: "high",
-        };
+      {
+        const override = cappellettiDoubledOverride(hand, context);
+        if (override) return override;
       }
       if (context.myBidWasDoubled) {
         // A double of a LOW-LEVEL suit bid in the pass-out seat is TAKEOUT —
@@ -632,9 +430,7 @@ function getRecommendationRaw(
       );
 
     case "rebid-after-negative-double": {
-      const ndFloor = [context.lhoBid, context.rhoBid]
-        .filter((b): b is string => isRealBid(b))
-        .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+      const ndFloor = highestBid([context.lhoBid, context.rhoBid]);
       return getRebidAfterNegativeDouble(
         hand,
         context.myFirstBid ?? context.myPreviousBid ?? "1♣",
@@ -663,9 +459,7 @@ function getRecommendationRaw(
       // The pressure point is the HIGHER of the two opponents' bids — the
       // advice refers to where the opponents now stand, not merely to RHO's
       // earlier overcall.
-      const oppHighAOD = [context.rhoBid, context.lhoBid]
-        .filter((b): b is string => isRealBid(b))
-        .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+      const oppHighAOD = highestBid([context.rhoBid, context.lhoBid]);
       return getAfterOwnDouble(
         hand,
         context.partnerBid,
@@ -684,38 +478,10 @@ function getRecommendationRaw(
     }
 
     case "stayman-response":
-      return getStaymanFollowUp(
-        hand,
-        context.partnerBid ?? "2♦",
-        context.partnerContinuation,
-        context.partnerFirstBid === "2NT",
-      );
+      return staymanResponseInContext(hand, context);
 
     case "stayman-opener-rebid":
-      // After Stayman, responder's NEW minor at the 3-level is natural and
-      // forcing: with no fit, bid 3NT.
-      if (
-        (context.partnerBid === "3♣" || context.partnerBid === "3♦") &&
-        context.myFirstBid === "1NT" &&
-        hand[suitFromBid(context.partnerBid)!] < 4
-      ) {
-        return {
-          bid: "3NT",
-          category: "3NT Over Responder's Natural Minor (After Stayman)",
-          reasoning: `Partner's ${context.partnerBid} after Stayman is natural and forcing (a minor-suit hand with game interest). Without a fit for it, bid 3NT.`,
-          handAnalysis: analyzeHand(hand),
-          whatYourBidTellsPartner: "No fit for your minor — 3NT.",
-          expectedResponses: [],
-          confidence: "medium",
-        };
-      }
-      return getStaymanOpenerRebid(
-        hand,
-        context.myPreviousBid ?? "2♦",
-        context.partnerBid ?? "2NT",
-        context.wasTransferCompletion ?? false,
-        context.partnerHasNothingNew ?? false,
-      );
+      return staymanOpenerRebidInContext(hand, context);
 
     case "transfer-response":
       return getTransferFollowUp(
@@ -854,299 +620,6 @@ function cleanPass(
     expectedResponses: [],
     confidence: "low",
   };
-}
-
-/**
- * Partner's overcall came in the BALANCING seat, "borrowing" about a king
- * from my hand: raise on 3+ trumps at the simple level with up to 12 HCP,
- * jump-raise (invitational) with 13-15 and 4 trumps; other advances are
- * unchanged (a hand that passed with real values was "trapped").
- */
-function advanceBalancingOvercall(
-  hand: Hand,
-  context: AuctionContext,
-  advanceOC: (h: Hand) => BidRecommendation,
-): BidRecommendation {
-  const pBid = context.partnerBid ?? "";
-  const pSuit = suitFromBid(pBid);
-  if (pSuit && /^[12]/.test(pBid) && hand[pSuit] >= 3 && hand.hcp >= 6) {
-    const cheap = BID_ORDER.find(
-      (b, i) => i > BID_ORDER.indexOf(pBid) && b.endsWith(pBid.slice(1)),
-    )!;
-    const jump = `${parseInt(cheap[0]) + 1}${pBid.slice(1)}`;
-    const bid =
-      hand.hcp >= 13 && hand[pSuit] >= 4 && parseInt(jump[0]) <= 3
-        ? jump
-        : hand.hcp <= 12
-          ? cheap
-          : undefined;
-    if (bid) {
-      return {
-        bid,
-        category:
-          bid === cheap
-            ? "Raise Partner's Balancing Overcall"
-            : "Invitational Raise of Partner's Balancing Overcall",
-        reasoning: `Partner overcalled in the BALANCING seat, so they may be about a king light — and they already counted on some of your values. With ${hand.hcp} HCP and ${hand[pSuit]} ${pSuit}, ${bid === cheap ? `a simple raise to ${bid} is enough` : `jump to ${bid} to invite game`}.`,
-        handAnalysis: analyzeHand(hand),
-        whatYourBidTellsPartner: `${hand[pSuit]}+ ${pSuit} support.`,
-        expectedResponses: [],
-        confidence: "medium",
-      };
-    }
-  }
-  return advanceOC(hand);
-}
-
-/**
- * Auction-aware replacements for the generic "intended bid no longer
- * available" pass, for spots where the right call is knowable:
- *  - partner has placed the contract at the 6/7 level → pass;
- *  - partner raised my opened suit and the opponents outbid us → compete per
- *    the Law of Total Tricks, else pass;
- *  - partner has said nothing since my last bid → my hand is described, pass;
- *  - transfer completion / super-accept / reverse-strength new suit spots;
- *  - a weak hand jumped over by the opponents → pass.
- */
-function contextualFallback(
-  hand: Hand,
-  context: AuctionContext,
-  floor: string,
-  intended: string[],
-): BidRecommendation | undefined {
-  const { partnerBid } = context;
-  const analysis = analyzeHand(hand);
-  const floorIdx = BID_ORDER.indexOf(floor);
-  const cheapestIn = (sym: string) =>
-    BID_ORDER.find((b, i) => i > floorIdx && b.endsWith(sym));
-  const want = intended[0];
-
-  // Partner super-accepted my transfer (3 of my major): any invitational
-  // hand now has game.
-  if (
-    context.situation === "transfer-response" &&
-    isRealBid(partnerBid) &&
-    /^3[♥♠]$/.test(partnerBid) &&
-    hand.hcp >= 7 &&
-    floorIdx < BID_ORDER.indexOf(`4${partnerBid[1]}`)
-  ) {
-    const game = `4${partnerBid[1]}`;
-    return {
-      bid: game,
-      category: "Accept the Super-Accept (Bid Game)",
-      reasoning: `Partner jumped to ${partnerBid} — a SUPER-ACCEPT showing a maximum 1NT (17) with 4-card support. Your invitational hand now has enough for game: bid ${game}.`,
-      handAnalysis: analysis,
-      whatYourBidTellsPartner: "Enough to accept your maximum — game.",
-      expectedResponses: [],
-      confidence: "high",
-    };
-  }
-
-  // My transfer completion was blocked by interference: complete at the
-  // 3-level only with 4+ support, else pass (partner can still bid).
-  const myNTOpening = context.myFirstBid ?? context.myPreviousBid;
-  if (
-    context.situation === "rebid-after-nt" &&
-    myNTOpening === "1NT" &&
-    want &&
-    /^2[♥♠]$/.test(want)
-  ) {
-    const suit = suitFromBid(want)!;
-    const next = cheapestIn(want[1]);
-    if (hand[suit] >= 4 && next && Number(next[0]) <= 3) {
-      return {
-        bid: next,
-        category: "Complete the Transfer Over Interference (4-Card Support)",
-        reasoning: `The opponents' ${floor} took away the simple transfer completion (${want}). With 4+ ${suit} you still want to show the fit: bid ${next}.`,
-        handAnalysis: analysis,
-        whatYourBidTellsPartner: `4+ ${suit} — a real fit despite the interference.`,
-        expectedResponses: [],
-        confidence: "medium",
-      };
-    }
-    return {
-      bid: "Pass",
-      category: "Pass — Transfer Blocked, No Extra Support",
-      reasoning: `The opponents' ${floor} took away the transfer completion (${want}). With fewer than 4 ${suit}, pass: partner knows you hold at least 2, and can still bid ${suit} or double.`,
-      handAnalysis: analysis,
-      whatYourBidTellsPartner: `No 4-card ${suit} support.`,
-      expectedResponses: [],
-      confidence: "medium",
-    };
-  }
-
-  // My Stayman denial (2♦/3♦) was blocked by interference: pass denies a
-  // major just as well, and partner can still act.
-  if (
-    context.situation === "rebid-after-nt" &&
-    ((myNTOpening === "1NT" && want === "2♦") ||
-      (myNTOpening === "2NT" && want === "3♦"))
-  ) {
-    return {
-      bid: "Pass",
-      category: "Pass — Stayman Interrupted, No 4-Card Major",
-      reasoning: `Partner asked with Stayman, but the opponents' ${floor} took away your ${want} denial. With no 4-card major, pass — that still says "no major". Partner can double, bid notrump with a stopper, or bid on.`,
-      handAnalysis: analysis,
-      whatYourBidTellsPartner: "No 4-card major.",
-      expectedResponses: [],
-      confidence: "medium",
-    };
-  }
-
-  // Opener's new suit lifted out of the 1-level by interference: with
-  // reverse values (17+) bid it at the 2-level anyway.
-  if (
-    context.situation === "rebid-after-suit" &&
-    want &&
-    /^1[♥♠]$/.test(want) &&
-    hand.hcp >= 17
-  ) {
-    const next = cheapestIn(want[1]);
-    if (next && Number(next[0]) <= 2) {
-      return {
-        bid: next,
-        category: "New Suit Over Interference (17+, Reverse Values)",
-        reasoning: `The opponents' ${floor} took away ${want}. With ${hand.hcp} HCP you have reverse values, so show the suit at the 2-level anyway: ${next}. Forcing one round.`,
-        handAnalysis: analysis,
-        whatYourBidTellsPartner: `17+ HCP with 4+ ${suitFromBid(want)}. Forcing.`,
-        expectedResponses: [],
-        confidence: "medium",
-      };
-    }
-  }
-
-  const outbidPass = (reasoning: string): BidRecommendation => ({
-    bid: "Pass",
-    category: "Pass (Outbid by the Opponents)",
-    reasoning,
-    handAnalysis: analysis,
-    whatYourBidTellsPartner: "Not enough to compete at this level.",
-    expectedResponses: [],
-    confidence: "medium",
-  });
-  // Partner has already bid GAME (or more) and that bid is the floor: the
-  // contract is placed — pass rather than "correct" a partscore plan.
-  const isGameOrMore = (b: string) =>
-    /^[67]/.test(b) ||
-    (b[0] === "3" && b.endsWith("NT")) ||
-    (b[0] === "4" && (/[♥♠]$/.test(b) || b.endsWith("NT"))) ||
-    b[0] === "5";
-  const generalPass = (): BidRecommendation | undefined => {
-    if (
-      isRealBid(partnerBid) &&
-      partnerBid === floor &&
-      isGameOrMore(partnerBid)
-    ) {
-      return {
-        bid: "Pass",
-        category: "Pass (Partner Placed the Contract)",
-        reasoning: `Partner has bid ${partnerBid} — a game (or higher) bid made knowing what your earlier bids showed. Partner has placed the contract: pass.`,
-        handAnalysis: analysis,
-        whatYourBidTellsPartner: `Accepting ${partnerBid}.`,
-        expectedResponses: [],
-        confidence: "high",
-      };
-    }
-    // The OPPONENTS outbid a partscore I meant to bid: competing higher would
-    // promise extra length or strength the hand does not have.
-    const oppSetFloor = floor !== partnerBid && floor !== context.myPreviousBid;
-    if (oppSetFloor && want && isRealBid(want) && !isGameOrMore(want)) {
-      return outbidPass(
-        `You planned a partscore (${intended.join("/")}), but the opponents have bid ${floor}. Bidding higher now would promise extra length or strength you have not got — pass. Partner, who knows your hand, can still double or bid on.`,
-      );
-    }
-    if (oppSetFloor && want && isRealBid(want) && isGameOrMore(floor)) {
-      return outbidPass(
-        `You wanted ${intended.join("/")}, but the opponents have bid game (${floor}). Going higher would be a sacrifice decision — and your earlier bids already told partner your hand. Pass; partner can double them or bid on.`,
-      );
-    }
-    return undefined;
-  };
-  const rebidSituations = [
-    "rebid-after-suit",
-    "rebid-after-nt",
-    "responder-rebid",
-  ];
-  if (!rebidSituations.includes(context.situation)) {
-    const general = generalPass();
-    if (general) return general;
-    // A weak hand whose natural call was jumped over: pass is right.
-    return hand.hcp <= 9
-      ? outbidPass(
-          `The opponents have bid up to ${floor}, past the call you wanted (${intended.join("/")}). With ${hand.hcp} HCP you are not strong enough to bid at this level — pass. Partner can still act.`,
-        )
-      : undefined;
-  }
-  if (context.situation === "responder-rebid" && hand.hcp <= 9) {
-    return outbidPass(
-      `The opponents' ${floor} took away the call you wanted (${intended.join("/")}). With only ${hand.hcp} HCP — and the interference releasing you from partner's forcing bid — pass. Partner can still act.`,
-    );
-  }
-  if (isRealBid(partnerBid) && Number(partnerBid[0]) >= 6) {
-    return {
-      bid: "Pass",
-      category: "Pass (Partner Placed the Slam)",
-      reasoning: `Partner has bid ${partnerBid} — a slam that places the final contract. Partner is the captain here: pass.`,
-      handAnalysis: analysis,
-      whatYourBidTellsPartner: "Accepting your slam.",
-      expectedResponses: [],
-      confidence: "high",
-    };
-  }
-  const opening = context.myFirstBid ?? context.myPreviousBid;
-  const mySuit = suitFromBid(opening);
-  if (
-    context.situation === "rebid-after-suit" &&
-    mySuit &&
-    isRealBid(partnerBid) &&
-    suitFromBid(partnerBid) === mySuit
-  ) {
-    const isMajor = mySuit === "hearts" || mySuit === "spades";
-    const total = hand[mySuit] + (isMajor ? 3 : 4);
-    const lawLevel = total - 6;
-    const sym = opening!.slice(1);
-    const next = BID_ORDER.find(
-      (b, i) => i > BID_ORDER.indexOf(floor) && b.endsWith(sym),
-    );
-    const nextLevel = next ? Number(next[0]) : 8;
-    if (next && nextLevel <= Math.min(lawLevel, 4)) {
-      return {
-        bid: next,
-        category: "Competitive Rebid (Law of Total Tricks)",
-        reasoning: `Partner raised your ${mySuit}, and the opponents have competed to ${floor}. With ${hand[mySuit]} ${mySuit} opposite partner's ${isMajor ? "3" : "4"}+ your side holds about ${total} trumps — the Law of Total Tricks says you can safely compete to the ${lawLevel}-level. Bid ${next}: this is competitive, not a game try.`,
-        handAnalysis: analysis,
-        whatYourBidTellsPartner: `Extra ${mySuit} length — competing, not inviting. Pass unless you have a clear extra.`,
-        expectedResponses: [],
-        confidence: "medium",
-      };
-    }
-    return {
-      bid: "Pass",
-      category: "Pass (Opponents Outbid Our Fit)",
-      reasoning: `Partner raised your ${mySuit}, but the opponents have competed to ${floor}. ${nextLevel <= lawLevel ? `Bidding ${next ?? "on"} above game level would be a sacrifice, and partner's raise was limited — leave that decision to partner.` : `With about ${total} combined trumps the Law of Total Tricks says stop at the ${lawLevel}-level — bidding on is not safe.`} Pass (partner can still double with a good defensive hand).`,
-      handAnalysis: analysis,
-      whatYourBidTellsPartner: "No extra length to compete further.",
-      expectedResponses: [],
-      confidence: "medium",
-    };
-  }
-  const mine = context.myPreviousBid;
-  if (
-    isRealBid(mine) &&
-    (!isRealBid(partnerBid) ||
-      BID_ORDER.indexOf(mine) > BID_ORDER.indexOf(partnerBid))
-  ) {
-    return {
-      bid: "Pass",
-      category: "Pass (Hand Already Described)",
-      reasoning: `Your ${mine} already described your hand, and partner has added nothing since. The opponents' ${floor} does not change that — bidding again would count the same values twice. Pass; partner can still act.`,
-      handAnalysis: analysis,
-      whatYourBidTellsPartner: `Nothing beyond my ${mine}.`,
-      expectedResponses: [],
-      confidence: "medium",
-    };
-  }
-  return generalPass();
 }
 
 /**

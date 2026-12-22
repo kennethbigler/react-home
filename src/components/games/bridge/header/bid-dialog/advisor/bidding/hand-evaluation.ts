@@ -6,6 +6,18 @@ export const SUIT_NAMES = ["spades", "hearts", "diamonds", "clubs"] as const;
 
 export type SuitName = (typeof SUIT_NAMES)[number];
 
+/** Suit rank, clubs lowest — keyed by suit name and by suit symbol. */
+export const SUIT_RANK: Readonly<Record<string, number>> = {
+  clubs: 1,
+  diamonds: 2,
+  hearts: 3,
+  spades: 4,
+  "♣": 1,
+  "♦": 2,
+  "♥": 3,
+  "♠": 4,
+};
+
 /** Spades → hearts → diamonds → clubs, with each suit's length from `hand`. */
 export function suitDescriptors(
   hand: Hand,

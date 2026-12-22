@@ -5,7 +5,7 @@
  * narrow the ranges; every call also carries its tooltip meaning.
  */
 import { getBidMeaning } from "./bid-meaning";
-import { BID_ORDER, isRealBid } from "./bid-order";
+import { cheapestBidAbove, isRealBid } from "./bid-order";
 import { getRelatives } from "./positions";
 import type { AuctionState, BiddingPosition } from "./types";
 
@@ -25,6 +25,12 @@ export interface SeatKnowledge {
 }
 
 const SUITS: SuitSym[] = ["♠", "♥", "♦", "♣"];
+/** The most HCP one hand can hold — an hcpMax of 37 means "no upper limit". */
+export const MAX_HCP = 37;
+
+/** True once the auction has narrowed this seat's HCP range at all. */
+export const hcpNarrowed = (k: SeatKnowledge) =>
+  k.hcpMin > 0 || k.hcpMax < MAX_HCP;
 const suitOf = (bid: string) => bid.slice(1) as SuitSym;
 const levelOf = (bid: string) => Number(bid[0]);
 const isSuitBid = (b: string) => /^[1-7][♠♥♦♣]$/.test(b);
@@ -49,12 +55,6 @@ function flatten(state: AuctionState): Flat[] {
   return out;
 }
 
-/** Cheapest legal bid in `sym` above `floor`. */
-function cheapestAbove(floor: string | undefined, sym: string): string {
-  const idx = floor ? BID_ORDER.indexOf(floor) : -1;
-  return BID_ORDER.find((b, i) => i > idx && b.endsWith(sym)) ?? "";
-}
-
 export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
   const me = state.myPosition;
   const rel = getRelatives(me);
@@ -67,7 +67,7 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
       seat: s,
       relationship: relOf(s),
       hcpMin: 0,
-      hcpMax: 37,
+      hcpMax: MAX_HCP,
       minLength: {},
       maxLength: {},
       balanced: false,
@@ -134,12 +134,15 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
         narrow(k, 20, 21);
         k.balanced = true;
       } else if (call === "2♣") {
-        narrow(k, 22, 37);
+        // 22+ balanced, or 22+ total points: an unbalanced hand can have as
+        // few as ~18 HCP (a rare 9-card-suit hand even fewer).
+        narrow(k, 18, MAX_HCP);
       } else if (/^1[♣♦]$/.test(call)) {
-        narrow(k, 12, 21);
+        // 12-21 total points; the Rule of 20 opens shapely hands from 10 HCP.
+        narrow(k, 10, 21);
         promise(k, suitOf(call), 3);
       } else if (/^1[♥♠]$/.test(call)) {
-        narrow(k, 12, 21);
+        narrow(k, 10, 21);
         promise(k, suitOf(call), 5);
       } else if (/^2[♦♥♠]$/.test(call)) {
         narrow(k, 5, 11);
@@ -185,23 +188,30 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
       if (!isSuitBid(call)) return;
       const sym = suitOf(call);
       if (sym === openSym) {
-        // A simple raise means 6-10 even in competition; a jump raise is a
-        // limit raise only when uncontested (preemptive after interference).
-        if (levelOf(call) === 2) narrow(k, 6, 10);
-        else if (levelOf(call) === 3 && !contested) narrow(k, 10, 12);
+        // Raises are counted in SUPPORT points (HCP + shortness), so only
+        // the HCP ceiling is certain: a simple raise is 6-9 support points
+        // even in competition; a jump raise is a limit raise (10-12) only
+        // when uncontested (preemptive after interference).
+        if (levelOf(call) === 2) narrow(k, 0, 9);
+        else if (levelOf(call) === 3 && !contested) narrow(k, 0, 12);
         promise(k, sym, major ? 3 : 4);
         return;
       }
       if (sym !== openSym && !contested) {
-        const cheapest = cheapestAbove(lastReal?.call, sym);
-        if (call !== cheapest) {
-          narrow(k, 17, 37); // jump shift
+        const cheapest = cheapestBidAbove(lastReal?.call, sym) ?? "";
+        if (major && levelOf(call) - levelOf(cheapest) >= 2) {
+          // Splinter: a DOUBLE jump raises partner's major and shows a
+          // singleton or void in the bid suit.
+          promise(k, openSym, 4);
+          k.maxLength[sym] = 1;
+        } else if (call !== cheapest) {
+          narrow(k, 17, MAX_HCP); // jump shift
           promise(k, sym, 5);
         } else if (levelOf(call) === 1) {
-          narrow(k, 6, 37);
+          narrow(k, 6, MAX_HCP);
           promise(k, sym, 4);
         } else {
-          narrow(k, 10, 37);
+          narrow(k, 10, MAX_HCP);
           promise(k, sym, sym === "♥" && openSym === "♠" ? 5 : 4);
         }
       }
@@ -221,11 +231,11 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
         opening.call === "1NT" &&
         lastReal?.call === "1NT"
       ) {
-        narrow(k, 15, 37);
+        narrow(k, 15, MAX_HCP);
         return;
       }
       if (call === "Double" && oppSuit && levelOf(lastReal!.call) <= 3) {
-        narrow(k, balancing ? 9 : 12, 37);
+        narrow(k, balancing ? 9 : 12, MAX_HCP);
         k.maxLength[oppSuit] = 2;
         return;
       }
@@ -244,7 +254,7 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
         } else promise(k, oppSuit === "♥" ? "♠" : "♥", 5);
         return;
       }
-      const cheapest = cheapestAbove(lastReal?.call, sym);
+      const cheapest = cheapestBidAbove(lastReal?.call, sym) ?? "";
       if (call !== cheapest) {
         narrow(k, 5, 10); // weak jump overcall
         promise(k, sym, 6);
@@ -258,12 +268,12 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
   return [...know.values()];
 }
 
-/** Format one seat's knowledge as a compact line, e.g. "12–21 HCP · 5+♥". */
+/** Format one seat's knowledge as a compact line, e.g. "10–21 HCP · 5+♥". */
 export function describeKnowledge(k: SeatKnowledge): string {
   const parts: string[] = [];
-  if (k.hcpMin > 0 || k.hcpMax < 37) {
+  if (hcpNarrowed(k)) {
     parts.push(
-      k.hcpMax >= 37
+      k.hcpMax >= MAX_HCP
         ? `${k.hcpMin}+ HCP`
         : k.hcpMin === 0
           ? `0–${k.hcpMax} HCP`

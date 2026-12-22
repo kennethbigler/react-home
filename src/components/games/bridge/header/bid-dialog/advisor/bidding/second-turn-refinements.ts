@@ -5,29 +5,9 @@
  * Found with the saycbridge corpus.
  */
 import { BID_ORDER, isRealBid } from "./bid-order";
-import { analyzeHand, suitFromBid } from "./hand-evaluation";
+import { suitFromBid } from "./hand-evaluation";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
-
-const rec = (
-  hand: Hand,
-  bid: string,
-  category: string,
-  reasoning: string,
-  tells: string,
-): BidRecommendation => ({
-  bid,
-  category,
-  reasoning,
-  handAnalysis: analyzeHand(hand),
-  whatYourBidTellsPartner: tells,
-  expectedResponses: [],
-  confidence: "medium",
-});
-
-const isGame = (b: string) =>
-  (b[0] === "3" && b.endsWith("NT")) ||
-  (b[0] === "4" && /[♥♠]$/.test(b)) ||
-  parseInt(b[0]) >= 5;
+import { isGameOrMore, rec } from "./refinement-helpers";
 
 export function refineResponderRebid(
   hand: Hand,
@@ -71,7 +51,15 @@ export function refineResponderRebid(
 
   // After my fourth-suit-forcing bid the auction is GAME-FORCING: never pass
   // below game.
-  if (context.iBidFourthSuit && !isGame(pBid)) {
+  if (
+    context.iBidFourthSuit &&
+    !isGameOrMore(pBid) &&
+    // never downgrade a slam call to game
+    !(
+      isRealBid(base.bid) &&
+      BID_ORDER.indexOf(base.bid) >= BID_ORDER.indexOf("4NT")
+    )
+  ) {
     let bid: string | undefined;
     let why = "";
     if (
@@ -136,7 +124,7 @@ export function refineResponderRebid(
     pSuit &&
     pSuit !== myPrevSuit &&
     /^2/.test(myPrev) &&
-    !isGame(pBid) &&
+    !isGameOrMore(pBid) &&
     hcp <= 9
   ) {
     const bid = above(myPrev[1]);
@@ -219,7 +207,7 @@ export function refineAdvancerRebid(
     (pFirstSuit === "hearts" || pFirstSuit === "spades") &&
     hand[pFirstSuit] >= 2 &&
     hcp >= 15 &&
-    !isGame(pBid.endsWith("NT") ? "2NT" : pBid)
+    !isGameOrMore(pBid.endsWith("NT") ? "2NT" : pBid)
   ) {
     return rec(
       hand,

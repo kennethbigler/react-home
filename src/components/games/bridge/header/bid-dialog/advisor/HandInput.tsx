@@ -28,12 +28,14 @@ interface HandInputProps {
   showStopperInput?: boolean;
   opponentSuitLabel?: string;
   /**
-   * Show the suit-quality question — appears for a weak-2 / preempt opening
-   * where suit quality (not just length + HCP) decides the bid.
+   * Show the suit-quality question — appears when suit quality (not just
+   * length + HCP) decides the bid.
    */
   showSuitQualityInput?: boolean;
   /** The player's longest suit name (e.g. "hearts") for labeling the question. */
   longSuitLabel?: string;
+  /** What the answer decides: a preempt, a 9-card-suit strong 2♣, or other. */
+  suitQualityPurpose?: "preempt" | "strong" | "general";
 }
 
 const SUIT_LABELS: {
@@ -56,6 +58,7 @@ export default function HandInput({
   opponentSuitLabel = "the opponent's suit",
   showSuitQualityInput = false,
   longSuitLabel = "your long suit",
+  suitQualityPurpose = "preempt",
 }: HandInputProps) {
   const totalCards = hand.spades + hand.hearts + hand.diamonds + hand.clubs;
   const cardCountError =
@@ -366,7 +369,7 @@ export default function HandInput({
           />
         </Box>
       ) : null}
-      {/* Suit-quality question (shown for a weak-2 / preempt opening) */}
+      {/* Suit-quality question (shown when the answer changes the bid) */}
       {showSuitQualityInput ? (
         <Box
           sx={{
@@ -385,8 +388,21 @@ export default function HandInput({
               mb: 0.5,
             }}
           >
-            Is your {longSuitLabel} suit a <strong>good</strong> suit for a
-            preempt?
+            {suitQualityPurpose === "preempt" ? (
+              <>
+                Is your {longSuitLabel} suit a <strong>good</strong> suit for a
+                preempt?
+              </>
+            ) : suitQualityPurpose === "strong" ? (
+              <>
+                Is your {longSuitLabel} suit <strong>good</strong> enough to
+                count about nine tricks?
+              </>
+            ) : (
+              <>
+                Is your {longSuitLabel} suit a <strong>good</strong> suit?
+              </>
+            )}
           </Typography>
           <Typography
             variant="caption"
@@ -396,11 +412,17 @@ export default function HandInput({
               mb: 1,
             }}
           >
-            A weak-2 or preempt promises a <strong>good</strong> suit: at least
-            two of the top three honors (<strong>AK</strong>,{" "}
+            {suitQualityPurpose === "preempt"
+              ? "A weak-2 or preempt promises a good suit"
+              : suitQualityPurpose === "strong"
+                ? "A 9-card suit with opening values opens the strong 2♣ only with a good suit"
+                : "A good suit"}
+            : at least two of the top three honors (<strong>AK</strong>,{" "}
             <strong>AQ</strong>, or <strong>KQ</strong>) or three of the top
-            five (e.g. <strong>QJT</strong>). Without it, preempting on a ragged
-            suit can cost a big penalty — so the recommendation changes.
+            five (e.g. <strong>QJT</strong>).{" "}
+            {suitQualityPurpose === "preempt"
+              ? "Without it, preempting on a ragged suit can cost a big penalty — so the recommendation changes."
+              : "Your answer changes the recommendation."}
           </Typography>
           <FormControlLabel
             control={

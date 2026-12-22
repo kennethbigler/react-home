@@ -2,6 +2,7 @@ import { BID_ORDER, isRealBid } from "./bid-order";
 import {
   analyzeHand,
   calcTPWithFit,
+  SUIT_RANK,
   suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
@@ -39,10 +40,9 @@ export function getResponderNTRebid(
     !isRealBid(interferenceLho) &&
     !isRealBid(interferenceRho)
   ) {
-    const RANK_RN: Record<string, number> = { "♣": 1, "♦": 2, "♥": 3, "♠": 4 };
     const isReverseRN =
       partnerNaturalBid.slice(1) !== partnerFirstBid.slice(1) &&
-      RANK_RN[partnerNaturalBid[1]] > RANK_RN[partnerFirstBid[1]];
+      SUIT_RANK[partnerNaturalBid[1]] > SUIT_RANK[partnerFirstBid[1]];
     // Opener's REVERSE is forcing one round: never pass. Minimum → 2NT.
     if (isReverseRN) {
       const pref = hand[suitFromBid(partnerFirstBid)!] >= 4;
@@ -466,6 +466,27 @@ export function getResponderNTRebid(
     const myNTRange =
       myNTBid === "2NT" ? "11-12 HCP, invitational" : "13-15 HCP";
 
+    // My DIRECT 2NT over partner's 1m (uncontested) was 13-15 and
+    // GAME-FORCING: partner's 3m rebid is not a signoff — bid 3NT.
+    const directGF2NT =
+      myNTBid === "2NT" &&
+      myFirstBid === "2NT" &&
+      !!partnerFirstBid &&
+      /^1[♣♦]$/.test(partnerFirstBid) &&
+      !isRealBid(interferenceLho) &&
+      !isRealBid(interferenceRho);
+    if (directGF2NT && partnerNaturalBid === `3${partnerFirstBid[1]}`) {
+      return {
+        bid: "3NT",
+        category: "3NT — Your 2NT Response Was Game-Forcing",
+        reasoning: `Your 2NT response to ${partnerFirstBid} showed 13-15 balanced and forced to game. Partner's ${partnerNaturalBid} shows a long ${partnerSuit} suit but cannot stop below game: bid 3NT.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Game in notrump.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+
     // Partner returned to THEIR OWN suit at the 3-level over my 2NT invite:
     // that is a DECLINE signoff (minimum, 6+ suit) — pass, never 3NT.
     if (
@@ -842,13 +863,19 @@ export function getRebidAfterNT(
         (hcp >= 17 || (sameLevelSpades && liftedAns === "2♠")) &&
         parseInt(liftedAns[0]) <= 3
       ) {
+        const notLifted = sameLevelSpades && liftedAns === "2♠";
         return {
           bid: liftedAns,
-          category: "Stayman Answer Lifted Over the Interference (Maximum)",
-          reasoning: `The opponents' ${oppFloorBid} took your cheap Stayman answer away. With a MAXIMUM (${hcp} HCP) and the 4-card major, show it a level higher: ${liftedAns}. With a minimum you would pass instead.`,
+          category: notLifted
+            ? "Stayman Answer Over the Interference (2♠ Still Available)"
+            : "Stayman Answer Lifted Over the Interference (Maximum)",
+          reasoning: notLifted
+            ? `The opponents' ${oppFloorBid} did not take away a 2♠ answer: with 4 spades, show them at the 2-level as usual — any 1NT opening (${hcp} HCP) may do this.`
+            : `The opponents' ${oppFloorBid} took your cheap Stayman answer away. With a MAXIMUM (${hcp} HCP) and the 4-card major, show it a level higher: ${liftedAns}. With a minimum you would pass instead.`,
           handAnalysis: analysis,
-          whatYourBidTellsPartner:
-            "4-card major and a maximum — answering despite their overcall.",
+          whatYourBidTellsPartner: notLifted
+            ? "4 spades — answering Stayman despite their overcall."
+            : "4-card major and a maximum — answering despite their overcall.",
           expectedResponses: [],
           confidence: "medium",
         };

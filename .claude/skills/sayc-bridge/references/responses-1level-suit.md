@@ -74,14 +74,14 @@ Count **support points** (HCP + shortness) once the fit is found:
 ## 6. Notrump responses
 | Response | Meaning |
 |----------|---------|
-| 1NT (over 1 of a suit) | 6–10 HCP, no fit, no biddable new suit — see §7 re: forcing |
+| 1NT (over 1 of a suit) | Not forcing, no fit, no biddable new suit: 6–9 over a major, 6–10 over a minor — see §7 |
 | 2NT | Over a minor: natural 13–15, **game forcing** (2006 booklet). Over a major: **Jacoby 2NT** |
 | 3NT | Over a major: 15–17 balanced with 2-card support (2006 booklet). Over a minor: 16–18 balanced. |
 
 Over a **major**, 2NT is reserved for **Jacoby 2NT** (game-forcing raise), so a
 natural balanced game-going hand without a fit must find another route (jump in
-NT or bid a suit then NT). Over a **minor**, 2NT is natural and invitational/
-game-forcing per partnership style.
+NT or bid a suit then NT). Over a **minor**, 2NT is natural, 13–15 and game
+forcing in SAYC (some partnerships play it as an 11–12 invitation instead).
 
 ## 7. The 1NT response — over a MAJOR
 - ACBL SAYC booklet (rev. 2006): "1NT = 6–9 points, denies four spades or three
