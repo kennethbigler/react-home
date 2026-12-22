@@ -687,11 +687,11 @@ function deriveSituationCore(
           );
           // floorBefore is the last real bid before partner's response; if it
           // was made by an opponent (i.e. it isn't one of MY bids), systems off.
-          if (floorBefore && !new Set(myBids).has(floorBefore)) return true;
+          if (floorBefore && !myBids.includes(floorBefore)) return true;
           // SAYC booklet: if they DOUBLE our 1NT, "all conventions are on" —
           // Stayman and transfers still apply. (Only a real overcall turns
           // systems off.)
-          return undefined;
+          return false;
         })();
         // Only partner calls made AFTER my NT bid are a response to it.
         const partnerCallAfterMyNT = (() => {
@@ -766,13 +766,33 @@ function deriveSituationCore(
         myBids[0] && /^1[♣♦♥♠]$/.test(myBids[0])
           ? myBids[0].slice(1)
           : undefined;
+      // Partner opened a suit I raised: their 5NT (no 4NT first) is the
+      // Grand Slam Force too.
+      const partnerOpenSuit5 =
+        partnerReal5[0] && /^1[♣♦♥♠]$/.test(partnerReal5[0])
+          ? partnerReal5[0].slice(1)
+          : undefined;
+      const iRaised5 =
+        !!partnerOpenSuit5 &&
+        myBids.some((b) => isRealBid(b) && b.endsWith(partnerOpenSuit5));
+      if (iRaised5 && partnerOpenSuit5) {
+        return {
+          situation: "grand-slam-force-response",
+          vulnerability: vul,
+          agreedSuit: agreedSuit ?? jacobyAgreedMajor ?? partnerOpenSuit5,
+        };
+      }
       if (myOpenSuit5) {
         return {
           situation: "grand-slam-force-response",
           vulnerability: vul,
           // The suit both partners have bid; the opening suit only as a
           // last resort.
-          agreedSuit: agreedSuit ?? deriveAgreedSuitBefore4NT() ?? myOpenSuit5,
+          agreedSuit:
+            agreedSuit ??
+            jacobyAgreedMajor ??
+            deriveAgreedSuitBefore4NT() ??
+            myOpenSuit5,
         };
       }
       return { situation: "blackwood-kings-response", vulnerability: vul };
@@ -2360,10 +2380,12 @@ export function deriveSituation(
   };
   const pIdx = lastActionIdx(partner);
   const mIdx = lastActionIdx(myPosition);
-  const ntBalancing = (seat: BiddingPosition) => {
-    const i = flatSH.findIndex((e) => e.seat === seat && e.call === "1NT");
+  const firstCallBalancing = (seat: BiddingPosition, call: string) => {
+    const i = flatSH.findIndex((e) => e.seat === seat && e.call === call);
     return i >= 0 && balancingAt(i);
   };
+  const ntBalancing = (seat: BiddingPosition) =>
+    firstCallBalancing(seat, "1NT");
   // Was my latest bid FOURTH-SUIT FORCING? (our side had bid three suits
   // and my bid named the fourth, below 3NT, with no opponent suit bids.)
   const iBidFourthSuit = (() => {
@@ -2393,6 +2415,9 @@ export function deriveSituation(
     ...(mIdx >= 0 && balancingAt(mIdx) && { myActionWasBalancing: true }),
     ...(ntBalancing(partner) && { partnerNTWasBalancing: true }),
     ...(ntBalancing(myPosition) && { myNTWasBalancing: true }),
+    ...(firstCallBalancing(partner, "Double") && {
+      partnerDoubleWasBalancing: true,
+    }),
     ...(iBidFourthSuit && { iBidFourthSuit: true }),
     ...(flatSH.some((e) => e.seat === partner && e.call === "Double") && {
       partnerHasDoubled: true,

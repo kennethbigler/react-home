@@ -2,6 +2,7 @@ import { BID_ORDER, isRealBid } from "./bid-order";
 import {
   analyzeHand,
   calcTPWithFit,
+  hasShortness,
   hasVoid,
   longerMinor,
   longestSuitInfo,
@@ -537,7 +538,11 @@ export function getRebidAfterNegativeDouble(
 //   • Redouble  – 10+ HCP, interested in playing 1NT ×× or penalising opponents
 //   • Pass      – Too weak to act; let opener decide (opener may redouble or pass)
 //   • 2-level suit – Natural escape: weak hand with a 5+ card suit
-export function getResponseTo1NTDoubled(hand: Hand): BidRecommendation {
+export function getResponseTo1NTDoubled(
+  hand: Hand,
+  /** Partner answered my redouble relay with a forced 2♣: bid naturally. */
+  afterRelay = false,
+): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { hcp } = hand;
   const { tp } = analysis;
@@ -564,33 +569,58 @@ export function getResponseTo1NTDoubled(hand: Hand): BidRecommendation {
 
   // ── Escape to 5-card suit: too weak to redouble but have a long suit ─────────
   const escapeSuit = [...SUIT_NAMES]
-    .filter((s) => (hand[s as keyof Hand] as number) >= 5)
+    .filter((s) => hand[s] >= 5)
     .sort((a, b) => {
-      const lenDiff =
-        (hand[b as keyof Hand] as number) - (hand[a as keyof Hand] as number);
+      const lenDiff = hand[b] - hand[a];
       if (lenDiff !== 0) return lenDiff;
       const isMajor = (x: SuitName) => x === "spades" || x === "hearts";
       return (isMajor(b) ? 1 : 0) - (isMajor(a) ? 1 : 0);
     })[0];
 
   if (escapeSuit && tp >= 2) {
-    const escapeBid = `2${suitSymbol(escapeSuit)}`;
-    return {
-      bid: escapeBid,
-      category: `Escape to ${escapeSuit.charAt(0).toUpperCase() + escapeSuit.slice(1)} After Opponent's Double of 1NT`,
-      reasoning: `After partner's 1NT was doubled by an opponent, with ${hcp} HCP and a ${hand[escapeSuit as keyof Hand] as number}-card ${escapeSuit} suit, escape to ${escapeBid}. This removes the double and shows a weak hand with a long suit — partner will normally pass.`,
-      handAnalysis: analysis,
-      whatYourBidTellsPartner: `Weak hand (< 10 HCP) with 5+ ${escapeSuit}. Removing the double — please pass.`,
-      expectedResponses: [
-        { partnerBid: "Pass", meaning: "Accepts the escape" },
-        {
-          partnerBid: "2NT",
-          meaning: "Very strong hand — slam interest regardless",
-        },
-      ],
-      confidence: "high",
-      note: "Normal Stayman/Transfer structure is OFF when opponent doubles 1NT.",
-    };
+    const suitTitle = escapeSuit.charAt(0).toUpperCase() + escapeSuit.slice(1);
+    // After partner's forced 2♣ answer to my redouble relay: natural.
+    if (afterRelay) {
+      const bid =
+        escapeSuit === "clubs" ? "Pass" : `2${suitSymbol(escapeSuit)}`;
+      return {
+        bid,
+        category: `Escape to ${suitTitle} After the Redouble Relay`,
+        reasoning: `Partner's 2♣ answered your redouble relay. With ${hcp} HCP and ${hand[escapeSuit]} ${escapeSuit}, ${bid === "Pass" ? "pass — 2♣ is your suit" : `bid ${bid} naturally — partner will pass`}.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Weak hand with long ${escapeSuit} — to play.`,
+        expectedResponses: [{ partnerBid: "Pass", meaning: "To play" }],
+        confidence: "high",
+      };
+    }
+    // Conventions stay ON after a double of 1NT, so escape by TRANSFER: a
+    // major via Jacoby (2♦ → hearts, 2♥ → spades), a 6+ minor via 2♠
+    // (partner bids 3♣; pass or correct to 3♦). A natural 2♣/2♦ would be
+    // read as Stayman / a transfer; a 5-card minor has no escape.
+    const escapeMajor = escapeSuit === "hearts" || escapeSuit === "spades";
+    const bid = escapeMajor
+      ? escapeSuit === "hearts"
+        ? "2♦"
+        : "2♥"
+      : hand[escapeSuit] >= 6
+        ? "2♠"
+        : undefined;
+    if (bid) {
+      return {
+        bid,
+        category: `Escape to ${suitTitle} After Opponent's Double of 1NT (Transfer)`,
+        reasoning: `After partner's 1NT was doubled, the usual conventions stay on. With ${hcp} HCP and ${hand[escapeSuit]} ${escapeSuit}, escape by transfer: ${bid} ${escapeMajor ? `asks partner to bid ${escapeSuit}` : "asks partner to bid 3♣, and you pass or correct to 3♦"}. It removes the double and shows a weak hand with a long suit — you plan to pass partner's answer.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Weak hand with ${escapeMajor ? "5" : "6"}+ ${escapeSuit} — transfer, then pass.`,
+        expectedResponses: [
+          {
+            partnerBid: escapeMajor ? `2${suitSymbol(escapeSuit)}` : "3♣",
+            meaning: "Completes the transfer",
+          },
+        ],
+        confidence: "high",
+      };
+    }
   }
 
   // ── Pass: no escape suit and not strong enough to redouble ───────────────────
@@ -609,7 +639,7 @@ export function getResponseTo1NTDoubled(hand: Hand): BidRecommendation {
       { partnerBid: "Pass", meaning: "Defending 1NT doubled" },
     ],
     confidence: "high",
-    note: "Normal Stayman/Transfer structure is OFF when opponent doubles 1NT.",
+    note: "The usual Stayman/transfer structure stays ON after a double of 1NT.",
   };
 }
 
@@ -875,6 +905,29 @@ export function getAfterOwnDouble(
         confidence: "medium",
       };
     }
+  }
+  // Partner's JUMP advance in a major invites (about 10-11): accept with a
+  // sound double (16+ support points) and a fit.
+  if (
+    !myDoubleWasNegative &&
+    partnerJumped &&
+    haveFitAOD &&
+    supportTP >= 16 &&
+    supportTP < 19 &&
+    (partnerSuitName === "hearts" || partnerSuitName === "spades") &&
+    partnerLevel !== undefined &&
+    partnerLevel < 4
+  ) {
+    const game = `4${suitSymbol(partnerSuitName)}`;
+    return {
+      bid: game,
+      category: "Accept Partner's Jump Advance (Invitational)",
+      reasoning: `Partner's jump to ${partnerBid} invites game (about 10-11 with 5+ ${partnerSuitName}). With ${supportTP} support points and a fit, accept: ${game}.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: "Accepting your invitation.",
+      expectedResponses: [],
+      confidence: "medium",
+    };
   }
   if (supportTP >= 19 && partnerSuitName && partnerLevel && haveFitAOD) {
     const gameTarget =
@@ -1225,8 +1278,9 @@ export function getAfterOwnDouble(
   // must never pass. Show a 4-card major, else 3NT with their suit stopped,
   // else my longest unbid suit.
   const doubledSym = (doubledBid ?? opponentBid)?.match(/[♠♥♦♣]$/)?.[0];
+  // (Also when I made a NEGATIVE double and opener cue-bids the overcall:
+  // that shows 19+ and forces to game.)
   if (
-    !myDoubleWasNegative &&
     doubledSym &&
     partnerBid &&
     /^[2-4][♠♥♦♣]$/.test(partnerBid) &&
@@ -1403,7 +1457,7 @@ export function getRespondingToSuitAfterDouble(
       (suit === "hearts" || suit === "spades") &&
       mySupport >= 5 &&
       hand.hcp <= 9 &&
-      [hand.spades, hand.hearts, hand.diamonds, hand.clubs].some((n) => n <= 1)
+      hasShortness(hand)
     )
   ) {
     return {
@@ -1430,12 +1484,7 @@ export function getRespondingToSuitAfterDouble(
   // makes a simple raise instead (below).
   const suitIsMajor = suit === "hearts" || suit === "spades";
   // Weak shapely game raise: 5+ trumps, shortness, under 10 HCP → 4M.
-  if (
-    suitIsMajor &&
-    mySupport >= 5 &&
-    hand.hcp <= 9 &&
-    [hand.spades, hand.hearts, hand.diamonds, hand.clubs].some((n) => n <= 1)
-  ) {
+  if (suitIsMajor && mySupport >= 5 && hand.hcp <= 9 && hasShortness(hand)) {
     return {
       bid: `4${suitSymbol(suit)}`,
       category: "Preemptive Game Raise After Opponent's Double",

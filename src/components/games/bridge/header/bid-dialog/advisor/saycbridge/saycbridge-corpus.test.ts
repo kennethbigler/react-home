@@ -27,7 +27,7 @@ const results = cases.map((c) => {
 const describeCase = (r: (typeof results)[number]) =>
   `${r.c.id} ${r.c.group}: ${r.c.hand} [${r.c.history}] expected ${toCall(r.c.expected)}, advisor ${r.got}`;
 
-describe("saycbridge SAYC corpus", () => {
+describe("bidding | saycbridge SAYC corpus", () => {
   it("loads the corpus", () => {
     expect(cases.length).toBeGreaterThan(900);
   });
@@ -81,7 +81,7 @@ describe("saycbridge SAYC corpus", () => {
   });
 });
 
-describe("saycbridge converter", () => {
+describe("bidding | saycbridge converter", () => {
   it("reads hands in clubs.diamonds.hearts.spades order", () => {
     const { hand } = caseToInputs({
       id: "x",
@@ -110,6 +110,19 @@ describe("saycbridge converter", () => {
     });
     expect(seat).toBe(3);
     expect(context.vulnerability).toBe("they-only");
+  });
+
+  it("rejects a hand that does not have 13 cards", () => {
+    expect(() =>
+      caseToInputs({
+        id: "bad",
+        group: "g",
+        hand: "AK2.A2.KQJ2.A2",
+        expected: "P",
+        history: "",
+        vul: "None",
+      }),
+    ).toThrow(/13 cards/);
   });
 
   it("skips Stayman and transfers when asking about stoppers", () => {

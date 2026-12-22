@@ -245,7 +245,7 @@ export interface AuctionContext {
    *  ♣+♥ over 1♦, ♣+♦ over a major). */
   unusualOverBid?: string;
   /** For `opening`: my seat (1-4) — 3rd/4th-seat opening rules differ. */
-  openingSeat?: number;
+  openingSeat?: BiddingPosition;
   /** I passed at my first turn (a "passed hand"). */
   iAmPassedHand?: boolean;
   /** Partner passed at their first turn. */
@@ -258,6 +258,8 @@ export interface AuctionContext {
   partnerNTWasBalancing?: boolean;
   /** My 1NT was a balancing overcall (about 11-14, not 15-17). */
   myNTWasBalancing?: boolean;
+  /** Partner's takeout double came in the balancing (pass-out) seat. */
+  partnerDoubleWasBalancing?: boolean;
   /** My latest bid was fourth-suit forcing (game-forcing). */
   iBidFourthSuit?: boolean;
   /** Partner made a Double at some point in the auction. */

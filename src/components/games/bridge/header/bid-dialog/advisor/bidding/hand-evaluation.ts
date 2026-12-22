@@ -71,6 +71,11 @@ export function isBalanced(hand: Hand): boolean {
   return !hasVoid && !hasSingleton && doubletons <= 1;
 }
 
+/** A singleton or void somewhere. */
+export function hasShortness(hand: Hand): boolean {
+  return SUIT_NAMES.some((s) => hand[s] <= 1);
+}
+
 export function hasVoid(hand: Hand): boolean {
   return [hand.spades, hand.hearts, hand.diamonds, hand.clubs].some(
     (c) => c === 0,

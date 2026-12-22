@@ -1,10 +1,11 @@
 import { BID_ORDER } from "./bid-order";
 import {
-  suitFromBid,
   analyzeHand,
   calcTPWithFit,
+  hasShortness,
   hasVoid,
   longestSuitInfo,
+  suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
 import type { BidRecommendation, Hand } from "./types";
@@ -503,9 +504,7 @@ export function getTransferFollowUp(
     }
   }
   // A 6-card major with 8-9 HCP and a singleton/void plays for game.
-  const shortTR = [hand.spades, hand.hearts, hand.diamonds, hand.clubs].some(
-    (n) => n <= 1,
-  );
+  const shortTR = hasShortness(hand);
   // Game with 6+ cards in major
   if (suitLen >= 6 && (hcp >= 10 || (hcp >= 8 && shortTR))) {
     return {

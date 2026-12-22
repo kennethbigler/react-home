@@ -77,11 +77,17 @@ listed in `saycbridge-divergences.json` with a verdict:
 | `UPSTREAM_DEBATABLE` / `UPSTREAM_WRONG` | Advisor's call is acceptable per SAYC |
 | `NEEDS_CARD_DETAIL` | Needs exact cards the advisor deliberately doesn't ask for |
 
-- Target: **zero `ENGINE_GAP` entries** (reached Dec 2026, 723/919 exact
+- Target: **zero `ENGINE_GAP` entries** (reached Dec 2026, 724/919 exact
   matches). Fix the engine; only re-verdict a case when the advisor's call
   matches what SAYC/triage names correct and saycbridge alone differs.
 - Small pattern fixes live in `opener-rebid-refinements.ts` and
-  `second-turn-refinements.ts` (applied after the base handlers).
+  `second-turn-refinements.ts` (applied after the base handlers);
+  auction-aware wrappers live in `situation-handlers.ts`.
+- **Round-trip every new call.** When a rule makes a new call, run partner's
+  NEXT turn on the extended auction and check `getBidMeaning` for it: the
+  common bug is a call partner's handler (or the tooltip) reads differently —
+  e.g. passing a forcing bid, or reading a natural escape as a transfer.
+  Add the pair to `bidding/auction-regressions.test.ts`.
 - The test fails when a listed case starts passing — delete its entry.
 - `npm run fetch-saycbridge-tests` refreshes the corpus. Deploy only runs it with `--check`, which reports new hands without changing the corpus.
   New hands that fail must be fixed or triaged into the divergences file.

@@ -11,6 +11,7 @@ import {
 import RemoveIcon from "@mui/icons-material/Remove";
 import AddIcon from "@mui/icons-material/Add";
 import { calcTP } from "./bidding/hand-evaluation";
+import type { HandQuestions } from "./bidding/conditional-inputs";
 import type { Hand } from "./bidding/types";
 import { colorSuits } from "@/components/games/bridge/suitColor";
 
@@ -35,7 +36,7 @@ interface HandInputProps {
   /** The player's longest suit name (e.g. "hearts") for labeling the question. */
   longSuitLabel?: string;
   /** What the answer decides: a preempt, a 9-card-suit strong 2♣, or other. */
-  suitQualityPurpose?: "preempt" | "strong" | "general";
+  suitQualityPurpose?: HandQuestions["suitQualityPurpose"];
 }
 
 const SUIT_LABELS: {

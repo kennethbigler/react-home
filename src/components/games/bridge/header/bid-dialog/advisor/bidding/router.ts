@@ -60,6 +60,7 @@ import { contextualFallback } from "./contextual-fallback";
 import {
   advanceBalancingOvercall,
   cappellettiDoubledOverride,
+  cappellettiJumpAnswer,
   leadDirectingAdvance,
   negativeDoubleInContext,
   notrumpOpenerOverride,
@@ -268,6 +269,7 @@ function getRecommendationRaw(
           b?.endsWith("NT"),
         ) ?? context.myFirstBid,
         ntInterference,
+        context.myFirstBid === "2♣",
       );
     }
 
@@ -322,11 +324,9 @@ function getRecommendationRaw(
       );
     }
 
-    case "auction-passed-out":
-      {
-        const override = cappellettiDoubledOverride(hand, context);
-        if (override) return override;
-      }
+    case "auction-passed-out": {
+      const cappelletti = cappellettiDoubledOverride(hand, context);
+      if (cappelletti) return cappelletti;
       if (context.myBidWasDoubled) {
         // A double of a LOW-LEVEL suit bid in the pass-out seat is TAKEOUT —
         // the doubler's partner will almost always bid, so this pass simply
@@ -376,6 +376,7 @@ function getRecommendationRaw(
         expectedResponses: [],
         confidence: "high",
       };
+    }
 
     case "protective-rebid":
       return getProtectiveRebid(
@@ -403,7 +404,10 @@ function getRecommendationRaw(
       );
 
     case "overcaller-rebid":
-      return getOvercallerRebid(hand, context);
+      return (
+        cappellettiJumpAnswer(hand, context) ??
+        getOvercallerRebid(hand, context)
+      );
 
     case "passed-responder-compete":
       return getPassedResponderCompete(
@@ -453,7 +457,7 @@ function getRecommendationRaw(
       return getRespondingToSuitAfterDouble(hand, context.partnerBid ?? "1♠");
 
     case "responding-1nt-doubled":
-      return getResponseTo1NTDoubled(hand);
+      return getResponseTo1NTDoubled(hand, context.partnerBid === "2♣");
 
     case "after-own-double": {
       // The pressure point is the HIGHER of the two opponents' bids — the
