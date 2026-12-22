@@ -676,16 +676,21 @@ export function getRebidAfterSuit(
           reasoning: `Your 2♣ opening was artificial. With a balanced 22-24 HCP, rebid notrump at the cheapest level${ntRebid2c === "2NT" ? " — 2NT; partner may pass only with a hopeless hand; Stayman (3♣) and transfers apply" : ` — partner's response pushed it to ${ntRebid2c}; the range is still 22-24`}.`,
           handAnalysis: analysis,
           whatYourBidTellsPartner:
-            "Balanced 22-24 HCP. Stayman and Jacoby transfers are ON at the 3-level.",
-          expectedResponses: [
-            {
-              partnerBid: "3♣",
-              meaning: "Stayman — asking for a 4-card major",
-            },
-            { partnerBid: "3♦", meaning: "Transfer to hearts" },
-            { partnerBid: "3♥", meaning: "Transfer to spades" },
-            { partnerBid: "3NT", meaning: "To play — no major interest" },
-          ],
+            ntRebid2c === "2NT"
+              ? "Balanced 22-24 HCP. Stayman and Jacoby transfers are ON at the 3-level."
+              : `Balanced 22-24 HCP — ${ntRebid2c} is the cheapest notrump after your response.`,
+          expectedResponses:
+            ntRebid2c === "2NT"
+              ? [
+                  {
+                    partnerBid: "3♣",
+                    meaning: "Stayman — asking for a 4-card major",
+                  },
+                  { partnerBid: "3♦", meaning: "Transfer to hearts" },
+                  { partnerBid: "3♥", meaning: "Transfer to spades" },
+                  { partnerBid: "3NT", meaning: "To play — no major interest" },
+                ]
+              : [],
           confidence: "high",
         };
       }
@@ -1076,7 +1081,9 @@ export function getRebidAfterSuit(
         bid: "Pass",
         category: iOpenedPreemptGJ
           ? "Pass — Raises of Your Preempt Are to Play (RONF)"
-          : "Accept Partner's Game Jump (Preemptive Raise)",
+          : isMajorSuit
+            ? "Accept Partner's Game Jump (Preemptive Raise)"
+            : "Accept Partner's Preemptive Jump Raise",
         reasoning: iOpenedPreemptGJ
           ? `Partner raised your ${myOpeningBid} preempt to ${partnerResponse}. Raises of a weak two/preempt are TO PLAY — partner may hold real values (counting your known 6-card suit) or be extending the barrage; either way the preemptor NEVER bids again. Pass.`
           : `Partner jumped directly to ${partnerResponse}. In SAYC a direct jump to game in your suit is a PREEMPTIVE raise — 5-card support with a weak (under 10 HCP), shapely hand, designed to shut the opponents out. Partner is NOT showing a strong hand, so pass${tp >= 20 ? " — even with your extras, slam needs partner to have values they have denied" : ""}.`,
@@ -1382,10 +1389,13 @@ export function getRebidAfterSuit(
       ].filter((c) => c === 1).length;
       const wildShape = hasVoid(hand) || singletonCount >= 2;
       if (myOpenSuitLen >= 6 && wildShape) {
-        const minorGame = `5${suitSymbol(myOpenSuit)}`;
+        const isMajorOpen = myOpenSuit === "hearts" || myOpenSuit === "spades";
+        const minorGame = `${isMajorOpen ? 4 : 5}${suitSymbol(myOpenSuit)}`;
         return {
           bid: minorGame,
-          category: "Correct to Minor Game After 3NT (Wild Shape)",
+          category: isMajorOpen
+            ? "Correct to Your Major Game After 3NT (Wild Shape)"
+            : "Correct to Minor Game After 3NT (Wild Shape)",
           reasoning: `Partner bid 3NT to play, but your hand is WILDLY distributional (a ${myOpenSuitLen}-card ${myOpenSuit} suit with ${hasVoid(hand) ? "a void" : "two singletons"}) — notrump can be defeated before your suit ever cashes. Correct to ${minorGame}, where the shape works for you instead. (With merely one short suit you would trust partner's stoppers and pass.)`,
           handAnalysis: analysis,
           whatYourBidTellsPartner: `Long ${myOpenSuit} and extreme shape — the minor game over 3NT.`,
@@ -2507,6 +2517,27 @@ export function getRebidAfterSuit(
       const jumpIsGame =
         jumpLevel >=
         (myOpenSuit === "hearts" || myOpenSuit === "spades" ? 4 : 5);
+      // Opposite a 1-level response (6+) the jump only reaches game because
+      // the opponents' bid raised the floor — 16-18 is not enough to bid
+      // game there, so compete at the cheapest level instead.
+      if (jumpIsGame && partnerBidLevel === 1 && simpleLevel < jumpLevel) {
+        const competeBid = `${simpleLevel}${suitSymbol(myOpenSuit)}`;
+        return {
+          bid: competeBid,
+          category: `Compete ${competeBid} (Medium Opener — the Jump Would Be Game)`,
+          reasoning: `With a ${myOpenSuitLen}-card ${myOpenSuit} suit and ${tp} TP (a medium opener) you would normally jump to invite, but the opponents' ${interferenceBid} pushed that jump to game — too high opposite partner's ${partnerResponse} (6+). Compete at ${competeBid}; partner can raise with a fit and a maximum.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `${myOpenSuitLen}+ ${myOpenSuit}, competing — possibly with extra values (the invitational jump would have been game).`,
+          expectedResponses: [
+            { partnerBid: "Pass", meaning: "Minimum response" },
+            {
+              partnerBid: jumpRebidBid,
+              meaning: "Fit and a maximum",
+            },
+          ],
+          confidence: "medium",
+        };
+      }
       if (jumpIsGame) {
         return {
           bid: jumpRebidBid,
@@ -2689,18 +2720,24 @@ export function getRebidAfterSuit(
       let level = hcp >= 18 ? base + 1 : base;
       if (suitInterferenceNT) {
         // Clear the interference floor (e.g. 1NT is gone over a 2♣ overcall)
+        let cheapestLvl = 1;
         while (
-          level < 3 &&
-          BID_ORDER.indexOf(`${level}NT`) <=
+          cheapestLvl < 3 &&
+          BID_ORDER.indexOf(`${cheapestLvl}NT`) <=
             BID_ORDER.indexOf(suitInterferenceNT)
         )
-          level++;
+          cheapestLvl++;
+        // 18-19 still JUMPS past the cheapest NT (the cheapest is 12-14).
+        level = Math.min(
+          3,
+          Math.max(level, hcp >= 18 ? cheapestLvl + 1 : cheapestLvl),
+        );
       }
       const hcpRange = hcp >= 18 ? "18-19 HCP" : "12-14 HCP";
       return {
         bid: `${level}NT`,
         category: `${level}NT Rebid (Balanced, ${hcpRange})`,
-        reasoning: `With a balanced hand and ${hcp} HCP, rebid ${level}NT — showing a balanced minimum opener (12-14 HCP) or a very strong balanced hand (18-19 HCP).${suitInterferenceNT ? ` Over the opponents' ${suitInterferenceNT} this also confirms a stopper in their suit.` : ""} Note: hands with 15-17 HCP typically open 1NT directly.`,
+        reasoning: `With a balanced hand and ${hcp} HCP, rebid ${level}NT — ${hcp >= 18 ? "a JUMP in notrump showing a very strong balanced hand (18-19 HCP)" : "the cheapest notrump, showing a balanced minimum opener (12-14 HCP)"}.${suitInterferenceNT ? ` Over the opponents' ${suitInterferenceNT} this also confirms a stopper in their suit.` : ""} Note: hands with 15-17 HCP typically open 1NT directly.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `Balanced hand, ${hcpRange}.${suitInterferenceNT ? " Their suit is stopped." : ""}`,
         expectedResponses: [

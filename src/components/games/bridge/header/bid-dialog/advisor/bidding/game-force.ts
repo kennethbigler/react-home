@@ -1,0 +1,218 @@
+/**
+ * Has our side created a GAME FORCE? Several SAYC calls promise that the
+ * partnership will not stop below game; once one is made, neither partner
+ * may pass a bid below game. Detected from the public auction only.
+ */
+import { BID_ORDER, isJumpOver, isRealBid } from "./bid-order";
+import { getRelatives } from "./positions";
+import type { BiddingPosition } from "./types";
+
+interface Call {
+  seat: BiddingPosition;
+  call: string;
+}
+
+const isSuit = (b: string) => /^[1-7][♣♦♥♠]$/.test(b);
+const SUIT_ORDER = "♣♦♥♠";
+const belowThreeNT = (b: string) =>
+  BID_ORDER.indexOf(b) < BID_ORDER.indexOf("3NT");
+
+/**
+ * The call that made the auction game-forcing for `me`'s side, or undefined.
+ * Covers: a strong 2♣ (not after 2♣–2♦–2NT or a second negative), Jacoby 2NT, a direct
+ * 2NT over 1♣/1♦, a responder's jump shift, an opener's jump-shift rebid,
+ * fourth-suit forcing, opener's cue-bid after a negative double, and
+ * responder's new suit at the 3-level after opener's rebid.
+ */
+export function gameForcingCall(
+  flat: readonly Call[],
+  me: BiddingPosition,
+): string | undefined {
+  const { partner } = getRelatives(me);
+  const ours = (s: BiddingPosition) => s === me || s === partner;
+  const openIdx = flat.findIndex((e) => isRealBid(e.call));
+  if (openIdx < 0) return undefined;
+  if (!ours(flat[openIdx].seat)) return defendersGameForce(flat, ours, openIdx);
+  const opener = flat[openIdx].seat;
+  const opening = flat[openIdx].call;
+  const responder = opener === me ? partner : me;
+  const realBy = (seat: BiddingPosition) =>
+    flat.filter((e) => e.seat === seat && isRealBid(e.call)).map((e) => e.call);
+  // A passed hand cannot create a game force with its response.
+  const responderPassedFirst =
+    flat.find((e) => e.seat === responder)?.call === "Pass";
+  const oppBidBefore = (idx: number) =>
+    flat.slice(0, idx).some((e) => !ours(e.seat) && e.call !== "Pass");
+
+  // Strong 2♣ forces to game (SAYC), except the 2♣–2♦–2NT rebid (22-24,
+  // systems on) and once responder shows a second negative (3♣ over
+  // opener's 2♥/2♠ rebid).
+  if (opening === "2♣") {
+    const [, openerRebid] = realBy(opener);
+    const [, secondResponse] = realBy(responder);
+    if (openerRebid?.endsWith("NT")) return undefined;
+    if (secondResponse === "3♣" && /^2[♥♠]$/.test(openerRebid ?? ""))
+      return undefined;
+    return "2♣ opening";
+  }
+
+  for (let i = openIdx + 1; i < flat.length; i++) {
+    const { seat, call } = flat[i];
+    if (!ours(seat) || !isRealBid(call)) continue;
+    const priorReal = flat.slice(0, i).map((e) => e.call);
+    const mine = realBy(seat);
+    const nth = mine.indexOf(call); // 0 = first real bid by this seat
+    const contested = oppBidBefore(i);
+
+    if (
+      seat === responder &&
+      nth === 0 &&
+      !contested &&
+      !responderPassedFirst
+    ) {
+      // Jacoby 2NT / direct game-forcing 2NT over a minor
+      if (call === "2NT" && /^1[♣♦♥♠]$/.test(opening)) return `${opening}–2NT`;
+      // responder's jump shift
+      if (
+        isSuit(call) &&
+        /^1[♣♦♥♠]$/.test(opening) &&
+        call.slice(1) !== opening.slice(1) &&
+        belowThreeNT(call) &&
+        isJumpOver(call, priorReal)
+      )
+        return `jump shift ${call}`;
+    }
+
+    if (seat === opener && nth === 1 && isSuit(call) && belowThreeNT(call)) {
+      const partnerCalls = flat.slice(0, i).filter((e) => e.seat === responder);
+      const lastPartner = partnerCalls.at(-1)?.call;
+      // opener's cue-bid of the overcall after a negative double
+      const overcall = flat
+        .slice(openIdx + 1, i)
+        .find((e) => !ours(e.seat) && isSuit(e.call))?.call;
+      if (
+        lastPartner === "Double" &&
+        overcall &&
+        call.slice(1) === overcall.slice(1)
+      )
+        return `cue-bid ${call} after a negative double`;
+      // opener's jump-shift rebid into a new suit (a jump answer to a
+      // negative double is only invitational)
+      if (lastPartner === "Double") continue;
+      // opener's NEW suit at the 3-level after a 2-over-1 (a high reverse)
+      const twoOverOne =
+        !!lastPartner &&
+        partnerCalls.length === 1 &&
+        /^2[♣♦♥]$/.test(lastPartner) &&
+        /^1[♦♥♠]$/.test(opening) &&
+        BID_ORDER.indexOf(lastPartner) < BID_ORDER.indexOf(`2${opening[1]}`);
+      if (
+        twoOverOne &&
+        call[0] === "3" &&
+        call.slice(1) !== opening.slice(1) &&
+        call.slice(1) !== lastPartner.slice(1)
+      )
+        return `new suit ${call} after a 2-over-1`;
+      const shown = new Set([
+        opening.slice(1),
+        ...partnerCalls
+          .filter((e) => isSuit(e.call))
+          .map((e) => e.call.slice(1)),
+      ]);
+      if (!shown.has(call.slice(1)) && isJumpOver(call, priorReal))
+        return `jump-shift rebid ${call}`;
+    }
+
+    if (seat === responder && nth >= 1 && isSuit(call) && belowThreeNT(call)) {
+      const ourSuits = new Set(
+        flat
+          .slice(0, i)
+          .filter((e) => ours(e.seat) && isSuit(e.call))
+          .map((e) => e.call.slice(1)),
+      );
+      const openerRebidBefore =
+        flat.slice(0, i).filter((e) => e.seat === opener && isRealBid(e.call))
+          .length >= 2;
+      // responder's cue-bid of the opponents' suit at a later turn
+      if (
+        flat
+          .slice(0, i)
+          .some((o) => !ours(o.seat) && isSuit(o.call) && o.call[1] === call[1])
+      )
+        return `responder's cue-bid ${call}`;
+      // fourth-suit forcing (uncontested)
+      if (!contested && ourSuits.size === 3 && !ourSuits.has(call.slice(1)))
+        return `fourth suit ${call}`;
+      // a JUMP by a 2-over-1 responder (e.g. a jump preference)
+      const firstResp = realBy(responder)[0];
+      if (
+        /^2[♣♦♥]$/.test(firstResp ?? "") &&
+        /^1[♦♥♠]$/.test(opening) &&
+        BID_ORDER.indexOf(firstResp) < BID_ORDER.indexOf(`2${opening[1]}`) &&
+        !contested &&
+        isJumpOver(call, priorReal)
+      )
+        return `jump ${call} after a 2-over-1`;
+      // responder's REVERSE: a new suit at the 2-level ranking above
+      // responder's own first suit, after opener's rebid
+      const myFirstSuitBid = realBy(responder)[0];
+      if (
+        !contested &&
+        openerRebidBefore &&
+        call[0] === "2" &&
+        !ourSuits.has(call.slice(1)) &&
+        !!myFirstSuitBid &&
+        isSuit(myFirstSuitBid) &&
+        SUIT_ORDER.indexOf(call[1]) > SUIT_ORDER.indexOf(myFirstSuitBid[1])
+      )
+        return `responder's reverse ${call}`;
+      // a NEW suit at the 3-level after opener's rebid (forcing even in
+      // competition)
+      if (call[0] === "3" && !ourSuits.has(call.slice(1)) && openerRebidBefore)
+        return `new suit ${call} at the 3-level`;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Defenders: after a takeout double, the other partner's cue-bid of a suit
+ * the opponents bid is game-forcing.
+ */
+function defendersGameForce(
+  flat: readonly Call[],
+  ours: (s: BiddingPosition) => boolean,
+  openIdx: number,
+): string | undefined {
+  const doubleIdx = flat.findIndex(
+    (e, i) => i > openIdx && ours(e.seat) && e.call === "Double",
+  );
+  if (doubleIdx < 0) return undefined;
+  const doubler = flat[doubleIdx].seat;
+  const cue = flat.find(
+    (e, i) =>
+      i > doubleIdx &&
+      ours(e.seat) &&
+      e.seat !== doubler &&
+      isSuit(e.call) &&
+      flat
+        .slice(0, i)
+        .some(
+          (o) => !ours(o.seat) && isSuit(o.call) && o.call[1] === e.call[1],
+        ),
+  );
+  if (cue) return `cue-bid ${cue.call} after partner's double`;
+  // the doubler's own later cue-bid of their suit is game-forcing too
+  const doublerCue = flat.find(
+    (e, i) =>
+      i > doubleIdx &&
+      e.seat === doubler &&
+      isSuit(e.call) &&
+      flat
+        .slice(0, i)
+        .some(
+          (o) => !ours(o.seat) && isSuit(o.call) && o.call[1] === e.call[1],
+        ),
+  );
+  return doublerCue ? `the doubler's cue-bid ${doublerCue.call}` : undefined;
+}

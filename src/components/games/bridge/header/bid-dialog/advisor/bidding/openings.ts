@@ -615,7 +615,7 @@ function getOpeningBidAnySeat(
     // 6+ card suit but HCP outside the 5-10 preempt range
     const longSuit = suitsAll.find((s) => s.count >= 6);
     if (longSuit && (hand.hcp < 5 || hand.hcp > 10)) {
-      return `With ${hand.hcp} HCP and a ${longSuit.count}-card ${longSuit.name} suit, the hand falls outside the 5-10 HCP pre-empt range. With fewer than 12 total points but too strong for a pre-empt, pass.`;
+      return `With ${hand.hcp} HCP and a ${longSuit.count}-card ${longSuit.name} suit, the hand falls outside the 5-10 HCP pre-empt range — ${hand.hcp < 5 ? "too weak to pre-empt" : "too strong for a pre-empt but short of an opening"}. Pass.`;
     }
 
     return "With fewer than 12 total points and no qualifying long suit for a pre-empt, pass.";

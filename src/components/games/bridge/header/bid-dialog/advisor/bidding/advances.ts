@@ -462,7 +462,8 @@ export function getResponseToSimpleOC(
       category: "Bid Longest Suit (No Stopper, 15+ pts)",
       reasoning: `With 15+ pts and no stopper in the opponent's ${opponentBid} suit, you cannot safely bid 3NT. ${noFitNote} Bid your longest unbid suit (${cheapestMySuit}) to force game.`,
       handAnalysis: analysis,
-      whatYourBidTellsPartner: "15+ pts, no stopper — forcing in longest suit.",
+      whatYourBidTellsPartner:
+        "15+ pts, no stopper for notrump — my longest suit.",
       expectedResponses: [],
       confidence: "medium",
     };

@@ -4,12 +4,7 @@
  * ladder misjudges and returns a corrected recommendation; otherwise the
  * base recommendation stands. Found with the saycbridge corpus.
  */
-import {
-  BID_ORDER,
-  cheapestBidAbove,
-  highestBid,
-  isRealBid,
-} from "./bid-order";
+import { BID_ORDER, highestBid, isJumpOver, isRealBid } from "./bid-order";
 import {
   calcTPWithFit,
   hasVoid,
@@ -20,15 +15,6 @@ import {
 } from "./hand-evaluation";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
 import { rec } from "./refinement-helpers";
-
-/** Was partner's `bid` a JUMP over the opponents' bids made before it? */
-function partnerJumpedTo(bid: string, context: AuctionContext): boolean {
-  const below = [context.lhoBid, context.rhoBid].filter(
-    (b): b is string =>
-      isRealBid(b) && BID_ORDER.indexOf(b) < BID_ORDER.indexOf(bid),
-  );
-  return cheapestBidAbove(highestBid(below), bid.slice(1)) !== bid;
-}
 
 export function refineOpenerRebid(
   hand: Hand,
@@ -51,6 +37,73 @@ export function refineOpenerRebid(
     pBid === pFirst &&
     /^2[♣♦♥]$/.test(pBid) &&
     SUIT_RANK[pBid[1]] < SUIT_RANK[open[1]];
+
+  // 2♣ opener whose suit partner raised: with 22+ look for slam.
+  if (
+    open === "2♣" &&
+    /^Accept the Raise/.test(cat) &&
+    hcp >= 22 &&
+    pSuit &&
+    suitFromBid(context.myPreviousBid) === pSuit
+  ) {
+    return rec(
+      hand,
+      "4NT",
+      "Slam Try After Partner Raises Your 2♣ Suit (Blackwood)",
+      `Your 2♣ was game-forcing and partner raised your ${pSuit} — a positive raise, not an invitation. With ${hcp} HCP slam is likely: ask for aces with 4NT.`,
+      "Slam interest — how many aces?",
+    );
+  }
+
+  // A balanced opener facing a minor limit raise prefers 3NT to 5m.
+  if (
+    /^Accept Limit Raise/.test(cat) &&
+    pBid === pFirst && // a real 1m–3m limit raise, not a later preference
+    mySuit &&
+    (mySuit === "clubs" || mySuit === "diamonds") &&
+    isBalanced(hand) &&
+    !contested &&
+    BID_ORDER.indexOf("3NT") > BID_ORDER.indexOf(pBid)
+  ) {
+    return rec(
+      hand,
+      "3NT",
+      "3NT Over the Minor Limit Raise (Balanced)",
+      `Partner's ${pBid} is a limit raise. Balanced with ${hcp} HCP, game is better in 3NT (nine tricks) than ${`5${open[1]}`} (eleven).`,
+      "Balanced, accepting game — in notrump.",
+    );
+  }
+
+  // 19+ after a 1NT response: a jump shift (game-forcing), not a simple
+  // second suit.
+  if (/^Show Second Suit After 1NT/.test(cat) && hcp >= 19) {
+    const jump = cheapest(base.bid.slice(1));
+    const js = jump ? `${parseInt(jump[0]) + 1}${jump.slice(1)}` : undefined;
+    if (js && Number(js[0]) <= 3) {
+      return rec(
+        hand,
+        js,
+        "Jump Shift After 1NT (19+, Game-Forcing)",
+        `With ${hcp} HCP game is certain opposite partner's 1NT: jump in your second suit (${js}) — game-forcing.`,
+        "19+ — game-forcing.",
+      );
+    }
+  }
+
+  // My 2♣ was a RESPONSE (e.g. to partner's reopening double), not a
+  // strong opening: a later rebid of the suit is just competitive.
+  if (
+    /^Natural Suit Rebid After 2♣/.test(cat) &&
+    context.auctionOpeningBid !== "2♣"
+  ) {
+    return rec(
+      hand,
+      base.bid,
+      "Compete in Your Long Suit",
+      `Your 2♣ was a response, not a strong opening. With ${mySuit ? hand[mySuit] : "a long"} ${mySuit ?? "suit"}, compete with ${base.bid} — natural, not forcing.`,
+      "A long suit — competing, not forcing.",
+    );
+  }
 
   // Partner responded 1NT (6-9/10): their later calls stay LIMITED.
   if (pFirst === "1NT" && oneLevelOpen && pBid !== pFirst && isRealBid(pBid)) {
@@ -137,7 +190,7 @@ export function refineOpenerRebid(
     context.partnerIsPassedHand &&
     (mySuit === "hearts" || mySuit === "spades") &&
     pBid === `3${open[1]}` &&
-    partnerJumpedTo(pBid, context) &&
+    isJumpOver(pBid, [context.lhoBid, context.rhoBid]) &&
     calcTPWithFit(hand) >= 14
   ) {
     const game = `4${open[1]}`;
@@ -183,9 +236,15 @@ export function refineOpenerRebid(
       return rec(
         hand,
         raise,
-        "Raise Partner's 2-Over-1 Suit (Forcing)",
-        `Partner's ${pBid} promised 10+, so a simple raise to ${raise} is forcing and leaves room to find 3NT or slam. A jump would show extras you don't have (${hcp} HCP).`,
-        `${hand[pSuit]}-card ${pSuit} support — forcing.`,
+        context.partnerIsPassedHand
+          ? "Raise Partner's Suit (Passed Hand, Not Forcing)"
+          : "Raise Partner's 2-Over-1 Suit (Forcing)",
+        context.partnerIsPassedHand
+          ? `Partner is a passed hand, so ${pBid} was not forcing; raise to ${raise} with ${hand[pSuit]}-card support — partner may pass.`
+          : `Partner's ${pBid} promised 10+, so a simple raise to ${raise} is forcing and leaves room to find 3NT or slam. A jump would show extras you don't have (${hcp} HCP).`,
+        context.partnerIsPassedHand
+          ? `${hand[pSuit]}-card ${pSuit} support.`
+          : `${hand[pSuit]}-card ${pSuit} support — forcing.`,
       );
     }
   }
@@ -220,6 +279,7 @@ export function refineOpenerRebid(
     // only interference AFTER partner's response releases me from it
     isRealBid(context.rhoBid) &&
     /^1/.test(pFirst) &&
+    pBid === pFirst && // partner's later new suit stays forcing
     mySuit &&
     hand[mySuit] === 5 &&
     hcp <= 13
@@ -321,9 +381,7 @@ export function refineOpenerRebid(
     if (pS && hand[pS] >= 4) {
       const bid = cheapest(
         pFirst[1],
-        [context.lhoBid, context.rhoBid, pBid]
-          .filter((b): b is string => isRealBid(b))
-          .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0],
+        highestBid([context.lhoBid, context.rhoBid, pBid]),
       );
       if (bid) {
         return rec(

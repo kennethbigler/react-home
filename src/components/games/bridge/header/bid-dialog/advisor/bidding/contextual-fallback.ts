@@ -3,7 +3,7 @@
  * longer available" pass.
  */
 import { BID_ORDER, cheapestBidAbove, isRealBid } from "./bid-order";
-import { analyzeHand, suitFromBid } from "./hand-evaluation";
+import { analyzeHand, suitFromBid, suitSymbol } from "./hand-evaluation";
 import { isGameOrMore, rec } from "./refinement-helpers";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
 
@@ -34,6 +34,25 @@ export function contextualFallback(
   const floorIdx = BID_ORDER.indexOf(floor);
   const cheapestIn = (sym: string) => cheapestBidAbove(floor, sym);
   const want = intended[0];
+
+  // After my rebid over partner's negative double, partner's notrump is an
+  // invitation: accept with extras, else pass.
+  if (
+    context.situation === "rebid-after-negative-double" &&
+    partnerBid?.endsWith("NT") &&
+    context.myPreviousBid !== context.myFirstBid
+  ) {
+    const accept = hand.hcp >= 15 && BID_ORDER.indexOf("3NT") > floorIdx;
+    return rec(
+      hand,
+      accept ? "3NT" : "Pass",
+      accept
+        ? "Accept Partner's Notrump Invitation"
+        : "Pass Partner's Notrump (Minimum)",
+      `Partner's ${partnerBid} after your rebid invites game in notrump. With ${hand.hcp} HCP ${accept ? "accept: 3NT" : "you have a minimum — pass"}.`,
+      accept ? "Accepting — game." : "Minimum — stopping.",
+    );
+  }
 
   // Partner super-accepted my transfer (3 of my major): any invitational
   // hand now has game.
@@ -172,6 +191,26 @@ export function contextualFallback(
           `The opponents have bid up to ${floor}, past the call you wanted (${intended.join("/")}). With ${hand.hcp} HCP you are not strong enough to bid at this level — pass. Partner can still act.`,
         )
       : undefined;
+  }
+  // Partner RAISED my major and the opponents outbid us: with game values
+  // the fit is known — bid the game.
+  const myMajor = suitFromBid(context.myFirstBid);
+  if (
+    context.situation === "responder-rebid" &&
+    (myMajor === "hearts" || myMajor === "spades") &&
+    suitFromBid(partnerBid) === myMajor &&
+    hand.hcp >= 10
+  ) {
+    const game = `4${suitSymbol(myMajor)}`;
+    if (BID_ORDER.indexOf(game) > floorIdx) {
+      return rec(
+        hand,
+        game,
+        "Bid Game in the Agreed Major Over Their Interference",
+        `Partner raised your ${myMajor}, so the fit is agreed. The opponents' ${floor} took away the call you wanted (${intended.join("/")}), but with ${hand.hcp} HCP game is right: ${game}.`,
+        `Game in our ${myMajor} fit.`,
+      );
+    }
   }
   if (context.situation === "responder-rebid" && hand.hcp <= 9) {
     return outbidPass(

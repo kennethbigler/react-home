@@ -8,9 +8,15 @@ import {
   BID_ORDER,
   cheapestBidAbove,
   highestBid,
+  isJumpOver,
   isRealBid,
 } from "./bid-order";
-import { SUIT_NAMES, suitFromBid, suitSymbol } from "./hand-evaluation";
+import {
+  hasShortness,
+  SUIT_NAMES,
+  suitFromBid,
+  suitSymbol,
+} from "./hand-evaluation";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
 import { isGameOrMore, rec } from "./refinement-helpers";
 
@@ -35,6 +41,7 @@ export function refineResponderRebid(
     BID_ORDER.find((b, i) => i > floor && b.endsWith(sym));
   const pSuit = suitFromBid(pBid);
   const mySuit1 = suitFromBid(myFirst);
+  const pFirstSuit = suitFromBid(pFirst);
 
   // 2♣–2♦–2M: with 3+ support, 4M is the weak raise, 3M shows values.
   if (
@@ -52,6 +59,128 @@ export function refineResponderRebid(
       `Partner's ${pBid} after 2♣–2♦ is natural. With ${hand[pSuit]}-card support, ${bid[0] === "4" ? "jump to game: in SAYC the direct 4-level raise is the WEAK one" : "raise to the 3-level: it shows support and some values, leaving room for slam"}.`,
       `${hand[pSuit]}+ ${pSuit} support — ${bid[0] === "4" ? "weak" : "constructive"}.`,
     );
+  }
+
+  // Forced to bid again: with 3+ cards in opener's major, prefer it to
+  // rebidding my own suit.
+  if (
+    /^Forced Rebid of Own Suit/.test(base.category) &&
+    pFirstSuit &&
+    (pFirstSuit === "hearts" || pFirstSuit === "spades") &&
+    hand[pFirstSuit] >= 3
+  ) {
+    const pref = above(suitSymbol(pFirstSuit));
+    if (pref && Number(pref[0]) <= 4)
+      return rec(
+        hand,
+        pref,
+        "Preference to Opener's Major (3-Card Support)",
+        `Partner's ${pBid} must be answered. With ${hand[pFirstSuit]} ${pFirstSuit}, prefer partner's major: ${pref}.`,
+        `${pFirstSuit} support.`,
+      );
+  }
+
+  // 3NT without a stopper in the opponents' suit: show my long suit instead.
+  if (
+    /^Bid 3NT After Opener's Rebid/.test(base.category) &&
+    hand.hasStopperInOpponentSuit === false
+  ) {
+    // a 6-card major: just bid its game; otherwise cue-bid their suit to
+    // ask partner for a stopper (forcing).
+    const longMajor = (["spades", "hearts"] as const).find((n) => hand[n] >= 6);
+    const oppSym = [context.lhoBid, context.rhoBid, context.auctionOpeningBid]
+      .filter((b): b is string => isRealBid(b) && /[♣♦♥♠]$/.test(b))
+      .map((b) => b[1])
+      .find((sym) => sym !== pFirst[1] && sym !== myFirst[1]);
+    const bid = longMajor
+      ? `4${suitSymbol(longMajor)}`
+      : oppSym
+        ? above(oppSym)
+        : undefined;
+    if (bid && BID_ORDER.indexOf(bid) > floor)
+      return rec(
+        hand,
+        bid,
+        longMajor
+          ? "Bid Your Major Game (No Stopper for 3NT)"
+          : "Cue-Bid Their Suit: Asking for a Stopper",
+        longMajor
+          ? `Game values, but no stopper in the opponents' suit for 3NT. With ${hand[longMajor]} ${longMajor}, bid game in it: ${bid}.`
+          : `Game values, but no stopper in the opponents' suit for 3NT. Cue-bid their suit (${bid}) — forcing — asking partner to bid 3NT with a stopper.`,
+        longMajor
+          ? `${hand[longMajor]}+ ${longMajor} — game.`
+          : "Game-forcing — do you have a stopper?",
+      );
+  }
+
+  // A 2NT invite with 4+ support for opener's FIRST suit and shortness:
+  // jump-prefer it instead.
+  if (
+    /^Invitational 2NT After Opener's Rebid/.test(base.category) &&
+    pFirstSuit &&
+    hand[pFirstSuit] >= 4 &&
+    hasShortness(hand)
+  ) {
+    const pref = above(suitSymbol(pFirstSuit));
+    const jump = pref ? `${parseInt(pref[0]) + 1}${pref.slice(1)}` : undefined;
+    if (jump && Number(jump[0]) <= 3)
+      return rec(
+        hand,
+        jump,
+        "Invitational Jump Preference (Fit and Shortness)",
+        `With ${hand[pFirstSuit]} ${pFirstSuit} and shortness, show the fit: ${jump} invites game (2NT would promise a balanced hand).`,
+        `${hand[pFirstSuit]}+ ${pFirstSuit}, invitational.`,
+      );
+  }
+
+  // Partner reopened with a double and then bid notrump (18-19): with a
+  // long major of my own, bid it — game with any values.
+  if (
+    context.partnerHasDoubled &&
+    pBid.endsWith("NT") &&
+    !isGameOrMore(pBid) &&
+    mySuit1 &&
+    (mySuit1 === "hearts" || mySuit1 === "spades") &&
+    hand[mySuit1] >= 6 &&
+    base.bid === "Pass"
+  ) {
+    const bid =
+      hcp >= 4 ? `4${suitSymbol(mySuit1)}` : above(suitSymbol(mySuit1));
+    if (bid)
+      return rec(
+        hand,
+        bid,
+        "Bid Your Long Major Opposite Partner's Strong Notrump",
+        `Partner doubled and then bid ${pBid} — a strong balanced hand. With ${hand[mySuit1]} ${mySuit1}, ${bid[0] === "4" ? "bid the game" : "show the suit"}: ${bid}.`,
+        `${hand[mySuit1]}+ ${mySuit1}.`,
+      );
+  }
+
+  // 2♣–2♦–(suit): opener's suit rebid forces one more bid. With no fit,
+  // show a 5-card suit, else raise a minor with 4+, else notrump.
+  if (
+    pFirst === "2♣" &&
+    myFirst === "2♦" &&
+    myPrev === "2♦" &&
+    pSuit &&
+    !isGameOrMore(pBid) &&
+    base.bid === "Pass"
+  ) {
+    const own = SUIT_NAMES.find((n) => n !== pSuit && hand[n] >= 5);
+    const bid = own
+      ? above(suitSymbol(own))
+      : (pSuit === "clubs" || pSuit === "diamonds") && hand[pSuit] >= 4
+        ? `4${pBid[1]}`
+        : above("NT");
+    if (bid) {
+      return rec(
+        hand,
+        bid,
+        "Answer Partner's Forcing Rebid After 2♣",
+        `After 2♣–2♦, partner's ${pBid} is forcing for one round, so you may not pass. ${own ? `Show your ${own}` : bid.endsWith("NT") ? "With no fit or long suit, bid notrump" : `Raise partner's ${pSuit}`}: ${bid}.`,
+        "Weak, but answering your force.",
+      );
+    }
   }
 
   // After my fourth-suit-forcing bid the auction is GAME-FORCING: never pass
@@ -98,7 +227,6 @@ export function refineResponderRebid(
 
   // I made a simple raise of partner's major and partner bid a new suit:
   // a GAME TRY — minimum signs off at the 3-level, maximum bids game.
-  const pFirstSuit = suitFromBid(pFirst);
   if (
     mySuit1 &&
     mySuit1 === pFirstSuit &&
@@ -108,17 +236,25 @@ export function refineResponderRebid(
     pSuit !== mySuit1 &&
     !isGameOrMore(pBid)
   ) {
-    const max = hand.hcp >= 9; // top of a 6-9 raise
-    const bid = max ? `4${suitSymbol(mySuit1)}` : above(suitSymbol(mySuit1));
+    const max = hcp >= 9; // top of a 6-9 raise
+    const signOff = above(suitSymbol(mySuit1));
+    const game = `4${suitSymbol(mySuit1)}`;
+    // A try that bypasses 3 of our suit leaves no sign-off: bid the game.
+    const bypassed = signOff !== undefined && signOff[0] !== "3";
+    const bid = max || bypassed ? game : signOff;
     if (bid) {
       return rec(
         hand,
         bid,
         max
           ? "Accept the Game Try (Maximum Raise)"
-          : "Decline the Game Try (Minimum Raise)",
-        `You raised partner's ${mySuit1}; partner's ${pBid} is a game try. With ${hand.hcp} HCP you are at the ${max ? "top" : "bottom"} of your raise: ${bid}.`,
-        max ? "Maximum raise — game." : "Minimum raise — declining.",
+          : bypassed
+            ? "Answer the Game Try (No Room to Sign Off)"
+            : "Decline the Game Try (Minimum Raise)",
+        bypassed && !max
+          ? `You raised partner's ${mySuit1}; partner's ${pBid} is a game try that went past 3${suitSymbol(mySuit1)}, so there is no sign-off below game: bid ${bid}.`
+          : `You raised partner's ${mySuit1}; partner's ${pBid} is a game try. With ${hcp} HCP you are at the ${max ? "top" : "bottom"} of your raise: ${bid}.`,
+        max ? "Maximum raise — game." : "Minimum raise.",
       );
     }
   }
@@ -146,15 +282,17 @@ export function refineResponderRebid(
   // (room to find 3NT) — with 3+ in partner's major bid its game, else 3NT.
   if (
     pFirstSuit &&
-    (pFirstSuit === "hearts" || pFirstSuit === "spades") &&
     mySuit1 &&
     mySuit1 !== pFirstSuit &&
     /^2[♣♦♥]$/.test(myFirst) &&
     myPrev === myFirst &&
     pBid === `3${myFirst[1]}` &&
+    !context.iAmPassedHand && // a passed hand's 2/1 is not forcing
     base.bid === "Pass"
   ) {
-    const bid = hand[pFirstSuit] >= 3 ? `4${suitSymbol(pFirstSuit)}` : "3NT";
+    const pMajor = pFirstSuit === "hearts" || pFirstSuit === "spades";
+    const bid =
+      pMajor && hand[pFirstSuit] >= 3 ? `4${suitSymbol(pFirstSuit)}` : "3NT";
     return rec(
       hand,
       bid,
@@ -168,18 +306,21 @@ export function refineResponderRebid(
   // (bid six with good trumps / a maximum), not a contract.
   if (
     base.category === "Accept Partner's Game" &&
+    // in competition 5M may be competitive or a control ask
+    !isRealBid(context.lhoBid) &&
+    !isRealBid(context.rhoBid) &&
     mySuit1 &&
     mySuit1 === pFirstSuit &&
     (mySuit1 === "hearts" || mySuit1 === "spades") &&
     pBid === `5${suitSymbol(mySuit1)}`
   ) {
     // top of the raise: 9 for a simple raise, 12 for a limit raise
-    const max = hand.hcp >= (myFirst[0] === "3" ? 12 : 9);
+    const max = hcp >= (myFirst[0] === "3" ? 12 : 9);
     return rec(
       hand,
       max ? `6${suitSymbol(mySuit1)}` : "Pass",
       max ? "Accept the Slam Try (Maximum Raise)" : "Decline the Slam Try",
-      `Partner's ${pBid} is above game, so it is a SLAM TRY asking you to bid six with a good hand for your raise. With ${hand.hcp} HCP you are at the ${max ? "top — bid six" : "bottom — pass"}.`,
+      `Partner's ${pBid} is above game, so it is a SLAM TRY asking you to bid six with a good hand for your raise. With ${hcp} HCP you are at the ${max ? "top — bid six" : "bottom — pass"}.`,
       max ? "Maximum raise — slam." : "Minimum raise — stop in five.",
     );
   }
@@ -318,13 +459,22 @@ export function refineAdvancerRebid(
   const doubledFirst =
     !!context.partnerHasDoubled && (pFirst === "" || pFirst === pBid);
   const mySuitNow = suitFromBid(myPrev);
-  const openSym = /^[1-3][♣♦♥♠]$/.test(context.auctionOpeningBid ?? "")
-    ? context.auctionOpeningBid![1]
-    : undefined;
+  // Every suit an opponent has bid: the doubler bidding one is a CUE-BID.
+  const oppSyms = new Set(
+    [context.auctionOpeningBid, context.lhoBid, context.rhoBid]
+      .filter((b): b is string => !!b && /^[1-7][♣♦♥♠]$/.test(b))
+      .map((b) => b[1]),
+  );
 
   // The doubler bid NOTRUMP: 15-18 after a balancing double; otherwise
   // 19-21 at the cheapest level, 22 with a jump. Raise to game or invite.
-  if (doubledFirst && pBid.endsWith("NT") && !isGameOrMore(pBid)) {
+  // (Not when the doubler RAISED my own notrump advance.)
+  if (
+    doubledFirst &&
+    pBid.endsWith("NT") &&
+    !myPrev.endsWith("NT") &&
+    !isGameOrMore(pBid)
+  ) {
     const floorBeforeNT = highestBid(
       [myPrev, context.lhoBid, context.rhoBid].filter(
         (b): b is string =>
@@ -359,18 +509,16 @@ export function refineAdvancerRebid(
   }
 
   // The doubler CUE-BID opener's suit: strong and forcing — never pass.
-  if (doubledFirst && pSuit && openSym && pBid[1] === openSym) {
+  if (doubledFirst && pSuit && oppSyms.has(pBid[1])) {
+    // an unbid 4-card suit first, then notrump with a stopper
     const four = SUIT_NAMES.filter(
-      (n) => suitSymbol(n) !== openSym && n !== mySuitNow && hand[n] >= 4,
+      (n) => !oppSyms.has(suitSymbol(n)) && n !== mySuitNow && hand[n] >= 4,
     )[0];
-    const bid =
-      hand.hasStopperInOpponentSuit === true
+    const bid = four
+      ? cheapestBidAbove(pBid, suitSymbol(four))
+      : hand.hasStopperInOpponentSuit === true || !mySuitNow
         ? cheapestBidAbove(pBid, "NT")
-        : four
-          ? cheapestBidAbove(pBid, suitSymbol(four))
-          : mySuitNow
-            ? cheapestBidAbove(pBid, suitSymbol(mySuitNow))
-            : cheapestBidAbove(pBid, "NT");
+        : cheapestBidAbove(pBid, suitSymbol(mySuitNow));
     if (bid) {
       return rec(
         hand,
@@ -391,7 +539,7 @@ export function refineAdvancerRebid(
     (pSuit === "hearts" || pSuit === "spades") &&
     !isGameOrMore(pBid)
   ) {
-    const jumped = parseInt(pBid[0]) - parseInt(myPrev[0]) >= 2;
+    const jumped = isJumpOver(pBid, [myPrev, context.lhoBid, context.rhoBid]);
     const accept = jumped ? hcp >= 5 || hand[pSuit] >= 5 : hcp >= 8;
     if (accept) {
       return rec(
@@ -404,7 +552,13 @@ export function refineAdvancerRebid(
     }
   }
 
-  if (pSuit && doubledFirst && !pBid.endsWith("NT")) {
+  if (
+    pSuit &&
+    doubledFirst &&
+    !pBid.endsWith("NT") &&
+    pSuit !== mySuitNow && // a declined raise of my suit stays a pass
+    !oppSyms.has(pBid[1])
+  ) {
     const oppSuitSym = [
       context.lhoBid,
       context.rhoBid,

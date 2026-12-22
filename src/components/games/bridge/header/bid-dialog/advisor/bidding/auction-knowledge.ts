@@ -4,7 +4,7 @@
  * alone (never from anyone's cards). Only the well-defined SAYC calls
  * narrow the ranges; every call also carries its tooltip meaning.
  */
-import { getBidMeaning } from "./bid-meaning";
+import { getBidMeaning, type BidMeaningContext } from "./bid-meaning";
 import { cheapestBidAbove, isRealBid } from "./bid-order";
 import { getRelatives } from "./positions";
 import type { AuctionState, BiddingPosition } from "./types";
@@ -55,6 +55,46 @@ function flatten(state: AuctionState): Flat[] {
   return out;
 }
 
+/** The tooltip context for `seat`'s call, given the calls made before it. */
+export function bidMeaningContext(
+  before: readonly Flat[],
+  seat: BiddingPosition,
+): BidMeaningContext {
+  const { partner } = getRelatives(seat);
+  const latest = (pred: (e: Flat) => boolean) =>
+    [...before].reverse().find(pred)?.call;
+  const first = (pred: (e: Flat) => boolean) => before.find(pred)?.call;
+  const lastNonPass = [...before].reverse().find((e) => e.call !== "Pass");
+  // Pass-out (balancing) seat for a call at index `i`: the two calls just
+  // before it were passes, and someone had made a real bid earlier.
+  const balancingAt = (i: number) =>
+    i >= 3 &&
+    before[i - 1]?.call === "Pass" &&
+    before[i - 2]?.call === "Pass" &&
+    before.slice(0, i - 2).some((e) => isRealBid(e.call));
+  const partnerLastReal = before.findLastIndex(
+    (e) => e.seat === partner && isRealBid(e.call),
+  );
+  return {
+    prevHighBid: latest((e) => isRealBid(e.call)),
+    bidderPreviousBid: latest((e) => e.seat === seat && e.call !== "Pass"),
+    bidderFirstBid: first((e) => e.seat === seat && isRealBid(e.call)),
+    bidderPartnerPreviousBid:
+      latest((e) => e.seat === partner && e.call !== "Pass") ?? "none",
+    auctionOpeningBid: first((e) => isRealBid(e.call)),
+    bidderPartnerFirstBid: first(
+      (e) => e.seat === partner && isRealBid(e.call),
+    ),
+    oppDoubledJustBefore:
+      !!lastNonPass &&
+      lastNonPass.call === "Double" &&
+      lastNonPass.seat !== partner &&
+      lastNonPass.seat !== seat,
+    inBalancingSeat: balancingAt(before.length),
+    partnerBalanced: partnerLastReal >= 0 && balancingAt(partnerLastReal),
+  };
+}
+
 export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
   const me = state.myPosition;
   const rel = getRelatives(me);
@@ -92,30 +132,17 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
     const partnerFirst = before.find(
       (e) => e.seat === partner && isRealBid(e.call),
     )?.call;
-    const partnerPrev =
-      [...before].reverse().find((e) => e.seat === partner && e.call !== "Pass")
-        ?.call ?? "none";
     const opening = openingIdx >= 0 ? flat[openingIdx] : undefined;
     const k = know.get(seat);
 
     if (k) {
-      const lastNonPass = [...before].reverse().find((e) => e.call !== "Pass");
       k.calls.push({
         call,
-        meaning: getBidMeaning(call, k.relationship, {
-          prevHighBid: lastReal?.call,
-          bidderPreviousBid: [...before]
-            .reverse()
-            .find((e) => e.seat === seat && e.call !== "Pass")?.call,
-          bidderPartnerPreviousBid: partnerPrev,
-          auctionOpeningBid: opening?.call,
-          bidderPartnerFirstBid: partnerFirst,
-          oppDoubledJustBefore:
-            !!lastNonPass &&
-            lastNonPass.call === "Double" &&
-            lastNonPass.seat !== partner &&
-            lastNonPass.seat !== seat,
-        }),
+        meaning: getBidMeaning(
+          call,
+          k.relationship,
+          bidMeaningContext(before, seat),
+        ),
       });
     }
 

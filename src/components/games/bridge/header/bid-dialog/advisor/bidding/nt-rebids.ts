@@ -1,4 +1,10 @@
-import { BID_ORDER, isRealBid } from "./bid-order";
+import {
+  BID_ORDER,
+  cheapestBidAbove,
+  highestBid,
+  isJumpOver,
+  isRealBid,
+} from "./bid-order";
 import {
   analyzeHand,
   calcTPWithFit,
@@ -49,10 +55,13 @@ export function getResponderNTRebid(
       const bid = pref ? `3${partnerFirstBid[1]}` : hcp >= 9 ? "3NT" : "2NT";
       return {
         bid,
-        category: "Answer Opener's Reverse After 1NT (Forcing)",
+        category: "Answer Opener's Forcing Reverse After 1NT",
         reasoning: `Partner's ${partnerNaturalBid} is a REVERSE (17+), forcing for one round — you may not pass. ${bid === "2NT" ? "With a minimum and no fit, bid 2NT." : bid === "3NT" ? `With ${hcp} HCP (top of your range) bid 3NT.` : `With 4+ ${suitFromBid(partnerFirstBid)}, give preference: ${bid}.`}`,
         handAnalysis: analysis,
-        whatYourBidTellsPartner: "Answering the forcing reverse.",
+        whatYourBidTellsPartner:
+          bid === "3NT"
+            ? "Top of my 1NT — game."
+            : "A minimum answer to your reverse.",
         expectedResponses: [],
         confidence: "medium",
       };
@@ -297,23 +306,18 @@ export function getResponderNTRebid(
     const rebidSameSuit = firstSuitName === partnerSuit;
     // The jump measure must clear any interference between my 1NT and
     // partner's rebid — a 3♣ forced past the opponents' 2♦ is NOT a jump.
-    const ntRebidFloorIdx = Math.max(
-      BID_ORDER.indexOf("1NT"),
-      ...[interferenceLho, interferenceRho]
-        .filter(
+    const ntRebidPrior = ["1NT", interferenceLho, interferenceRho];
+    const partnerJumped = isJumpOver(partnerNaturalBid, ntRebidPrior);
+    const cheapestInPartnerSuit = cheapestBidAbove(
+      highestBid(
+        ntRebidPrior.filter(
           (b): b is string =>
-            !!b && b !== "Pass" && b !== "Double" && b !== "Redouble",
-        )
-        .filter(
-          (b) => BID_ORDER.indexOf(b) < BID_ORDER.indexOf(partnerNaturalBid),
-        )
-        .map((b) => BID_ORDER.indexOf(b)),
+            isRealBid(b) &&
+            BID_ORDER.indexOf(b) < BID_ORDER.indexOf(partnerNaturalBid),
+        ),
+      ),
+      suitSymbol(partnerSuit),
     );
-    const cheapestInPartnerSuit = BID_ORDER.find(
-      (b, i) => i > ntRebidFloorIdx && b.endsWith(suitSymbol(partnerSuit)),
-    );
-    const partnerJumped =
-      !!cheapestInPartnerSuit && cheapestInPartnerSuit !== partnerNaturalBid;
     const partnerIsMajor = partnerSuit === "hearts" || partnerSuit === "spades";
 
     if (partnerJumped && !rebidSameSuit) {
@@ -588,8 +592,9 @@ export function getRebidAfterNT(
   /** The opponents' highest live bid, if any — a Stayman answer or transfer
    *  completion must clear it (or pass honestly). */
   oppFloorBid?: string,
-  /** My notrump came after a strong 2♣ opening (2NT = 22-24, 3NT = 25-27). */
-  after2C = false,
+  /** My opening bid: a 2♣ opening, or a suit opening my notrump REBID
+   *  followed, changes the range my notrump showed. */
+  myOpeningBid?: string,
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { hcp } = hand;
@@ -739,14 +744,21 @@ export function getRebidAfterNT(
   // Partner bid 4NT (quantitative invite to 6NT)
   if (partnerResponse === "4NT") {
     // Accept only at the TOP of the range my notrump showed.
+    const ntRebid = !!myOpeningBid && myOpeningBid !== myNTBid;
     const [lo, hi] =
-      myNTBid === "3NT"
-        ? [25, 27]
-        : myNTBid === "2NT"
-          ? after2C
-            ? [22, 24]
-            : [20, 21]
-          : [15, 17];
+      myOpeningBid === "2♣"
+        ? myNTBid === "3NT"
+          ? [25, 27]
+          : [22, 24]
+        : ntRebid
+          ? myNTBid === "1NT"
+            ? [12, 14]
+            : [18, 19]
+          : myNTBid === "2NT"
+            ? [20, 21]
+            : myNTBid === "3NT"
+              ? [25, 27]
+              : [15, 17];
     const accept = hcp >= hi;
     return {
       bid: accept ? "6NT" : "Pass",
@@ -1302,7 +1314,8 @@ export function getStaymanOpenerRebid(
     if (pMajor) {
       const fitLen = hand[pMajor as keyof Hand] as number;
       const hasFit = fitLen >= 3;
-      const isMax = hcp >= 16;
+      // 3M (5 cards, game-forcing) must reach game: treat it like a maximum
+      const isMax = hcp >= 16 || partnerContinuation?.[0] === "3";
       const sym = suitSymbol(pMajor);
       // 2×2 grid (per SAYC / bridgebum / CMU):
       //   fit + max  → 4M (game in major)

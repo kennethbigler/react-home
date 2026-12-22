@@ -94,9 +94,9 @@ export default function BidRecommendation({
       </Paper>
       {closeCall ? (
         <Typography variant="body2" role="note" sx={{ mb: 2 }}>
-          ⚖️ <strong>Close call:</strong> {colorSuits(bid)} or{" "}
-          {colorSuits(closeCall.bid)} — one HCP decides it. Your judgment counts
-          here.
+          <span aria-hidden="true">⚖️</span> <strong>Close call:</strong>{" "}
+          {colorSuits(bid)} or {colorSuits(closeCall.bid)} — one HCP decides it.
+          Your judgment counts here.
         </Typography>
       ) : null}
       {/* Hand analysis */}
@@ -199,7 +199,7 @@ export default function BidRecommendation({
           }}
         >
           <Typography variant="body2" role="note" sx={{ color: "black" }}>
-            ⚠️ {note}
+            <span aria-hidden="true">⚠️</span> {note}
           </Typography>
         </Paper>
       ) : null}

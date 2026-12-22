@@ -1,4 +1,4 @@
-import { BID_ORDER, isRealBid } from "./bid-order";
+import { BID_ORDER, isJumpOver, isRealBid } from "./bid-order";
 import {
   analyzeHand,
   calcTPWithFit,
@@ -317,7 +317,10 @@ export function getRebidAfterNegativeDouble(
   // No fit — bid NT with stopper or rebid own suit.  NT level is an HCP
   // decision (the hand is already balanced here).
   if (analysis.isBalanced && hand.hasStopperInOpponentSuit === true) {
-    const ntBid = liftStrain(hand.hcp >= 18 ? 2 : 1, "NT");
+    // Cheapest NT = 12-14; 18-19 jumps one level past it (to 3NT at most).
+    const ntMin = liftStrain(1, "NT");
+    const ntBid =
+      hand.hcp >= 18 ? `${Math.min(parseInt(ntMin[0]) + 1, 3)}NT` : ntMin;
     return {
       bid: ntBid,
       category: "NT Rebid After Negative Double",
@@ -797,26 +800,16 @@ export function getAfterOwnDouble(
 
   // With 19+ support points / exceptional extras: partner's response + my
   // strength = possible game
-  // A raise needs a real fit: 4+ cards (partner's forced answer may be a
-  // 3-card suit), or 3+ when partner JUMPED to show a 5+ card suit.
+  // A jump is measured against the cheapest bid in partner's suit over the
+  // auction at that point (the doubled bid or any later opponent bid below
+  // partner's call) — e.g. 3♥ over (1♦)–X–(3♦) is not a jump.
   const partnerJumped =
     !!partnerBid &&
-    !!opponentBid &&
     isRealBid(partnerBid) &&
-    isRealBid(opponentBid) &&
-    parseInt(partnerBid[0]) -
-      parseInt(
-        BID_ORDER.find(
-          (b, i) =>
-            i > BID_ORDER.indexOf(doubledBid ?? opponentBid) &&
-            b.endsWith(partnerBid.slice(1)),
-        )?.[0] ?? partnerBid[0],
-      ) >=
-      1;
-  const haveFitAOD =
-    !!partnerSuitName &&
-    hand[partnerSuitName as keyof Hand] !== undefined &&
-    (hand[partnerSuitName as keyof Hand] as number) >= (partnerJumped ? 3 : 4);
+    /[♣♦♥♠]$/.test(partnerBid) &&
+    isJumpOver(partnerBid, [doubledBid, opponentBid]);
+  // A raise needs 4-card support: even a jump advance may hold only 4.
+  const haveFitAOD = !!partnerSuitName && hand[partnerSuitName] >= 4;
   const oppSymAOD = (doubledBid ?? opponentBid)?.match(/[♠♥♦♣]$/)?.[0];
   const floorAOD2 = Math.max(
     partnerBid && isRealBid(partnerBid) ? BID_ORDER.indexOf(partnerBid) : -1,
@@ -1003,7 +996,7 @@ export function getAfterOwnDouble(
 
   // ── Negative doubler: partner (the OPENER) has ANSWERED the double ─────────
   // Opener's answer carries a range: the cheapest bid of my implied suit is a
-  // minimum (11-14), a JUMP shows 15-17.  My double promised only 6+, so the
+  // minimum (12-15), a JUMP shows 16-18.  My double promised only 6+, so the
   // game math is mine to finish: jump answer + ~10 support points = game.
   // Partner REBID THEIR OWN OPENED SUIT — that is NOT an answer to the double
   // (the double showed the UNBID major(s)); it just shows a minimum with extra
@@ -1196,7 +1189,7 @@ export function getAfterOwnDouble(
         return {
           bid: gameBidAOD,
           category: "Raise Opener's Jump Answer to Game",
-          reasoning: `Your negative double showed ${partnerSuitName} with 6+ pts, and partner's JUMP to ${partnerBid} shows a maximum opener (about 15-17) with 4-card support. With ${supportTP} support points the combined count reaches game — bid ${gameBidAOD}.`,
+          reasoning: `Your negative double showed ${partnerSuitName} with 6+ pts, and partner's JUMP to ${partnerBid} shows a maximum opener (about 16-18) with 4-card support. With ${supportTP} support points the combined count reaches game — bid ${gameBidAOD}.`,
           handAnalysis: analysis,
           whatYourBidTellsPartner:
             "About 10+ support points — enough for game opposite your jump.",
@@ -1212,7 +1205,7 @@ export function getAfterOwnDouble(
           category: inviteIsGame
             ? "Raise Opener's Answer to Game"
             : "Invite After Opener's Minimum Answer",
-          reasoning: `Your negative double showed ${partnerSuitName}, and partner's ${partnerBid} is the CHEAPEST answer — a minimum opener (about 11-14). With ${supportTP} support points (well beyond the 6+ your double promised), ${inviteIsGame ? `the combined count reaches game — bid ${inviteBidAOD}` : `raise once to ${inviteBidAOD} to invite game`}.`,
+          reasoning: `Your negative double showed ${partnerSuitName}, and partner's ${partnerBid} is the CHEAPEST answer — a minimum opener (about 12-15). With ${supportTP} support points (well beyond the 6+ your double promised), ${inviteIsGame ? `the combined count reaches game — bid ${inviteBidAOD}` : `raise once to ${inviteBidAOD} to invite game`}.`,
           handAnalysis: analysis,
           whatYourBidTellsPartner: `About 13+ support points${inviteIsGame ? " — enough for game opposite a minimum answer." : " — game interest opposite even a minimum."}`,
           expectedResponses: inviteIsGame

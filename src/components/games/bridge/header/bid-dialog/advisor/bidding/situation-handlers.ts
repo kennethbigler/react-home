@@ -7,6 +7,7 @@ import {
   BID_ORDER,
   cheapestBidAbove,
   highestBid,
+  isJumpOver,
   isRealBid,
 } from "./bid-order";
 import { getStaymanFollowUp } from "./conventions";
@@ -21,7 +22,7 @@ import {
   suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
-import { rec } from "./refinement-helpers";
+import { isGameOrMore, rec } from "./refinement-helpers";
 import type {
   AuctionContext,
   BidRecommendation,
@@ -53,7 +54,7 @@ export function respondToSuitOpening(
         hand,
         `3${pOpen[1]}`,
         "Passed-Hand Limit Raise",
-        `As a passed hand you can't make a forcing bid, so show your ${supportRS}-card ${pSuitRS} support and limit-raise values (${hand.hcp} HCP plus shortness) directly: 3${pOpen[1]}.`,
+        `As a passed hand you can't make a forcing bid, so show your ${supportRS}-card ${pSuitRS} support and limit-raise values (${hand.hcp} HCP${shortRS ? " plus shortness" : ""}) directly: 3${pOpen[1]}.`,
         `Limit raise (10-12) — passed hand.`,
       );
     }
@@ -164,6 +165,23 @@ export function negativeDoubleInContext(
   }
   // With an unbid 4-card major and under 10 HCP, the negative double is
   // the descriptive call — a cue-bid raise of partner's MINOR shows 10+.
+  const oneLevelMajor =
+    fourMajor && cheapestBidAbove(ocND, suitSymbol(fourMajor));
+  if (
+    /Cuebid Raise|Negative Double/.test(base.category) &&
+    fourMajor &&
+    oneLevelMajor?.[0] === "1" &&
+    unbidMajors.length === 2 &&
+    hand[unbidMajors.find((m) => m !== fourMajor)!] < 4
+  ) {
+    return rec(
+      hand,
+      oneLevelMajor,
+      "Natural 1-Level Major (Negative Double Would Show Both)",
+      `After ${openND}–(${ocND}) a negative double promises BOTH majors. With only ${fourMajor}, bid ${oneLevelMajor} naturally.`,
+      `4+ ${fourMajor}.`,
+    );
+  }
   if (
     /Cuebid Raise/.test(base.category) &&
     fourMajor &&
@@ -187,6 +205,18 @@ export function staymanResponseInContext(
   hand: Hand,
   context: AuctionContext,
 ): BidRecommendation {
+  // Opener DOUBLED their overcall of my Stayman: that is for PENALTY. With
+  // any length in their suit, leave it in.
+  const theirSuit = suitFromBid(context.lhoBid ?? context.rhoBid);
+  if (context.partnerBid === "Double" && theirSuit && hand[theirSuit] >= 2) {
+    return rec(
+      hand,
+      "Pass",
+      "Pass Partner's Penalty Double",
+      `Partner doubled their ${context.lhoBid ?? context.rhoBid} — after your Stayman that is for PENALTY, and with ${hand[theirSuit]} ${theirSuit} you are happy to defend. Pass.`,
+      "Defending their contract doubled.",
+    );
+  }
   // Partner's 1NT was a BALANCING overcall (11-14, not 15-17): value my
   // hand ~3 HCP lower so the 1NT-opening game thresholds don't apply.
   if (context.partnerNTWasBalancing && hand.hcp >= 3) {
@@ -371,11 +401,7 @@ export function cappellettiJumpAnswer(
     !/^3[♥♠]$/.test(pBid)
   )
     return undefined;
-  const below = [context.lhoBid, context.rhoBid].filter(
-    (b): b is string =>
-      isRealBid(b) && BID_ORDER.indexOf(b) < BID_ORDER.indexOf(pBid),
-  );
-  if (cheapestBidAbove(highestBid(["2♦", ...below]), pBid[1]) === pBid)
+  if (!isJumpOver(pBid, ["2♦", context.lhoBid, context.rhoBid]))
     return undefined; // not a jump — a competitive bid
   const accept = hand.hcp >= 14;
   return rec(
@@ -482,4 +508,89 @@ export function advanceBalancingOvercall(
     }
   }
   return advanceOC(hand);
+}
+
+/**
+ * In a GAME-FORCING auction, never pass partner's live bid below game: raise
+ * a major with 3+, else 3NT, else game in partner's suit.
+ */
+export function keepGameForce(
+  hand: Hand,
+  context: AuctionContext,
+  base: BidRecommendation,
+): BidRecommendation {
+  const pBid = context.partnerBid;
+  if (
+    base.bid !== "Pass" ||
+    !context.gameForcingCall ||
+    !isRealBid(pBid) ||
+    context.lastCall !== pBid ||
+    isGameOrMore(pBid)
+  )
+    return base;
+  const pSuit = suitFromBid(pBid);
+  const major = pSuit === "hearts" || pSuit === "spades";
+  const above = (b: string) => BID_ORDER.indexOf(b) > BID_ORDER.indexOf(pBid);
+  const bid =
+    pSuit && major && hand[pSuit] >= 3
+      ? `4${suitSymbol(pSuit)}`
+      : above("3NT")
+        ? "3NT"
+        : pSuit
+          ? `${major ? 4 : 5}${suitSymbol(pSuit)}`
+          : "4NT";
+  return rec(
+    hand,
+    bid,
+    "Keep the Game Force (No Stopping Below Game)",
+    `The auction became game-forcing with ${context.gameForcingCall}, so partner's ${pBid} cannot be passed. ${bid === "3NT" ? "Bid 3NT." : `Bid ${bid}.`}`,
+    "Still forcing to game.",
+  );
+}
+
+/**
+ * Advancing partner's overcall high in the auction with a strong hand of my
+ * own: rather than pass, show a 5+ card major or a 6+ card minor at the
+ * cheapest level up to game.
+ */
+export function strongAdvanceOwnSuit(
+  hand: Hand,
+  context: AuctionContext,
+  base: BidRecommendation,
+): BidRecommendation {
+  if (base.bid !== "Pass" || hand.hcp < 12) return base;
+  const floor = highestBid([
+    context.partnerBid,
+    context.lhoBid,
+    context.rhoBid,
+  ]);
+  const taken = new Set(
+    [
+      context.partnerBid,
+      context.lhoBid,
+      context.rhoBid,
+      context.auctionOpeningBid,
+    ]
+      .filter((b): b is string => isRealBid(b) && !b.endsWith("NT"))
+      .map((b) => b.slice(1)),
+  );
+  const own = SUIT_NAMES.filter(
+    (n) =>
+      !taken.has(suitSymbol(n)) &&
+      hand[n] >= (n === "hearts" || n === "spades" ? 5 : 6),
+  ).sort((a, b) => {
+    const major = (n: string) => (n === "hearts" || n === "spades" ? 1 : 0);
+    return major(b) - major(a) || hand[b] - hand[a];
+  })[0];
+  if (!own) return base;
+  const bid = cheapestBidAbove(floor, suitSymbol(own));
+  const gameLevel = own === "hearts" || own === "spades" ? 4 : 5;
+  if (!bid || Number(bid[0]) > gameLevel) return base;
+  return rec(
+    hand,
+    bid,
+    "Show Your Own Long Suit (Strong Hand)",
+    `With ${hand.hcp} HCP and ${hand[own]} ${own} of your own, don't sell out: bid ${bid} — natural, at the cheapest level.`,
+    `A strong hand with long ${own}.`,
+  );
 }

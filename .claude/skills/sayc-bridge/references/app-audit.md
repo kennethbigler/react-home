@@ -83,6 +83,11 @@ listed in `saycbridge-divergences.json` with a verdict:
 - Small pattern fixes live in `opener-rebid-refinements.ts` and
   `second-turn-refinements.ts` (applied after the base handlers);
   auction-aware wrappers live in `situation-handlers.ts`.
+- **Strict simulation.** `SIM_STRICT=1 SIM_SEEDS=… SIM_OUT=…` adds round-trip
+  checks (forcing call passed, game force stopped below game, tooltip vs
+  maker range/forcing mismatch, a "game" pass below game). The default suite
+  runs them on 5,000 deals; run fresh seed ranges (e.g. 40001+) to find new
+  cases. Build seed lists with `node -e`, and check the deal count.
 - **Round-trip every new call.** When a rule makes a new call, run partner's
   NEXT turn on the extended auction and check `getBidMeaning` for it: the
   common bug is a call partner's handler (or the tooltip) reads differently —

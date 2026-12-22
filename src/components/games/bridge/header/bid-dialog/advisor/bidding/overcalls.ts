@@ -629,7 +629,11 @@ export function getOvercall(
     const bestNonClub = suitCounts.sort((a, b) => b.count - a.count)[0];
     // Both opponents have shown values (23-27 combined) — competing at the
     // 2-level needs a real suit AND at least a smattering of high cards.
-    const hasLong5CardNonClub = bestNonClub.count >= 5 && hcp >= 6;
+    const weVul = vul === "we-only" || vul === "both";
+    const hasLong5CardNonClub =
+      bestNonClub.count >= 5 &&
+      hcp >= (weVul ? 10 : 8) &&
+      hand.goodSuitQuality !== false;
 
     if (hasLong5CardNonClub) {
       const sym = suitSymbol(bestNonClub.name);
@@ -1530,11 +1534,28 @@ export function getOvercall(
   // is short in their suit (no penalty double) and a partner who has shown
   // nothing, the sound action is to pass.
   const opponentLevel = parseInt(opponentBid[0]) || 0;
+  // At 4♣/4♦ (below game) a double is still TAKEOUT, but needs real values.
+  const theirMinorFour = /^4[♣♦]$/.test(opponentBid);
+  if (theirMinorFour && hcp >= 16 && inOpponentSuit <= 1) {
+    return {
+      bid: "Double",
+      category: "Takeout Double of Their 4-Level Minor",
+      reasoning: `The opponents are at ${opponentBid}, still below game. With ${hcp} HCP and shortness in their ${suitOpponent}, double for takeout — partner bids a major or the minor game.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: "Strong hand, short in their suit — takeout.",
+      expectedResponses: [],
+      confidence: "medium",
+    };
+  }
   if (opponentLevel >= 4) {
     return {
       bid: "Pass",
-      category: "Pass (Double Would Be Penalty at the Game Level)",
-      reasoning: `The opponents have bid to ${opponentBid}, a game-level contract. A takeout double only applies at low levels — a double of a freely-bid game is PENALTY, showing defensive tricks (length and strength in their trump suit), not shortness. With ${hcp} HCP and ${inOpponentSuit} card${inOpponentSuit === 1 ? "" : "s"} in their ${suitOpponent} suit, you do not have a penalty double, and your partner has not shown values. Pass and defend.`,
+      category: theirMinorFour
+        ? "Pass (Too High to Act Without a Strong Hand)"
+        : "Pass (Double Would Be Penalty at the Game Level)",
+      reasoning: theirMinorFour
+        ? `The opponents have bid ${opponentBid}. A double there is still takeout, but it needs about 16+ HCP with shortness in their suit; with ${hcp} HCP and ${inOpponentSuit} ${suitOpponent}, pass and defend.`
+        : `The opponents have bid to ${opponentBid}, a game-level contract. A takeout double only applies at low levels — a double of a freely-bid game is PENALTY, showing defensive tricks (length and strength in their trump suit), not shortness. With ${hcp} HCP and ${inOpponentSuit} card${inOpponentSuit === 1 ? "" : "s"} in their ${suitOpponent} suit, you do not have a penalty double, and your partner has not shown values. Pass and defend.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner:
         "No penalty double of their game and partner has shown nothing — passing to defend.",

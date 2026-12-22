@@ -1,5 +1,10 @@
-import { BID_ORDER, isRealBid } from "./bid-order";
-import { SUIT_NAMES, suitFromBid, suitSymbol } from "./hand-evaluation";
+import { BID_ORDER, cheapestBidAbove, isRealBid } from "./bid-order";
+import {
+  SUIT_NAMES,
+  SUIT_RANK,
+  suitFromBid,
+  suitSymbol,
+} from "./hand-evaluation";
 
 export interface BidMeaningContext {
   /** Most recent non-pass bid before this one */
@@ -12,8 +17,23 @@ export interface BidMeaningContext {
   auctionOpeningBid?: string;
   /** Partner's first real bid when it differs from their latest */
   bidderPartnerFirstBid?: string;
+  /** The bidder's own first real bid (tells an opener's later double from a
+   *  takeout double) */
+  bidderFirstBid?: string;
   /** True when the call immediately before this bid was an opponent's double */
   oppDoubledJustBefore?: boolean;
+  /** True when this call is in the pass-out (balancing) seat: the two calls
+   *  just before it were passes, after a real bid */
+  inBalancingSeat?: boolean;
+  /** True when the bidder's partner made their latest real bid in the
+   *  balancing seat (e.g. a balancing 1NT of 11-14) */
+  partnerBalanced?: boolean;
+}
+
+/** Level of the cheapest notrump bid available over `prevHighBid`. */
+function cheapestNTLevel(prevHighBid: string | undefined): number {
+  if (!prevHighBid || !/^[1-7]/.test(prevHighBid)) return 1;
+  return parseInt(prevHighBid[0]) + (prevHighBid.endsWith("NT") ? 1 : 0);
 }
 
 // ─── Bid meaning lookup ───────────────────────────────────────────────────────
@@ -34,11 +54,18 @@ export function getBidMeaning(
     bidderPartnerPreviousBid,
     auctionOpeningBid,
     bidderPartnerFirstBid,
+    bidderFirstBid,
     oppDoubledJustBefore = false,
+    inBalancingSeat = false,
+    partnerBalanced = false,
   }: BidMeaningContext = {},
 ): string {
   const isPartner = relationship === "partner";
   const isOpponent = relationship === "lho" || relationship === "rho";
+  // The bidder's first real bid (falls back to their previous call when the
+  // caller does not pass it) — equal to the auction's opening only for the
+  // player who opened.
+  const bidderFirst = bidderFirstBid ?? bidderPreviousBid;
 
   // ── Advancing/completing a CAPPELLETTI call over the opponents' 1NT ────────
   // If the bidder's OWN partner's first (or only) real call was Cappelletti
@@ -82,8 +109,13 @@ export function getBidMeaning(
           ? "2♦: the Cappelletti RELAY asking partner to reveal their real one-suiter. Artificial — says nothing about diamonds."
           : "2♦ from opponent: the Cappelletti relay asking their partner to reveal their real suit. Artificial — not natural diamonds.";
       }
-      // A JUMP to a major over partner's 2♦ (both majors) invites game.
-      if (partnerCapp === "2♦" && (bid === "3♥" || bid === "3♠")) {
+      // A JUMP to a major over partner's 2♦ (both majors) invites game; the
+      // cheapest 3-level bid over their interference is just competitive.
+      if (
+        partnerCapp === "2♦" &&
+        (bid === "3♥" || bid === "3♠") &&
+        cheapestBidAbove(prevHighBid, bid[1]) !== bid
+      ) {
         return isPartner
           ? `${bid}: a JUMP in ${suitNameCA} over your Cappelletti 2♦ (both majors) — INVITATIONAL, about 10+ pts with a 4-card fit. Bid game with a maximum.`
           : `${bid} from opponent: a jump over their partner's Cappelletti 2♦ — invitational, 10+ pts with a 4-card fit in ${suitNameCA}.`;
@@ -197,6 +229,9 @@ export function getBidMeaning(
   if (
     !!bidderPreviousBid &&
     /^1[♥♠]$/.test(bidderPreviousBid) &&
+    // the bidder OPENED the major and 2NT was partner's FIRST response
+    bidderPreviousBid === auctionOpeningBid &&
+    bidderPartnerFirstBid === "2NT" &&
     bidderPartnerPreviousBid === "2NT" &&
     /^[3-4][♥♠]$/.test(bid) &&
     bid.slice(1) === bidderPreviousBid.slice(1)
@@ -205,8 +240,8 @@ export function getBidMeaning(
       bidderPreviousBid.slice(1) === "♥" ? "hearts" : "spades";
     const isGameSignoffO = bid[0] === "4";
     return isPartner
-      ? `${bid}: your rebid after partner's Jacoby 2NT (a game-forcing raise of your ${jacobyMajorO} opening) — ${isGameSignoffO ? "a MINIMUM sign-off at game, no shortness or extra strength to show" : "a slam try below game, describing more of your hand"}. Not a natural/competitive rebid; the game force was set by partner's 2NT.`
-      : `${bid} from opponent: their rebid after their partner's Jacoby 2NT — ${isGameSignoffO ? "a minimum sign-off at game" : "a slam try"}, not a natural/competitive rebid.`;
+      ? `${bid}: your rebid after partner's 2NT raise of your ${jacobyMajorO} (Jacoby, game-forcing — or Jordan, a limit raise, after their double) — ${isGameSignoffO ? "a MINIMUM: game and no more" : "below game: a slam try after Jacoby, a sign-off after Jordan"}.`
+      : `${bid} from opponent: their rebid after their partner's 2NT raise (Jacoby or Jordan) — ${isGameSignoffO ? "a minimum at game" : "below game"}.`;
   }
 
   // ── Raises: bidding the suit the bidder's PARTNER already showed ───────────
@@ -214,6 +249,22 @@ export function getBidMeaning(
     bidderPartnerPreviousBid && !bidderPartnerPreviousBid.endsWith("NT")
       ? bidderPartnerPreviousBid.slice(1)
       : undefined;
+  // Opener's NEW suit below game after partner's uncontested single raise
+  // of the opened major: a GAME TRY (help-suit), not a reverse/jump shift.
+  if (
+    /^[23][♣♦♥♠]$/.test(bid) &&
+    !!bidderPreviousBid &&
+    /^1[♥♠]$/.test(bidderPreviousBid) &&
+    bidderPreviousBid === auctionOpeningBid &&
+    bidderPartnerPreviousBid === `2${bidderPreviousBid[1]}` &&
+    prevHighBid === bidderPartnerPreviousBid &&
+    bid.slice(1) !== bidderPreviousBid.slice(1)
+  ) {
+    const major = suitFromBid(bidderPreviousBid) ?? "hearts";
+    return isPartner
+      ? `${bid}: a GAME TRY after your raise of ${major} — about 16-18, asking for help in ${suitFromBid(bid) ?? "clubs"}. Bid game with a maximum raise (or help there); sign off in 3${bidderPreviousBid[1]} with a minimum.`
+      : `${bid} from opponent: a game try after their partner's raise — asking whether to bid game.`;
+  }
   // Partner's FIRST suit also counts as "shown" — a jump back to it after
   // partner introduced a second suit is a (delayed) RAISE, not a new suit.
   const partnerFirstSuit =
@@ -230,8 +281,6 @@ export function getBidMeaning(
       partnerShownSuit && bid.slice(1) === partnerShownSuit
         ? bidderPartnerPreviousBid!
         : bidderPartnerFirstBid!;
-    // The bidder had shown this suit THEMSELVES and partner raised it — the
-    // re-raise is a GAME TRY by the suit-shower (16-18), not a limited raise.
     // Five of the major the bidder opened, after partner's uncontested
     // raise: a SLAM TRY ("bid six with good trumps"), not a game bid.
     if (
@@ -246,13 +295,16 @@ export function getBidMeaning(
         ? `${bid}: a SLAM TRY after your raise — skipping game asks you to bid six with good trumps (or a maximum raise) and pass with poor ones. Not a sign-off at game.`
         : `${bid} from opponent: a slam try after their partner's raise — asking for six with good trumps.`;
     }
+    // The bidder had shown this suit THEMSELVES and partner raised it — the
+    // re-raise is a GAME TRY by the suit-shower (16-18), not a limited raise.
+    // (Also the OPENER's first suit after partner's preference back to it,
+    // e.g. 1♦–1♥–1♠–2♦–3♦.)
+    const bidderShowedSuit = (b: string | undefined) =>
+      !!b && /^[1-7][♠♥♦♣]$/.test(b) && b.slice(1) === partnerShownSuit;
     if (
-      bidderPreviousBid &&
-      !bidderPreviousBid.endsWith("NT") &&
-      bidderPreviousBid !== "Pass" &&
-      bidderPreviousBid !== "Double" &&
-      bidderPreviousBid !== "Redouble" &&
-      bidderPreviousBid.slice(1) === partnerShownSuit &&
+      partnerShownSuit &&
+      (bidderShowedSuit(bidderPreviousBid) ||
+        (bidderShowedSuit(bidderFirst) && bidderFirst === auctionOpeningBid)) &&
       parseInt(bid[0]) < (["♣", "♦"].includes(partnerShownSuit) ? 5 : 4)
     ) {
       // If the last bid before this one was the partnership's own raise, it is
@@ -275,6 +327,7 @@ export function getBidMeaning(
         const sideOvercalledGT =
           !!auctionOpeningBid &&
           bidderPreviousBid !== auctionOpeningBid &&
+          bidderFirst !== auctionOpeningBid &&
           bidderPartnerFirstBid !== auctionOpeningBid;
         const gtRange = sideOvercalledGT ? "14-15" : "16-18";
         return isPartner
@@ -286,8 +339,8 @@ export function getBidMeaning(
         : `${bid} from opponent: a competitive re-bid of the raised suit over the interference — no extra strength promised.`;
     }
     const lvl = parseInt(bid[0]);
-    const prevLvl = parseInt(matchedPartnerSuitBid[0]) || 1;
-    const jumped = lvl > prevLvl + 1;
+    // measured over the auction so far: 3♥ over their 2♦ is no jump
+    const jumped = cheapestBidAbove(prevHighBid, bid.slice(1)) !== bid;
     const raiseIsMinor = bid.slice(1) === "♣" || bid.slice(1) === "♦";
     const raiseAtGame = lvl >= (raiseIsMinor ? 5 : 4);
     const who = isPartner ? "Partner" : "The opponent";
@@ -305,17 +358,25 @@ export function getBidMeaning(
         ? `${bid}: the 1NT opener raising the natural suit you bid over the interference — good support (usually 4 cards) with a maximum. Competitive/invitational, NOT forcing: your suit bid could have been very weak, so pass with nothing extra.`
         : `${bid} from opponent: the 1NT opener raising their partner's natural suit bid (systems were off over the interference) — 4-card support, maximum NT opening. Not forcing.`;
     }
-    // The OPENER raising responder's 1-LEVEL suit: 4-card support with a
-    // minimum-range opener (about 12-15 support points) — NOT the responder's
-    // limited 6-9 single raise.
-    if (
-      bidderPreviousBid &&
-      auctionOpeningBid === bidderPreviousBid &&
-      !auctionOpeningBid.endsWith("NT") &&
-      /^1[♠♥♦♣]$/.test(bidderPartnerPreviousBid!) &&
-      !jumped &&
-      !raiseAtGame
-    ) {
+    // The OPENER raising responder's 1-LEVEL suit (also after the opener's
+    // own second suit): 4-card support with a minimum-range opener (about
+    // 12-15 support points) — NOT the responder's limited 6-9 single raise.
+    // A raise to the 3-level skips the 2-level raise: invitational 16-18,
+    // even when interference made it the cheapest bid in the suit (8 trumps
+    // do not justify a free 3-level raise with a minimum).
+    const openerRaisesOneLevel =
+      !!bidderFirst &&
+      bidderFirst === auctionOpeningBid &&
+      /^1[♠♥♦♣]$/.test(bidderFirst) &&
+      /^1[♠♥♦♣]$/.test(bidderPartnerPreviousBid ?? "") &&
+      matchedPartnerSuitBid === bidderPartnerPreviousBid &&
+      !raiseAtGame;
+    if (openerRaisesOneLevel && lvl === 3) {
+      return isPartner
+        ? `${bid}: the OPENER's JUMP raise of your 1-level response — 4-card support with 16-18 support points, INVITATIONAL. Bid game with about 9+ HCP; pass with a minimum.`
+        : `${bid} from opponent: the opener's jump raise of their partner's response — 4-card support, 16-18 support points, invitational.`;
+    }
+    if (openerRaisesOneLevel && !jumped) {
       return isPartner
         ? `${bid}: the OPENER raising your 1-level response — usually 4-card support with a minimum opener (about 12-15 support points). Not forcing; invite with ~11+, bid game with ~13+.`
         : `${bid} from opponent: the opener raising their partner's response — 4-card support, minimum opener (about 12-15).`;
@@ -338,21 +399,18 @@ export function getBidMeaning(
         ? `${bid}: a simple PREFERENCE back to your FIRST suit after you showed two suits — just picking the better of your suits, often with only 2-3 card support. About 6-10 pts; NOT a constructive raise, not forcing.`
         : `${bid} from opponent: a preference back to their partner's first suit after two suits were shown — 2-3 card support is enough, about 6-10 pts, not forcing.`;
     }
-    // The same preference at the CHEAPEST level that only looks like a jump
-    // because partner's second suit (e.g. a reverse) pushed the level up —
-    // a minimum, not a 10-12 jump raise.
+    // The same preference at the 3-level, pushed up by partner's second
+    // suit (e.g. a reverse) — still the cheapest bid: a minimum, not a
+    // 10-12 jump raise.
     if (
-      jumped &&
+      !jumped &&
       !raiseAtGame &&
+      lvl >= 3 &&
       partnerShownSuit &&
       bid.slice(1) !== partnerShownSuit &&
       bid.slice(1) === partnerFirstSuit &&
       !!prevHighBid &&
-      prevHighBid === bidderPartnerPreviousBid &&
-      BID_ORDER.find(
-        (b, i) =>
-          i > BID_ORDER.indexOf(prevHighBid) && b.endsWith(bid.slice(1)),
-      ) === bid
+      prevHighBid === bidderPartnerPreviousBid
     ) {
       return isPartner
         ? `${bid}: a simple PREFERENCE back to your FIRST suit at the cheapest level — a minimum, often with only 2-3 card support. The level was forced by your second suit; NOT a jump raise.`
@@ -369,7 +427,7 @@ export function getBidMeaning(
       bid.slice(1) === partnerShownSuit &&
       partnerFirstSuit &&
       partnerFirstSuit !== partnerShownSuit &&
-      "♣♦♥♠".indexOf(partnerShownSuit) < "♣♦♥♠".indexOf(partnerFirstSuit) &&
+      SUIT_RANK[partnerShownSuit] < SUIT_RANK[partnerFirstSuit] &&
       bidderPartnerFirstBid === auctionOpeningBid &&
       /^1[♠♥♦♣]$/.test(bidderPartnerFirstBid ?? "") &&
       /^1[♠♥♦♣]$/.test(bidderPreviousBid ?? "") &&
@@ -412,6 +470,7 @@ export function getBidMeaning(
       if (
         !!auctionOpeningBid &&
         /^[1-7][♠♥♦♣]$/.test(auctionOpeningBid) &&
+        bidderFirstBid !== auctionOpeningBid &&
         bidderPartnerFirstBid !== undefined &&
         bidderPartnerFirstBid !== auctionOpeningBid
       ) {
@@ -427,6 +486,23 @@ export function getBidMeaning(
         ? `${bid}: raising the suit partner answered your double with — INVITATIONAL, showing real extras beyond what the double alone promised. Bid game with a sound hand, pass with a bare minimum.`
         : `${bid} from opponent: raising the suit their partner answered the double with — invitational, more extras than the double alone promised.`;
     }
+    // RESPONDER's single raise directly over a takeout DOUBLE of partner's
+    // opening: competitive and often lighter than a normal raise (strong
+    // hands redouble or bid Jordan 2NT), so it covers the weak end too.
+    if (
+      oppDoubledJustBefore &&
+      !jumped &&
+      !raiseAtGame &&
+      bidderPreviousBid === undefined &&
+      !!bidderPartnerFirstBid &&
+      /^1[♠♥♦♣]$/.test(bidderPartnerFirstBid) &&
+      bidderPartnerFirstBid === auctionOpeningBid &&
+      matchedPartnerSuitBid === bidderPartnerFirstBid
+    ) {
+      return isPartner
+        ? `${bid}: a RAISE of your ${bidderPartnerFirstBid} over the opponents' takeout double — 3+ card support with a weak-to-moderate hand (about 0-9 support points), competing to take away their bidding room. With 10+ they would redouble or bid Jordan 2NT. Not invitational.`
+        : `${bid} from opponent: a competitive raise of their partner's ${bidderPartnerFirstBid} over the double — 3+ support, about 0-9 support points.`;
+    }
     // A raiser who already LIMITED their hand with a natural NT RESPONSE is
     // showing the TOP of that range, not the generic 6-9 single raise. This
     // must NOT fire when the earlier "1NT"/"2NT" was instead a strong
@@ -437,6 +513,18 @@ export function getBidMeaning(
       auctionOpeningBid !== undefined &&
       !auctionOpeningBid.endsWith("NT") &&
       bidderPreviousBid !== auctionOpeningBid;
+    // The OPENER raising partner's suit at a later turn: it agrees the
+    // suit; the strength was shown by opener's earlier bids.
+    if (
+      !raiseAtGame &&
+      !!bidderFirstBid &&
+      bidderFirstBid === auctionOpeningBid &&
+      bidderPreviousBid !== bidderFirstBid
+    ) {
+      return isPartner
+        ? `${bid}: the OPENER raising your ${matchedPartnerSuitBid} — 4-card support (or 3 with a ruffing value); strength as opener's earlier bids showed. It agrees the suit.`
+        : `${bid} from opponent: the opener raising their partner's ${matchedPartnerSuitBid} — agreeing the suit.`;
+    }
     return `${bid}: a RAISE of ${isPartner ? "their partner's" : "their partner's"} ${matchedPartnerSuitBid} — ${raiseAtGame ? "to GAME: to play, based on fit and playing strength (could be strong, or extending a preempt in competition)" : jumped ? "support for the suit with invitational-to-preemptive values (jump raise: 10-12 constructive, or weak with extra trumps in competition)" : raiserLimitedWithNT ? `support for the suit at the TOP of the range their earlier ${bidderPreviousBid} showed (about 9-12) — invitational` : "support for the suit with a limited hand (single raise ≈ 6-9 support points; raising an overcall in competition can be 0-9 with 4 trumps)"}. ${who} is showing a fit, not a new suit.`;
   }
 
@@ -447,6 +535,8 @@ export function getBidMeaning(
     bidderPreviousBid === "Double" &&
     !!auctionOpeningBid &&
     /^[1-7][♠♥♦♣]$/.test(auctionOpeningBid) &&
+    // the bidder did not open (an opener's later double is not takeout)
+    bidderFirstBid !== auctionOpeningBid &&
     bidderPartnerFirstBid !== undefined &&
     bidderPartnerFirstBid !== auctionOpeningBid &&
     // partner's advance was natural (not a cue-bid of the opener's suit)
@@ -460,11 +550,16 @@ export function getBidMeaning(
       prevHighBid !== bidderPartnerPreviousBid
     )
       oppSuitsD.push(prevHighBid.slice(1));
+    if (bid.endsWith("NT") && bidderPartnerPreviousBid?.endsWith("NT")) {
+      return isPartner
+        ? `${bid}: the takeout DOUBLER raising your notrump advance — an INVITATION with extra values. Bid game at the top of your range.`
+        : `${bid} from opponent: the takeout doubler raising their partner's notrump — invitational.`;
+    }
     if (bid.endsWith("NT")) {
       if (/^[12]NT$/.test(bid)) {
         return isPartner
-          ? `${bid}: the takeout DOUBLER bidding notrump — too strong for a 1NT overcall: balanced, about 18-20 (15-18 after a balancing double), with the opponents' suit stopped.`
-          : `${bid} from opponent: the takeout doubler's notrump rebid — balanced, about 18-20 (15-18 after a balancing double).`;
+          ? `${bid}: the takeout DOUBLER bidding notrump — too strong for a 1NT overcall: balanced, about 19-21 (15-18 after a balancing double), with the opponents' suit stopped.`
+          : `${bid} from opponent: the takeout doubler's notrump rebid — balanced, about 19-21 (15-18 after a balancing double).`;
       }
     } else if (oppSuitsD.includes(bid.slice(1))) {
       return isPartner
@@ -635,6 +730,11 @@ export function getBidMeaning(
           : `${bid} from opponent over their partner's NT: natural 6+ suit, forcing with slam interest.`;
       }
       if (uncontested && bid === "2NT") {
+        if (partnerBalanced && bidderPartnerPreviousBid === "1NT") {
+          return isPartner
+            ? "2NT facing your BALANCING 1NT (11-14): natural INVITATION to 3NT — about 11-12 pts, no 4-card major worth showing. Pass with 11-12; bid 3NT with 13-14."
+            : "2NT from opponent facing their partner's balancing 1NT: natural invitation, about 11-12 pts.";
+        }
         return isPartner
           ? "2NT facing your 1NT: natural INVITATION to 3NT — about 8-9 pts, no 4-card major worth showing. (Facing a BALANCING 1NT of 11-14, the invite shows more: about 11-12.)"
           : "2NT from opponent facing their partner's NT: natural invitation, about 8-9 pts (11-12 facing a balancing 1NT).";
@@ -883,6 +983,11 @@ export function getBidMeaning(
     partnerKnownSilent &&
     bid === "1NT"
   ) {
+    if (inBalancingSeat) {
+      return isPartner
+        ? "BALANCING 1NT (in the pass-out seat): balanced 11-14 HCP with a stopper in their suit — about a king lighter than a direct 1NT overcall, because you may hold the values partner could not show. Stayman and transfers apply."
+        : "Balancing 1NT from opponent (pass-out seat): balanced 11-14 HCP with a stopper — lighter than a direct 1NT overcall.";
+    }
     return isPartner
       ? "1NT OVERCALL: balanced 15-18 HCP with a stopper in the opener's suit (slightly stronger than a 1NT opening). Stayman and transfers usually still apply. (In the BALANCING/pass-out seat it is about a king lighter: 11-14 HCP.)"
       : "1NT overcall from opponent: balanced 15-18 HCP with a stopper in partner's suit (11-14 if made in the balancing/pass-out seat).";
@@ -1122,7 +1227,8 @@ export function getBidMeaning(
       (bidderPreviousBid === "2♦" || bidderPreviousBid === "2♥") &&
       (bidderPartnerPreviousBid === "2♥" ||
         bidderPartnerPreviousBid === "2♠") &&
-      auctionOpeningBid === "1NT" &&
+      // partner's 1NT: the opening or a (systems-on) 1NT overcall
+      (auctionOpeningBid === "1NT" || bidderPartnerFirstBid === "1NT") &&
       (bid === "2NT" || bid === "3NT")
     ) {
       const transferMajorTT = bidderPreviousBid === "2♦" ? "hearts" : "spades";
@@ -1141,9 +1247,21 @@ export function getBidMeaning(
       bidderPreviousBid === "2♣" &&
       (auctionOpeningBid === undefined || auctionOpeningBid === "2♣")
     ) {
-      return bid.endsWith("NT")
-        ? `${bid} after the artificial 2♣ opening: ${bid === "2NT" ? "balanced 22-24 HCP (a 3NT rebid over 2♦ would show 25-27). Stayman and transfers apply one level up." : "balanced — 25-27 HCP when bid freely over 2♦; after a 3-level positive response it is also the CHEAPEST rebid for a 22-24 balanced hand, so the range is 22-27 there."}`
-        : `${bid} after the artificial 2♣ opening: their REAL suit (5+ cards), forcing to game.`;
+      if (bid.endsWith("NT")) {
+        // Cheapest NT = 22-24, one level higher = 25-27 — unless the
+        // response (or interference) already pushed the cheapest NT to 3NT+,
+        // where both balanced ranges land on the same bid.
+        const ntLvl2c = parseInt(bid[0]);
+        const cheapestNT2c = cheapestNTLevel(prevHighBid);
+        const ntRange2c =
+          cheapestNT2c >= 3
+            ? `balanced 22-27 HCP — the response${prevHighBid === bidderPartnerPreviousBid ? "" : " or the interference"} pushed the cheapest notrump to ${cheapestNT2c}NT, so it covers both the 22-24 and the 25-27 hand`
+            : ntLvl2c === cheapestNT2c
+              ? `balanced 22-24 HCP (a jump to ${cheapestNT2c + 1}NT would show 25-27).${bid === "2NT" ? " Stayman and transfers apply one level up." : ""}`
+              : "balanced 25-27 HCP — a jump past the cheapest notrump.";
+        return `${bid} after the artificial 2♣ opening: ${ntRange2c}`;
+      }
+      return `${bid} after the artificial 2♣ opening: their REAL suit (5+ cards), forcing to game.`;
     }
     // A REBID by the RESPONDER in a strong-2♣ auction (their own previous
     // bid was the positive response, e.g. 3♦, not 2♣ itself) — the whole
@@ -1166,7 +1284,9 @@ export function getBidMeaning(
     if (
       auctionOpeningBid === "2♣" &&
       bidderPreviousBid !== "2♣" &&
-      bidderPreviousBid !== undefined
+      bidderPreviousBid !== undefined &&
+      // a Blackwood asker's next call is a placement, handled below
+      bidderPreviousBid !== "4NT"
     ) {
       return bid.endsWith("NT")
         ? `${bid} after the strong 2♣ opening: the auction is already game-forcing — this places or explores the contract based on the combined strength shown so far, not a standalone opening NT range.`
@@ -1181,6 +1301,47 @@ export function getBidMeaning(
       return `${bid}: placing the contract after the ${bidderPreviousBid === "4NT" ? "Blackwood ace ask" : "king ask"} — a sign-off based on the response.`;
     }
     if (bid.endsWith("NT")) {
+      // The OPENER's first rebid in notrump after partner's suit response
+      // (or negative double): the cheapest NT is a balanced minimum, a jump
+      // shows 18-19 (15-17 would have opened 1NT).
+      const ntLvlR = parseInt(bid[0]);
+      const cheapestNTR = cheapestNTLevel(prevHighBid);
+      const openerFirstRebidNT =
+        !!bidderFirst &&
+        bidderFirst === auctionOpeningBid &&
+        /^1[♠♥♦♣]$/.test(bidderFirst) &&
+        // still unlimited: only 1-level suits so far
+        /^1[♠♥♦♣]$/.test(bidderPreviousBid) &&
+        !!bidderPartnerPreviousBid &&
+        // a new-suit response (not a raise) or a negative double
+        (bidderPartnerPreviousBid === "Double" ||
+          (/^[12][♠♥♦♣]$/.test(bidderPartnerPreviousBid) &&
+            bidderPartnerPreviousBid.slice(1) !== bidderFirst.slice(1))) &&
+        ntLvlR <= 3;
+      // Jacoby 2NT reply: 3NT = 15-17 with no shortness.
+      if (
+        bid === "3NT" &&
+        /^1[♥♠]$/.test(bidderPreviousBid) &&
+        bidderPreviousBid === auctionOpeningBid &&
+        bidderPartnerPreviousBid === "2NT" &&
+        prevHighBid === "2NT"
+      ) {
+        return isPartner
+          ? `3NT reply to your Jacoby 2NT: 15-17 HCP with no singleton or void and no good 5-card side suit — between the 4${bidderPreviousBid[1]} minimum and the 3${bidderPreviousBid[1]} 18+ slam try.`
+          : "3NT from opponent answering their partner's Jacoby 2NT: 15-17 HCP, no shortness.";
+      }
+      if (openerFirstRebidNT) {
+        const contested = prevHighBid !== bidderPartnerPreviousBid;
+        const openerNTText =
+          ntLvlR > cheapestNTR
+            ? `a JUMP in notrump — balanced 18-19 HCP, too strong for a 1NT opening. Not forcing: ${ntLvlR === 3 ? "you pass or look for slam" : "raise to 3NT with about 7+"}.`
+            : cheapestNTR >= 3 && contested
+              ? "balanced 12-19 HCP (12-14 or 18-19; 15-17 would have opened 1NT) with their suit stopped — the interference pushed the cheapest notrump to game, taking away the jump a strong hand would make."
+              : `the cheapest notrump — a balanced minimum, 12-14 HCP${contested ? ", with their suit stopped" : ""} (a jump would show 18-19).`;
+        return isPartner
+          ? `${bid} REBID by the opener (they opened ${bidderFirst}): ${openerNTText}`
+          : `${bid} from opponent: the opener's notrump rebid after their ${bidderFirst} opening — ${openerNTText}`;
+      }
       if (bid === "3NT") {
         return isPartner
           ? `3NT REBID (they bid ${bidderPreviousBid} earlier): choosing game in notrump — an opener shows 18-19 HCP; a responder simply has enough for game opposite what you showed (0+ pts facing a strong 2♣ or 2NT sequence, up to ~16 facing a minimum). Not an opening NT range.`
@@ -1277,7 +1438,10 @@ export function getBidMeaning(
             /^[1-7][♠♥♦♣]$/.test(auctionOpeningBid) &&
             auctionOpeningBid.slice(1) === cueSuitT &&
             auctionOpeningBid !== bidderPreviousBid &&
-            auctionOpeningBid !== bidderPartnerPreviousBid;
+            auctionOpeningBid !== bidderPartnerPreviousBid &&
+            // our side's own opening is no cue
+            auctionOpeningBid !== bidderPartnerFirstBid &&
+            auctionOpeningBid !== bidderFirstBid;
           const viaPrevHigh =
             !!prevHighBid &&
             /^[1-7][♠♥♦♣]$/.test(prevHighBid) &&
@@ -1347,8 +1511,26 @@ export function getBidMeaning(
           ? `${bid}: the RESPONDER's JUMP rebid of their own suit — a good 6+ card suit with INVITATIONAL values (about 10-12 pts). Not forcing: pass with a minimum, bid game with extras.`
           : `${bid} from opponent: the responder's jump rebid of their suit — invitational, about 10-12 pts with a good 6+ card suit.`;
       }
+      // The OPENER's partner already promised 10+ with a 2-level (or
+      // higher) new suit: a jump to game needs less — about 16-18.
+      const partnerNewSuitTwoPlus =
+        !!bidderFirst &&
+        bidderFirst === auctionOpeningBid &&
+        !!bidderPartnerPreviousBid &&
+        /^[2-3][♠♥♦♣]$/.test(bidderPartnerPreviousBid) &&
+        bidderPartnerPreviousBid === bidderPartnerFirstBid &&
+        bidderPartnerPreviousBid.slice(1) !== bidSuitSym;
+      // The suit was already REBID (its strength shown): game now places
+      // the contract.
+      const suitAlreadyRebid =
+        bidderPreviousBid !== bidderFirst &&
+        bidderFirst?.slice(1) === bidSuitSym;
       const strengthText = atGame
-        ? "a JUMP TO GAME in their own suit — about 19-21 pts with a self-sufficient 6-7 card suit (or, if partner's last bid was a cuebid of an enemy suit, simply accepting that forcing raise with no extra strength)"
+        ? !rebidJump || suitAlreadyRebid
+          ? `GAME at ${rebidJump ? "a jump" : "the cheapest level the auction allows"} — ${suitAlreadyRebid ? "placing the contract; their strength was already shown by the earlier rebid of this suit" : "competing or accepting a forcing auction; the level itself shows no extra strength (a minimum is possible)"}`
+          : partnerNewSuitTwoPlus
+            ? `a JUMP TO GAME in their own suit opposite your ${bidderPartnerPreviousBid} (10+) — about 16-21 pts with a self-sufficient 6-7 card suit: game on combined values (slam is possible only at the top of the range)`
+            : "a JUMP TO GAME in their own suit — about 19-21 pts with a self-sufficient 6-7 card suit (or, if partner's last bid was a cuebid of an enemy suit, simply accepting that forcing raise with no extra strength)"
         : rebidJump
           ? "a JUMP rebid — 16-18 pts with a good 6+ card suit, invitational (non-forcing)"
           : // A non-jumped rebid USUALLY shows a minimum (about 12-15), but
@@ -1359,7 +1541,7 @@ export function getBidMeaning(
             "usually minimum/competitive values (about 12-15) with extra length (a 6+ card suit, occasionally a good 5) — but if no other safe call exists (no fit, no NT stopper, jump blocked by length), a stronger hand can be stuck here too, planning to bid again";
       return isPartner
         ? `${bid} REBID of the same suit (they bid ${bidderPreviousBid} earlier): natural — ${strengthText}. NOT a weak-two or preempt opening.`
-        : `${bid} from opponent: a REBID of the suit they already bid (${bidderPreviousBid}) — natural, ${atGame ? "19-21 pts, self-sufficient suit" : rebidJump ? "16-18 pts, good 6+ suit (invitational)" : "usually extra length with minimum values, though a stronger hand stuck without a safe alternative is possible too"}. Not an opening bid.`;
+        : `${bid} from opponent: a REBID of the suit they already bid (${bidderPreviousBid}) — natural, ${atGame ? (!rebidJump || suitAlreadyRebid ? "game placed, no extra strength shown by the level" : partnerNewSuitTwoPlus ? "16-21 pts, self-sufficient suit (game opposite a 10+ response)" : "19-21 pts, self-sufficient suit") : rebidJump ? "16-18 pts, good 6+ suit (invitational)" : "usually extra length with minimum values, though a stronger hand stuck without a safe alternative is possible too"}. Not an opening bid.`;
     }
     if (bidderPreviousBid.endsWith("NT")) {
       return isPartner
@@ -1377,16 +1559,15 @@ export function getBidMeaning(
       bidderPartnerFirstBid === auctionOpeningBid &&
       !!partnerRebidFSF &&
       /^[1-3][♠♥♦♣]$/.test(partnerRebidFSF) &&
+      // the fourth suit at the 1-level (1♣–1♦–1♥–1♠) is natural
+      bid[0] !== "1" &&
       new Set([
         auctionOpeningBid.slice(1),
         partnerRebidFSF.slice(1),
         bidderPreviousBid.slice(1),
         bidSuitSym,
       ]).size === 4 &&
-      BID_ORDER.find(
-        (b, i) =>
-          i > BID_ORDER.indexOf(partnerRebidFSF) && b.endsWith(bidSuitSym),
-      ) === bid
+      cheapestBidAbove(partnerRebidFSF, bidSuitSym) === bid
     ) {
       return isPartner
         ? `${bid}: FOURTH-SUIT FORCING — artificial and GAME-FORCING. Does not promise ${suitFromBid(bid) ?? "clubs"}; asks you to describe further (NT with a stopper in this suit, support for their suit, or extra length).`

@@ -17,7 +17,8 @@ import {
 import { alpha, type Theme } from "@mui/material/styles";
 import { useState } from "react";
 import type { AuctionState, BidRound, BiddingPosition } from "./bidding/types";
-import { getBidMeaning } from "./bidding/bid-meaning";
+import { getBidMeaning, type BidMeaningContext } from "./bidding/bid-meaning";
+import { bidMeaningContext } from "./bidding/auction-knowledge";
 import { getFinalContractInfo } from "./bidding/derive-situation";
 import { getRelatives } from "./bidding/positions";
 import { getValidBidsAfter } from "./bidding/bid-order";
@@ -127,31 +128,33 @@ function lastActionBySeat(
   return out;
 }
 
-/** True when the LAST non-pass call before this seat's turn was a DOUBLE by
- *  an opponent of `pos` — over a doubled NT the systems are off, so the
- *  tooltip must read partner's suit bid as a natural escape, not a transfer. */
-function oppDoubledJustBeforeSeat(
+/** Seat-order flags the tooltip reads from the calls before this seat's turn
+ *  (same rules as the "what we know" panel):
+ *  - `oppDoubledJustBefore` — the LAST non-pass call was an opponent's DOUBLE
+ *    (over a doubled NT the systems are off, so partner's suit bid is a
+ *    natural escape, not a transfer);
+ *  - `inBalancingSeat` / `partnerBalanced` — this call, or partner's latest
+ *    real bid, sits in the pass-out seat (a balancing 1NT is 11-14). */
+type SeatFlags = Pick<
+  BidMeaningContext,
+  "oppDoubledJustBefore" | "inBalancingSeat" | "partnerBalanced"
+>;
+
+function seatFlags(
   rounds: BidRound[],
   extra: BidRound | undefined,
   pos: BiddingPosition,
-): boolean {
+): SeatFlags {
   const flat: { seat: BiddingPosition; call: string }[] = [];
-  for (const r of rounds) {
+  for (const r of extra ? [...rounds, extra] : rounds) {
     for (let p = 1 as BiddingPosition; p <= 4; p = (p + 1) as BiddingPosition) {
       const b = r[p];
       if (b !== undefined) flat.push({ seat: p, call: b });
     }
   }
-  if (extra) {
-    for (let p = 1 as BiddingPosition; p <= 4; p = (p + 1) as BiddingPosition) {
-      const b = extra[p];
-      if (b !== undefined) flat.push({ seat: p, call: b });
-    }
-  }
-  const last = [...flat].reverse().find((e) => e.call !== "Pass");
-  if (!last || last.call !== "Double") return false;
-  const { partner } = getRelatives(pos);
-  return last.seat !== pos && last.seat !== partner;
+  const { oppDoubledJustBefore, inBalancingSeat, partnerBalanced } =
+    bidMeaningContext(flat, pos);
+  return { oppDoubledJustBefore, inBalancingSeat, partnerBalanced };
 }
 
 /** The slice of a round containing only the seats that bid BEFORE `pos`.
@@ -244,7 +247,8 @@ interface BidInfoIconProps {
   bidderPartnerPreviousBid?: string;
   auctionOpeningBid?: string;
   bidderPartnerFirstBid?: string;
-  oppDoubledJustBefore?: boolean;
+  bidderFirstBid?: string;
+  flags?: SeatFlags;
 }
 
 function BidInfoIcon({
@@ -255,7 +259,8 @@ function BidInfoIcon({
   bidderPartnerPreviousBid,
   auctionOpeningBid,
   bidderPartnerFirstBid,
-  oppDoubledJustBefore,
+  bidderFirstBid,
+  flags,
 }: BidInfoIconProps) {
   const [open, setOpen] = useState(false);
   if (!bid) return null;
@@ -268,7 +273,8 @@ function BidInfoIcon({
           bidderPartnerPreviousBid,
           auctionOpeningBid,
           bidderPartnerFirstBid,
-          oppDoubledJustBefore,
+          bidderFirstBid,
+          ...flags,
         })}
         placement="right"
         arrow
@@ -311,7 +317,8 @@ interface BidSlotProps {
   bidderPartnerPreviousBid?: string;
   auctionOpeningBid?: string;
   bidderPartnerFirstBid?: string;
-  oppDoubledJustBefore?: boolean;
+  bidderFirstBid?: string;
+  flags?: SeatFlags;
 }
 
 function BidSlot({
@@ -325,7 +332,8 @@ function BidSlot({
   bidderPartnerPreviousBid,
   auctionOpeningBid,
   bidderPartnerFirstBid,
-  oppDoubledJustBefore,
+  bidderFirstBid,
+  flags,
 }: BidSlotProps) {
   const currentValue = value || "Pass";
   const labelId = `bid-label-${slotLabel.replace(/[\s()]+/g, "-").toLowerCase()}`;
@@ -382,8 +390,9 @@ function BidSlot({
           bidderPreviousBid={bidderPreviousBid}
           bidderPartnerPreviousBid={bidderPartnerPreviousBid}
           bidderPartnerFirstBid={bidderPartnerFirstBid}
+          bidderFirstBid={bidderFirstBid}
           auctionOpeningBid={auctionOpeningBid}
-          oppDoubledJustBefore={oppDoubledJustBefore}
+          flags={flags}
         />
       )}
     </Box>
@@ -526,11 +535,12 @@ function CompletedRoundRow({
               thisRoundBefore,
               getRelatives(pos).partner,
             ),
-            oppDoubledJustBefore: oppDoubledJustBeforeSeat(
+            bidderFirstBid: firstRealBidBySeat(
               priorRounds,
               thisRoundBefore,
               pos,
             ),
+            ...seatFlags(priorRounds, thisRoundBefore, pos),
           });
 
           return (
@@ -994,11 +1004,16 @@ export default function AuctionContextInput({
                       roundBefore(currentRound, pos),
                       getRelatives(pos).partner,
                     )}
+                    bidderFirstBid={firstRealBidBySeat(
+                      completedRounds,
+                      roundBefore(currentRound, pos),
+                      pos,
+                    )}
                     auctionOpeningBid={auctionOpeningBidOf(
                       completedRounds,
                       currentRound,
                     )}
-                    oppDoubledJustBefore={oppDoubledJustBeforeSeat(
+                    flags={seatFlags(
                       completedRounds,
                       roundBefore(currentRound, pos),
                       pos,
@@ -1122,15 +1137,16 @@ export default function AuctionContextInput({
                     thisRoundBefore,
                     getRelatives(pos).partner,
                   )}
-                  auctionOpeningBid={auctionOpeningBidOf(
-                    completedRounds,
-                    roundSoFar,
-                  )}
-                  oppDoubledJustBefore={oppDoubledJustBeforeSeat(
+                  bidderFirstBid={firstRealBidBySeat(
                     completedRounds,
                     thisRoundBefore,
                     pos,
                   )}
+                  auctionOpeningBid={auctionOpeningBidOf(
+                    completedRounds,
+                    roundSoFar,
+                  )}
+                  flags={seatFlags(completedRounds, thisRoundBefore, pos)}
                 />
               );
             })}

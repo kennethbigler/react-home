@@ -131,3 +131,18 @@ export function cheapestBidAbove(
   const idx = floor ? BID_ORDER.indexOf(floor) : -1;
   return BID_ORDER.find((b, i) => i > idx && b.endsWith(sym));
 }
+
+/**
+ * Is `bid` a JUMP — higher than the cheapest bid in its strain over the real
+ * bids made before it? Bids at or above `bid` (made later) are ignored.
+ */
+export function isJumpOver(
+  bid: string,
+  priorBids: readonly (string | undefined)[],
+): boolean {
+  const below = priorBids.filter(
+    (b): b is string =>
+      isRealBid(b) && BID_ORDER.indexOf(b) < BID_ORDER.indexOf(bid),
+  );
+  return cheapestBidAbove(highestBid(below), bid.slice(1)) !== bid;
+}
