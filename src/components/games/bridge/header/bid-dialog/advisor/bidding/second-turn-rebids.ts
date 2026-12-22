@@ -1,4 +1,4 @@
-import { BID_ORDER, isRealBid } from "./bid-order";
+import { BID_ORDER, highestBid, isRealBid } from "./bid-order";
 import {
   analyzeHand,
   calcTPWithFit,
@@ -9,6 +9,7 @@ import {
   type SuitName,
   suitSymbol,
 } from "./hand-evaluation";
+import { isGameOrMore } from "./refinement-helpers";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
 
 // ─── Respond to Partner's Invitational Jump Rebid ────────────────────────────
@@ -414,9 +415,11 @@ export function getOvercallerRebid(
         const isMajorPref =
           prefSuitName === "hearts" || prefSuitName === "spades";
         const gameLvl = isMajorPref ? 4 : 5;
-        const floorSM = [context.lhoBid, context.rhoBid, context.partnerBid]
-          .filter((b): b is string => isRealBid(b))
-          .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+        const floorSM = highestBid([
+          context.lhoBid,
+          context.rhoBid,
+          context.partnerBid,
+        ]);
         let target = `${gameLvl}${context.partnerBid.slice(1)}`;
         if (
           floorSM &&
@@ -482,9 +485,8 @@ export function getOvercallerRebid(
     // The floor to clear is the highest LIVE call — the relay (2♦) itself,
     // or any opponent bid since (e.g. RHO overcalling the relay) — matching
     // the approach used for the Michaels-answer branch above.
-    const floorCappBid = [context.lhoBid, context.rhoBid, "2♦"]
-      .filter((b): b is string => isRealBid(b))
-      .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+    const floorCappBid =
+      highestBid([context.lhoBid, context.rhoBid, "2♦"]) ?? "2♦";
     const floorCapp = BID_ORDER.indexOf(floorCappBid);
     // Reveal is forced at 2-level (majors/minor) or 3♣ (clubs consumed 2♣) —
     // same level cap as the Michaels minor answer (3-level) above.
@@ -537,9 +539,7 @@ export function getOvercallerRebid(
     // The OPPONENTS have outbid partner's raise — the decision is compete,
     // pass, or (rarely) bid game on values.  "Accept partner's raise" is the
     // wrong story once their bid stands above it.
-    const oppStandingOCR = [context.lhoBid, context.rhoBid]
-      .filter((b): b is string => isRealBid(b))
-      .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+    const oppStandingOCR = highestBid([context.lhoBid, context.rhoBid]);
     if (
       oppStandingOCR &&
       BID_ORDER.indexOf(oppStandingOCR) > BID_ORDER.indexOf(partnerLatest)
@@ -808,9 +808,11 @@ export function getOvercallerRebid(
   // one competitive rebid of the suit is in order rather than selling out —
   // the suit itself is nearly self-sufficient.
   if (myOcSuit && myOcLen >= 7 && tp >= 12) {
-    const floorOCR = [context.lhoBid, context.rhoBid, context.partnerBid]
-      .filter((b): b is string => isRealBid(b))
-      .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+    const floorOCR = highestBid([
+      context.lhoBid,
+      context.rhoBid,
+      context.partnerBid,
+    ]);
     const floorIdxOCR = floorOCR ? BID_ORDER.indexOf(floorOCR) : -1;
     const rebidOCR = BID_ORDER.find(
       (b, i) => i > floorIdxOCR && b.endsWith(suitSymbol(myOcSuit)),
@@ -867,6 +869,7 @@ export function getResponderRebid(
       pNow &&
       /^1[♥♠]$/.test(open) &&
       /^2[♣♦♥]$/.test(mine) &&
+      mine.slice(1) !== open.slice(1) && // a 2/1, not a raise
       isRealBid(pNow) &&
       /^[23][♣♦♥♠]$/.test(pNow) &&
       pNow.slice(1) !== open.slice(1) &&
@@ -882,8 +885,14 @@ export function getResponderRebid(
         BID_ORDER.find((b, i) => i > idx && b.endsWith(sym))!;
       let bid: string;
       let why: string;
-      // With game values a cheap rebid could be passed: bid the game.
-      if (hand.hcp >= 13 && hand[openSuit] >= 3) {
+      // Slam values (16+) with support: a forcing jump preference, not a
+      // fast-arrival sign-off in game.
+      const cheapOpen = cheapest(open.slice(1));
+      if (hand.hcp >= 16 && hand[openSuit] >= 3) {
+        bid = cheapOpen[0] === "2" ? `3${open.slice(1)}` : cheapOpen;
+        why = `show your ${openSuit} support below game — forcing, with slam interest (${hand.hcp} HCP)`;
+      } else if (hand.hcp >= 13 && hand[openSuit] >= 3) {
+        // With game values a cheap rebid could be passed: bid the game.
         bid = `4${open.slice(1)}`;
         why = `bid game in partner's ${openSuit} — you have game values and 3-card support`;
       } else if (hand.hcp >= 13 && hand[mySuit] >= 6) {
@@ -925,9 +934,11 @@ export function getResponderRebid(
   ) {
     const escSuitName = suitFromBid(context.myPreviousBid) ?? "clubs";
     const escLen = hand[escSuitName as keyof Hand] as number;
-    const escFloor = [context.lhoBid, context.rhoBid, context.partnerBid]
-      .filter((b): b is string => isRealBid(b))
-      .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+    const escFloor = highestBid([
+      context.lhoBid,
+      context.rhoBid,
+      context.partnerBid,
+    ]);
     const escNext = escFloor
       ? BID_ORDER.find(
           (b, i) =>
@@ -984,9 +995,18 @@ export function getResponderRebid(
     // spades, so 1♥ is no longer legal once 1♠ was bid, making 2♥ a genuine
     // reverse, not a jump shift, even though 1♥ ranks above 1♦.
     const secondSuitSymRV = pLatestRV?.slice(1);
+    // (an opponent's bid before partner's rebid raises the floor too)
     const rebidFloorRV = Math.max(
       BID_ORDER.indexOf(pFirstRV ?? ""),
       myPrevRV ? BID_ORDER.indexOf(myPrevRV) : -1,
+      ...[context.lhoBid, context.rhoBid]
+        .filter(
+          (b): b is string =>
+            isRealBid(b) &&
+            !!pLatestRV &&
+            BID_ORDER.indexOf(b) < BID_ORDER.indexOf(pLatestRV),
+        )
+        .map((b) => BID_ORDER.indexOf(b)),
     );
     const oneLevelOfSecondSuitWasOpen =
       !!secondSuitSymRV && BID_ORDER.indexOf(`1${secondSuitSymRV}`) >= 0
@@ -1091,9 +1111,7 @@ export function getResponderRebid(
   // no reserve strength — nothing constructive exists; pass cleanly rather
   // than compute a bid the floor forbids.
   {
-    const respFloorRR = [context.lhoBid, context.rhoBid]
-      .filter((b): b is string => isRealBid(b))
-      .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+    const respFloorRR = highestBid([context.lhoBid, context.rhoBid]);
     if (
       respFloorRR &&
       (parseInt(respFloorRR[0]) || 0) >= 4 &&
@@ -1121,7 +1139,9 @@ export function getResponderRebid(
     if (respFloorRR && (parseInt(respFloorRR[0]) || 0) >= 4 && tp < 13) {
       return {
         bid: "Pass",
-        category: "Pass — Opponents at Game Level, Nothing to Add",
+        category: isGameOrMore(respFloorRR)
+          ? "Pass — Opponents at Game Level, Nothing to Add"
+          : "Pass — Opponents at the 4-Level, Nothing to Add",
         reasoning: `The opponents have driven the auction to ${respFloorRR}. Your earlier bidding already showed this hand, and with ${tp} TP there is no strength in reserve to act at this level. Pass; the decision (double or bid on) belongs to partner.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: "Nothing in reserve — your call.",
@@ -1135,9 +1155,7 @@ export function getResponderRebid(
   // added nothing since — only the opponents acted.  Do not repeat the same
   // values at a higher level; the decision belongs to partner now.
   if (context.partnerHasNothingNew) {
-    const oppNowRR = [context.lhoBid, context.rhoBid]
-      .filter((b): b is string => isRealBid(b))
-      .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+    const oppNowRR = highestBid([context.lhoBid, context.rhoBid]);
     return {
       bid: "Pass",
       category: "Pass — Your Earlier Bid Said It All",
@@ -1572,11 +1590,46 @@ export function getResponderRebid(
         confidence: "medium",
       };
     }
+    // Partner's 4♣/4♦ is above 3NT but NOT game: with a fit and values,
+    // bid the minor game.
     if (
-      partnerLatest === "3NT" ||
-      (partnerLatest &&
-        BID_ORDER.indexOf(partnerLatest) >= BID_ORDER.indexOf("3NT"))
+      partnerLatest &&
+      /^4[♣♦]$/.test(partnerLatest) &&
+      hand[suitFromBid(partnerLatest)!] >= 3 &&
+      hand.hcp >= 8
     ) {
+      const game = `5${partnerLatest[1]}`;
+      return {
+        bid: game,
+        category: "Bid the Minor Game",
+        reasoning: `Partner's ${partnerLatest} is not game — it invites ${game}. With ${hand[suitFromBid(partnerLatest)!]} ${suitFromBid(partnerLatest)} and ${hand.hcp} HCP, accept: ${game}.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Accepting — minor-suit game.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    // Without a fit: game in partner's minor only with real values (partner's
+    // 4-level minor shows a long suit), otherwise stop there.
+    if (partnerLatest && /^4[♣♦]$/.test(partnerLatest)) {
+      const pSuit4 = suitFromBid(partnerLatest)!;
+      const game = `5${partnerLatest[1]}`;
+      const go = hand.hcp >= 10 && hand[pSuit4] >= 2;
+      return {
+        bid: go ? game : "Pass",
+        category: go ? "Bid the Minor Game" : "Pass Partner's 4-Level Minor",
+        reasoning: go
+          ? `Partner's ${partnerLatest} shows a long ${pSuit4} suit and extras. With ${hand.hcp} HCP, bid the game: ${game}.`
+          : `Partner's ${partnerLatest} is not game, but with ${hand.hcp} HCP and ${hand[pSuit4]} ${pSuit4} there is no clear game — pass.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: go
+          ? "Accepting — minor-suit game."
+          : "No game — stopping here.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    if (partnerLatest && isGameOrMore(partnerLatest)) {
       return {
         bid: "Pass",
         category: "Accept Partner's Game",
@@ -2063,9 +2116,7 @@ export function getResponderRebid(
   {
     // When the OPPONENTS hold the standing bid, "playable contract" is the
     // wrong story — we are passing to defend, not to play.
-    const oppStandingRR = [context.lhoBid, context.rhoBid]
-      .filter((b): b is string => isRealBid(b))
-      .sort((a, b) => BID_ORDER.indexOf(b) - BID_ORDER.indexOf(a))[0];
+    const oppStandingRR = highestBid([context.lhoBid, context.rhoBid]);
     const partnerRealRR = isRealBid(context.partnerBid)
       ? context.partnerBid
       : undefined;
@@ -2424,6 +2475,8 @@ export function getProtectiveRebid(
       !isLiveAuction &&
       oppHighPR &&
       /^2/.test(oppHighPR) &&
+      // they really stopped at the 2-level (no higher bid of theirs)
+      /^2/.test(highestBid([lhoBid, rhoBid]) ?? "") &&
       theirLenPR <= 1 &&
       hcp >= 8
     ) {

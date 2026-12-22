@@ -5,6 +5,7 @@ import {
   hasShortness,
   hasVoid,
   longestSuitInfo,
+  SUIT_NAMES,
   suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
@@ -1279,12 +1280,16 @@ export function getGrandSlamForceResponse(
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const suit = suitFromBid(agreedSuit) ?? "clubs";
-  const suitLen = hand[suit as keyof Hand] as number;
+  const suitLen = hand[suit];
   const suitSym = suitSymbol(suit);
 
-  // Check if HCP is consistent with having 2 of 3 top honors (A=4, K=3, Q=2)
-  // A+K = 7 HCP in that suit, A+Q = 6, K+Q = 5 — use 7 as a rough proxy
-  const hasTwoOfTopThree = hand.hcp >= 7 && suitLen >= 5;
+  // Use the suit-quality answer when it is about the trump suit (the
+  // longest suit); otherwise fall back to an HCP proxy (A+K = 7 HCP).
+  const trumpIsLongest = SUIT_NAMES.every((s) => hand[s] <= suitLen);
+  const hasTwoOfTopThree =
+    trumpIsLongest && hand.goodSuitQuality !== undefined
+      ? hand.goodSuitQuality
+      : hand.hcp >= 7 && suitLen >= 5;
 
   return {
     bid: hasTwoOfTopThree ? `7${suitSym}` : `6${suitSym}`,

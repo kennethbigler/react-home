@@ -9,6 +9,8 @@ import {
   getFinalContractInfo,
 } from "./bidding/derive-situation";
 import { getBidMeaning } from "./bidding/bid-meaning";
+import { bidMeaningContext } from "./bidding/auction-knowledge";
+import { gameForcingCall } from "./bidding/game-force";
 import { getRecommendation } from "./bidding/router";
 import { getRelatives } from "./bidding/positions";
 import type {
@@ -159,7 +161,104 @@ interface DealResult {
   problems: string[];
 }
 
-function runDeal(seed: number, nsVul: boolean, ewVul: boolean): DealResult {
+// ─── Round-trip checks: does partner read each call the way it was meant? ──
+const isGameOrMoreSim = (b: string) =>
+  /^[67]/.test(b) ||
+  b[0] === "5" ||
+  (b[0] === "4" && (/[♥♠]$/.test(b) || b.endsWith("NT"))) ||
+  b === "3NT";
+const FORCING_RE = /\bforcing\b|\bforces\b|game force/i;
+// ("responding to your forcing bid" describes partner's call, not this one)
+const NOT_FORCING_RE =
+  /not forcing|non-?forcing|not a force|releas|no longer forcing|not .{0,12}forcing|your forcing|your force/i;
+// A call below game is forcing when its own label or message says so
+// ("a game-forcing auction is possible" is not a promise).
+// (Only the label's parenthetical counts: "Answer Opener's Forcing New
+// Suit" describes partner's call, not this one.)
+const isForcingRec = (cat: string, tells: string, call: string) =>
+  isReal(call) &&
+  !isGameOrMoreSim(call) &&
+  [cat.match(/\(([^)]*)\)/)?.[1] ?? "", tells].some(
+    (t) =>
+      FORCING_RE.test(t) && !NOT_FORCING_RE.test(t) && !/possible/i.test(t),
+  );
+const TO_PLAY_RE =
+  /\bto play\b|sign.?off|please pass|not forcing|non-?forcing/i;
+
+interface SimRec {
+  seat: BiddingPosition;
+  call: string;
+  category: string;
+  forcing: boolean;
+}
+
+/** Round-trip problems for the call just made (strict mode only). */
+function roundTripProblems(
+  recs: readonly SimRec[],
+  current: SimRec,
+  tooltip: string,
+  tells: string,
+): string[] {
+  const out: string[] = [];
+  const n = recs.length;
+  // Partner's forcing call, RHO passed, and I passed it.
+  const partnerRec = recs[n - 2];
+  const rhoRec = recs[n - 1];
+  if (
+    current.call === "Pass" &&
+    partnerRec?.forcing &&
+    partnerRec.call !== "Double" &&
+    rhoRec?.call === "Pass"
+  ) {
+    out.push(
+      `ROUND-TRIP forcing passed: P${partnerRec.seat} ${partnerRec.call} «${partnerRec.category}» → P${current.seat} Pass «${current.category}»`,
+    );
+  }
+  // The tooltip partner sees contradicts the maker's own meaning.
+  if (isReal(current.call)) {
+    // point ranges that do not overlap ("10-12" vs "6-9")
+    const range = (t: string) => {
+      // a POINT range ("10-12 pts", "18-19 HCP"), not a shape like "5-5"
+      const m = t.match(
+        /\b(\d{1,2})\s*[-–]\s*(\d{1,2})\+?\s*(?:HCP|pts|points|total|support|TP)/i,
+      );
+      return m ? [Number(m[1]), Number(m[2])] : undefined;
+    };
+    const a = range(tells);
+    const b = range(tooltip);
+    if (a && b && a[0] <= a[1] && b[0] <= b[1] && (a[1] < b[0] || b[1] < a[0]))
+      out.push(
+        `ROUND-TRIP ranges disagree for P${current.seat} ${current.call} «${current.category}»: tells ${a.join("-")} vs tooltip ${b.join("-")}`,
+      );
+    if (
+      current.forcing &&
+      TO_PLAY_RE.test(tooltip) &&
+      !FORCING_RE.test(tooltip)
+    )
+      out.push(
+        `ROUND-TRIP tooltip says to-play for forcing P${current.seat} ${current.call} «${current.category}»: ${tooltip.slice(0, 90)}`,
+      );
+    if (
+      /sign.?off|to play|please pass/i.test(`${current.category} ${tells}`) &&
+      FORCING_RE.test(tooltip) &&
+      !NOT_FORCING_RE.test(tooltip) &&
+      // a sign-off tooltip may mention the EARLIER force it ends
+      !/minimum|sign.?off|to play|no more|jump to game|accepting/i.test(tooltip)
+    )
+      out.push(
+        `ROUND-TRIP tooltip says forcing for sign-off P${current.seat} ${current.call} «${current.category}»: ${tooltip.slice(0, 90)}`,
+      );
+  }
+  return out;
+}
+const STRICT = process.env.SIM_STRICT === "1";
+
+function runDeal(
+  seed: number,
+  nsVul: boolean,
+  ewVul: boolean,
+  strict = STRICT,
+): DealResult {
   const hands = dealHands(seed);
   const lines: string[] = [];
   const problems: string[] = [];
@@ -176,6 +275,7 @@ function runDeal(seed: number, nsVul: boolean, ewVul: boolean): DealResult {
   const completedRounds: BidRound[] = [];
   let currentRound: BidRound = {};
   const flatCalls: AuctionCall[] = [];
+  const simRecs: SimRec[] = [];
   let done = false;
 
   for (let round = 0; round < 8 && !done; round++) {
@@ -250,6 +350,42 @@ function runDeal(seed: number, nsVul: boolean, ewVul: boolean): DealResult {
         );
       }
 
+      if (strict) {
+        // A pass that claims the contract is already game must be right.
+        const liveBid = [...flatCalls].reverse().find((e) => isReal(e.call));
+        if (
+          call === "Pass" &&
+          liveBid &&
+          !isGameOrMoreSim(liveBid.call) &&
+          /accept partner's game|game level|game reached|already at game|at or above game/i.test(
+            rec.category,
+          )
+        )
+          problems.push(
+            `ROUND-TRIP pass claims game below game: P${seat} over ${liveBid.call} «${rec.category}»`,
+          );
+        const current: SimRec = {
+          seat,
+          call,
+          category: rec.category,
+          forcing:
+            flatCalls.some((e) => isReal(e.call)) &&
+            isForcingRec(rec.category, rec.whatYourBidTellsPartner, call),
+        };
+        const tooltip = isReal(call)
+          ? getBidMeaning(call, "partner", bidMeaningContext(flatCalls, seat))
+          : "";
+        problems.push(
+          ...roundTripProblems(
+            simRecs,
+            current,
+            tooltip,
+            rec.whatYourBidTellsPartner,
+          ),
+        );
+        simRecs.push(current);
+      }
+
       lines.push(
         `[R${round + 1}] P${seat} (${ctx.situation}${stopper !== undefined ? `, stopper:${stopper}` : ""}) → ${call}  «${rec.category}»  (${rec.confidence})`,
       );
@@ -282,6 +418,19 @@ function runDeal(seed: number, nsVul: boolean, ewVul: boolean): DealResult {
   }
 
   if (!done) problems.push("AUCTION DID NOT TERMINATE within 8 rounds");
+
+  // A side that created a game force must not stop in a partscore.
+  if (strict && done) {
+    const lastBid = [...flatCalls].reverse().find((e) => isReal(e.call));
+    const doubled = flatCalls
+      .slice(flatCalls.indexOf(lastBid!) + 1)
+      .some((e) => e.call === "Double" || e.call === "Redouble");
+    const gf = lastBid && gameForcingCall(flatCalls, lastBid.seat);
+    if (lastBid && gf && !doubled && !isGameOrMoreSim(lastBid.call))
+      problems.push(
+        `ROUND-TRIP game force stopped in a partscore: ${lastBid.call} by P${lastBid.seat} after ${gf}`,
+      );
+  }
 
   const { isComplete, finalContract, doubling } = getFinalContractInfo(
     completedRounds,
@@ -419,6 +568,21 @@ describe("bidding | SAYC seeded auction simulation", () => {
         { seat: 4, call: "Redouble" },
       ]),
     ).toBe(true);
+  });
+
+  it("partner reads every call as meant across 5,000 seeded deals", () => {
+    // Round-trip checks: no forcing call below game is passed, no game force
+    // stops in a partscore, and no tooltip contradicts its call.
+    const vul: [boolean, boolean][] = [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ];
+    const problems = Array.from({ length: 5000 }, (_, i) =>
+      runDeal(i + 1, ...vul[i % 4], true),
+    ).flatMap((r, i) => r.problems.map((p) => `seed ${i + 1}: ${p}`));
+    expect(problems).toEqual([]);
   });
 
   it("plays full auctions for each seed with no auto-flagged problems", async () => {

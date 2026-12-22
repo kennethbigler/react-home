@@ -260,6 +260,10 @@ export interface AuctionContext {
   myNTWasBalancing?: boolean;
   /** Partner's takeout double came in the balancing (pass-out) seat. */
   partnerDoubleWasBalancing?: boolean;
+  /** The call that made our auction game-forcing, if any. */
+  gameForcingCall?: string;
+  /** My 2NT came directly over their double of partner's major (Jordan). */
+  myTwoNTWasJordan?: boolean;
   /** My latest bid was fourth-suit forcing (game-forcing). */
   iBidFourthSuit?: boolean;
   /** Partner made a Double at some point in the auction. */

@@ -33,6 +33,9 @@ const SOURCE_URL =
 const USER_AGENT = "react-home-bridge-advisor";
 /** A slow upstream must never hold up a deploy. */
 const FETCH_TIMEOUT_MS = 15_000;
+/** Bounds on parsing an upstream file, so a malformed one can't stall. */
+const MAX_SOURCE_CHARS = 2_000_000;
+const MAX_PENDING_CHARS = 2_000;
 const CHECK_ONLY = process.argv.includes("--check");
 const LOCAL_PATH = process.argv.slice(2).find((a) => !a.startsWith("--"));
 
@@ -65,6 +68,11 @@ function caseId(group, hand, history, vul) {
  * plus later `sayc_expectations["test_group"] = [ … ]` assignments.
  */
 function parseSaycExpectations(src) {
+  if (src.length > MAX_SOURCE_CHARS) {
+    throw new Error(
+      `test_sayc.py is unexpectedly large (${src.length} characters)`,
+    );
+  }
   const cases = [];
   let group = null;
   let pending = ""; // entry text carried across lines
@@ -81,6 +89,9 @@ function parseSaycExpectations(src) {
     }
     if (!group) continue;
     pending += code;
+    // An entry never spans more than a few lines: drop runaway text rather
+    // than rescanning it on every line.
+    if (pending.length > MAX_PENDING_CHARS) pending = code;
     if (note) pendingNote = note;
     const entryRe = /\[\s*((?:["'][^"']*["']\s*,?\s*){2,4})\]/g;
     let m;
@@ -141,7 +152,14 @@ const main = async () => {
     }
     throw err;
   }
-  const cases = parseSaycExpectations(src);
+  let cases;
+  try {
+    cases = parseSaycExpectations(src);
+  } catch (err) {
+    if (!cached) throw err;
+    console.warn(`⚠️  ${err.message}. Keeping the cached saycbridge corpus.`);
+    return;
+  }
   const cachedCount = cached?.cases?.length ?? 0;
   if (cases.length < Math.max(100, cachedCount * 0.9)) {
     const msg = `Parsed only ${cases.length} saycbridge cases (cached: ${cachedCount}) — the upstream format may have changed`;

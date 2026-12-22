@@ -27,7 +27,7 @@ import {
   getRespondingToSuitAfterDouble,
   getResponseTo1NTDoubled,
 } from "./double-rebids";
-import { analyzeHand } from "./hand-evaluation";
+import { analyzeHand, suitSymbol } from "./hand-evaluation";
 import { getRebidAfterNT, getResponderNTRebid } from "./nt-rebids";
 import {
   getJacoby2NTOpenerRebid,
@@ -57,16 +57,19 @@ import {
   getResponderRebid,
 } from "./second-turn-rebids";
 import { contextualFallback } from "./contextual-fallback";
+import { isGameOrMore, rec } from "./refinement-helpers";
 import {
   advanceBalancingOvercall,
   cappellettiDoubledOverride,
   cappellettiJumpAnswer,
+  keepGameForce,
   leadDirectingAdvance,
   negativeDoubleInContext,
   notrumpOpenerOverride,
   respondToSuitOpening,
   staymanOpenerRebidInContext,
   staymanResponseInContext,
+  strongAdvanceOwnSuit,
 } from "./situation-handlers";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
 
@@ -142,13 +145,22 @@ function getRecommendationRaw(
         getResponseToSimpleOC(
           h,
           context.partnerBid ?? "1♠",
-          // The opener's suit lives in rhoBid when RHO acted last, otherwise
-          // in lhoBid (e.g. LHO opened and RHO passed) — never clubs by default.
-          context.rhoBid ?? context.lhoBid,
+          // The opponents' suit: RHO's real bid, else LHO's, else the
+          // opening (RHO may only have doubled) — never clubs by default.
+          isRealBid(context.rhoBid)
+            ? context.rhoBid
+            : isRealBid(context.lhoBid)
+              ? context.lhoBid
+              : (context.auctionOpeningBid ?? context.rhoBid ?? context.lhoBid),
           context.auctionOpeningBid,
         );
-      if (!context.partnerActedBalancing) return advanceOC(hand);
-      return advanceBalancingOvercall(hand, context, advanceOC);
+      return strongAdvanceOwnSuit(
+        hand,
+        context,
+        context.partnerActedBalancing
+          ? advanceBalancingOvercall(hand, context, advanceOC)
+          : advanceOC(hand),
+      );
     }
 
     case "responding-to-jump-oc": {
@@ -269,11 +281,29 @@ function getRecommendationRaw(
           b?.endsWith("NT"),
         ) ?? context.myFirstBid,
         ntInterference,
-        context.myFirstBid === "2♣",
+        context.myFirstBid,
       );
     }
 
     case "responder-nt-rebid":
+      // My 2NT over their DOUBLE of partner's major was JORDAN (a limit
+      // raise), not Jacoby: after opener's 3M sign-off, pass; otherwise game.
+      if (context.myTwoNTWasJordan && isRealBid(context.partnerBid)) {
+        const sym = context.partnerFirstBid![1];
+        const signOff = context.partnerBid === `3${sym}`;
+        const placed = isGameOrMore(context.partnerBid);
+        return rec(
+          hand,
+          signOff || placed ? "Pass" : `4${sym}`,
+          signOff
+            ? "Pass Opener's Sign-Off (After Jordan 2NT)"
+            : placed
+              ? "Accept Opener's Game (After Jordan 2NT)"
+              : "Bid Game After Jordan 2NT",
+          `Your 2NT after their double was JORDAN — a limit raise (10-12), not Jacoby. ${signOff ? `Partner's ${context.partnerBid} declines: pass.` : placed ? "Partner bid game: pass." : `Partner's ${context.partnerBid} accepts or tries for game: bid 4${sym}.`}`,
+          signOff || placed ? "Done — no slam." : "Game in our major.",
+        );
+      }
       return getResponderNTRebid(
         hand,
         context.myPreviousBid ?? "2NT",
@@ -404,6 +434,33 @@ function getRecommendationRaw(
       );
 
     case "overcaller-rebid":
+      // After my 1NT overcall systems are ON: partner's 2-level answer is
+      // Stayman or a transfer — answer it like a 1NT opener.
+      if (
+        context.myPreviousBid === "1NT" &&
+        isRealBid(context.partnerBid) &&
+        /^[23][♣♦♥♠]$/.test(context.partnerBid) &&
+        (context.partnerFirstBid ?? context.partnerBid) ===
+          context.partnerBid &&
+        // systems are on only if the opponents stayed out after my 1NT
+        ![context.lhoBid, context.rhoBid].some(
+          (b) =>
+            isRealBid(b) && BID_ORDER.indexOf(b) > BID_ORDER.indexOf("1NT"),
+        )
+      ) {
+        return getRebidAfterNT(
+          hand,
+          context.partnerBid,
+          false,
+          "1NT",
+          highestBid(
+            [context.lhoBid, context.rhoBid].filter(
+              (b): b is string =>
+                isRealBid(b) && BID_ORDER.indexOf(b) > BID_ORDER.indexOf("1NT"),
+            ),
+          ),
+        );
+      }
       return (
         cappellettiJumpAnswer(hand, context) ??
         getOvercallerRebid(hand, context)
@@ -457,7 +514,12 @@ function getRecommendationRaw(
       return getRespondingToSuitAfterDouble(hand, context.partnerBid ?? "1♠");
 
     case "responding-1nt-doubled":
-      return getResponseTo1NTDoubled(hand, context.partnerBid === "2♣");
+      // Partner's 2♣ answers MY redouble only if I didn't pass first (after
+      // 1NT X P P, partner's 2♣ is their own natural runout).
+      return getResponseTo1NTDoubled(
+        hand,
+        context.partnerBid === "2♣" && !context.iAmPassedHand,
+      );
 
     case "after-own-double": {
       // The pressure point is the HIGHER of the two opponents' bids — the
@@ -487,13 +549,42 @@ function getRecommendationRaw(
     case "stayman-opener-rebid":
       return staymanOpenerRebidInContext(hand, context);
 
-    case "transfer-response":
-      return getTransferFollowUp(
+    case "transfer-response": {
+      const transferRec = getTransferFollowUp(
         hand,
         context.partnerBid ?? "2♥",
         context.partnerFirstBid === "2NT",
         context.after2COpening ?? false,
       );
+      // Their bid stopped opener completing my transfer: with a long major
+      // and game values, bid the game myself.
+      const tMajor =
+        context.myFirstBid === "2♦"
+          ? "hearts"
+          : context.myFirstBid === "2♥"
+            ? "spades"
+            : undefined;
+      const game = tMajor ? `4${suitSymbol(tMajor)}` : undefined;
+      const floorT = highestBid([context.lhoBid, context.rhoBid]);
+      if (
+        transferRec.bid === "Pass" &&
+        tMajor &&
+        game &&
+        context.partnerBid !== `2${suitSymbol(tMajor)}` &&
+        isRealBid(floorT) &&
+        BID_ORDER.indexOf(game) > BID_ORDER.indexOf(floorT) &&
+        hand[tMajor] >= 6 &&
+        hand.hcp >= 8
+      )
+        return rec(
+          hand,
+          game,
+          "Bid Your Major Game Over Their Interference",
+          `Their ${floorT} stopped partner completing your transfer. With ${hand[tMajor]} ${tMajor} and ${hand.hcp} HCP, bid game yourself: ${game}.`,
+          `6+ ${tMajor}, game values.`,
+        );
+      return transferRec;
+    }
 
     case "minor-transfer-response":
       return getMinorTransferFollowUp(hand);
@@ -670,6 +761,14 @@ function tryEscalateNT(
 }
 
 export function getRecommendation(
+  hand: Hand,
+  context: AuctionContext,
+): BidRecommendation {
+  // Last word: in a game-forcing auction never pass below game.
+  return keepGameForce(hand, context, withSafetyNets(hand, context));
+}
+
+function withSafetyNets(
   hand: Hand,
   context: AuctionContext,
 ): BidRecommendation {

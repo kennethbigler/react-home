@@ -148,8 +148,8 @@
     "19hqcku": {
       "verdict": "UPSTREAM_DEBATABLE",
       "expected": "5♣",
-      "advisor": "3NT",
-      "reason": "J98 in their suit: 3NT vs 5♣ judgment; depends on stopper definition."
+      "advisor": "3♠",
+      "reason": "No spade stopper (J98): the advisor cue-bids 3♠ asking partner for a stopper before choosing 3NT or 5♣; saycbridge jumps to 5♣. Both reasonable."
     },
     "19m58xe": {
       "verdict": "UPSTREAM_DEBATABLE",
@@ -661,12 +661,6 @@
       "advisor": "1♠",
       "reason": "Same; up-the-line vs show major is style with 6-10."
     },
-    "3femnl": {
-      "verdict": "NEEDS_CARD_DETAIL",
-      "expected": "6♠",
-      "advisor": "7♠",
-      "reason": "Grand Slam Force answer depends on which trump honours (A/K/Q) are held; the advisor asks only for aces/kings counts."
-    },
     "498jdi": {
       "verdict": "UPSTREAM_DEBATABLE",
       "expected": "2♥",
@@ -852,6 +846,12 @@
       "expected": "2♦",
       "advisor": "Pass",
       "reason": "Doubled in 1♠ with AKJ9; Pass or 2♦ fine. Label 'auction-passed-out' used deliberately (myBidWasDoubled)."
+    },
+    "g6l5j": {
+      "verdict": "UPSTREAM_WRONG",
+      "expected": "Pass",
+      "advisor": "3NT",
+      "reason": "SAYC: 2♣ forces to game except 2♣–2♦–2NT (and after a second negative); opener's 3♦ rebid cannot be passed. saycbridge passes it."
     },
     "gm4cgx": {
       "verdict": "UPSTREAM_DEBATABLE",

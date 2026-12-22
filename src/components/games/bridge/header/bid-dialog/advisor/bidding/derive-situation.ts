@@ -1,5 +1,6 @@
 import { BID_ORDER, isRealBid } from "./bid-order";
 import { POSITIONS, getRelatives } from "./positions";
+import { gameForcingCall } from "./game-force";
 import type {
   AuctionContext,
   AuctionState,
@@ -779,7 +780,11 @@ function deriveSituationCore(
         return {
           situation: "grand-slam-force-response",
           vulnerability: vul,
-          agreedSuit: agreedSuit ?? jacobyAgreedMajor ?? partnerOpenSuit5,
+          agreedSuit:
+            agreedSuit ??
+            jacobyAgreedMajor ??
+            deriveAgreedSuitBefore4NT() ??
+            partnerOpenSuit5,
         };
       }
       if (myOpenSuit5) {
@@ -1344,6 +1349,39 @@ function deriveSituationCore(
           ...(respNothingNew && { partnerHasNothingNew: true }),
           ...(rebidFloorRR && { partnerRebidFloor: rebidFloorRR }),
         };
+      }
+      // Partner OPENED, later made a (reopening) DOUBLE, and I already
+      // answered it: that forced answer described my hand, exactly like an
+      // advance of a takeout double — not an opener's rebid.
+      if (openerSeat === partner && partnerBid === "Double") {
+        const flatRD: { seat: BiddingPosition; call: string }[] = [];
+        for (const r of completedRounds) {
+          for (const p of POSITIONS) {
+            const b = r[p];
+            if (b !== undefined) flatRD.push({ seat: p, call: b });
+          }
+        }
+        for (const p of POSITIONS) {
+          if (p < myPosition && currentRound[p] !== undefined)
+            flatRD.push({ seat: p, call: currentRound[p] });
+        }
+        const partnerDblIdx = flatRD.findLastIndex(
+          (e) => e.seat === partner && e.call === "Double",
+        );
+        const myRealIdx = flatRD.findLastIndex(
+          (e) => e.seat === myPosition && isRealBid(e.call),
+        );
+        if (partnerDblIdx >= 0 && myRealIdx > partnerDblIdx) {
+          return {
+            situation: "advancer-rebid",
+            myPreviousBid: myLastBid,
+            partnerBid: undefined,
+            partnerFirstBid: undefined,
+            lhoBid,
+            rhoBid,
+            vulnerability: vul,
+          };
+        }
       }
     }
 
@@ -2386,6 +2424,16 @@ export function deriveSituation(
   };
   const ntBalancing = (seat: BiddingPosition) =>
     firstCallBalancing(seat, "1NT");
+  const gfCall = gameForcingCall(flatSH, myPosition);
+  const myFirstRealIdx = flatSH.findIndex(
+    (e) => e.seat === myPosition && isRealBid(e.call),
+  );
+  const myTwoNTWasJordan =
+    myFirstRealIdx >= 2 &&
+    flatSH[myFirstRealIdx].call === "2NT" &&
+    flatSH[myFirstRealIdx - 1].call === "Double" &&
+    /^1[♥♠]$/.test(flatSH[myFirstRealIdx - 2].call) &&
+    flatSH[myFirstRealIdx - 2].seat === partner;
   // Was my latest bid FOURTH-SUIT FORCING? (our side had bid three suits
   // and my bid named the fourth, below 3NT, with no opponent suit bids.)
   const iBidFourthSuit = (() => {
@@ -2418,6 +2466,8 @@ export function deriveSituation(
     ...(firstCallBalancing(partner, "Double") && {
       partnerDoubleWasBalancing: true,
     }),
+    ...(gfCall && { gameForcingCall: gfCall }),
+    ...(myTwoNTWasJordan && { myTwoNTWasJordan: true }),
     ...(iBidFourthSuit && { iBidFourthSuit: true }),
     ...(flatSH.some((e) => e.seat === partner && e.call === "Double") && {
       partnerHasDoubled: true,

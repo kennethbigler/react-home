@@ -41,7 +41,7 @@ function ctx(
 
 // ─── Helper Calculations ─────────────────────────────────────────────────────
 
-describe("bidding-logic | calcLongSuitPoints", () => {
+describe("bidding | calcLongSuitPoints", () => {
   it("adds 1 per card over 4 per suit", () => {
     expect(calcLongSuitPoints(mkHand(10, 5, 5, 2, 1))).toBe(2);
     expect(calcLongSuitPoints(mkHand(10, 6, 4, 2, 1))).toBe(2);
@@ -54,7 +54,7 @@ describe("bidding-logic | calcLongSuitPoints", () => {
   });
 });
 
-describe("bidding-logic | calcTP", () => {
+describe("bidding | calcTP", () => {
   it("equals HCP when no long suits", () => {
     expect(calcTP(mkHand(15, 4, 4, 3, 2))).toBe(15);
   });
@@ -65,7 +65,7 @@ describe("bidding-logic | calcTP", () => {
   });
 });
 
-describe("bidding-logic | calcShortSuitPoints", () => {
+describe("bidding | calcShortSuitPoints", () => {
   it("void=5, singleton=3, doubleton=1", () => {
     expect(calcShortSuitPoints(mkHand(10, 0, 7, 3, 3))).toBe(5); // void in spades
     expect(calcShortSuitPoints(mkHand(10, 1, 6, 3, 3))).toBe(3); // singleton spades
@@ -74,14 +74,14 @@ describe("bidding-logic | calcShortSuitPoints", () => {
   });
 });
 
-describe("bidding-logic | calcTPWithFit", () => {
+describe("bidding | calcTPWithFit", () => {
   it("HCP + short suit points", () => {
     const hand = mkHand(10, 1, 7, 3, 2);
     expect(calcTPWithFit(hand)).toBe(10 + 3 + 1); // singleton spades + doubleton clubs
   });
 });
 
-describe("bidding-logic | isBalanced", () => {
+describe("bidding | isBalanced", () => {
   it("4333 is balanced", () =>
     expect(isBalanced(mkHand(12, 4, 3, 3, 3))).toBe(true));
   it("4432 is balanced", () =>
@@ -98,7 +98,7 @@ describe("bidding-logic | isBalanced", () => {
     expect(isBalanced(mkHand(10, 5, 4, 2, 2))).toBe(false));
 });
 
-describe("bidding-logic | hasVoid", () => {
+describe("bidding | hasVoid", () => {
   it("returns true when any suit has 0 cards", () => {
     expect(hasVoid(mkHand(10, 0, 6, 4, 3))).toBe(true);
     expect(hasVoid(mkHand(10, 5, 4, 4, 0))).toBe(true);
@@ -109,7 +109,7 @@ describe("bidding-logic | hasVoid", () => {
   });
 });
 
-describe("bidding-logic | ruleOf20", () => {
+describe("bidding | ruleOf20", () => {
   it("passes when HCP + two longest suits >= 20", () => {
     // 11 HCP + spades(5) + hearts(5) = 21
     expect(ruleOf20(mkHand(11, 5, 5, 2, 1))).toBe(true);
@@ -125,7 +125,7 @@ describe("bidding-logic | ruleOf20", () => {
   });
 });
 
-describe("bidding-logic | longestSuitInfo", () => {
+describe("bidding | longestSuitInfo", () => {
   it("returns the longest suit", () => {
     expect(longestSuitInfo(mkHand(10, 6, 4, 2, 1))).toEqual({
       name: "spades",
@@ -149,7 +149,7 @@ describe("bidding-logic | longestSuitInfo", () => {
   });
 });
 
-describe("bidding-logic | hasFiveCardMajor", () => {
+describe("bidding | hasFiveCardMajor", () => {
   it("returns true for 5+ spades or hearts", () => {
     expect(hasFiveCardMajor(mkHand(12, 5, 3, 3, 2))).toBe(true);
     expect(hasFiveCardMajor(mkHand(12, 3, 5, 3, 2))).toBe(true);
@@ -162,7 +162,7 @@ describe("bidding-logic | hasFiveCardMajor", () => {
   });
 });
 
-describe("bidding-logic | bestMajor", () => {
+describe("bidding | bestMajor", () => {
   it("returns spades when 5+ spades", () => {
     expect(bestMajor(mkHand(12, 5, 4, 3, 1))).toBe("spades");
     expect(bestMajor(mkHand(12, 6, 6, 1, 0))).toBe("spades");
@@ -179,7 +179,7 @@ describe("bidding-logic | bestMajor", () => {
   });
 });
 
-describe("bidding-logic | longerMinor", () => {
+describe("bidding | longerMinor", () => {
   it("returns diamonds when more diamonds", () => {
     expect(longerMinor(mkHand(12, 4, 4, 3, 2))).toBe("diamonds");
   });
@@ -197,7 +197,7 @@ describe("bidding-logic | longerMinor", () => {
   });
 });
 
-describe("bidding-logic | suitSymbol", () => {
+describe("bidding | suitSymbol", () => {
   it("maps suit names to symbols", () => {
     expect(suitSymbol("spades")).toBe("♠");
     expect(suitSymbol("hearts")).toBe("♥");
@@ -211,14 +211,14 @@ describe("bidding-logic | suitSymbol", () => {
   });
 });
 
-describe("bidding-logic | suitBidLevel", () => {
+describe("bidding | suitBidLevel", () => {
   it("creates level + symbol", () => {
     expect(suitBidLevel("spades", 1)).toBe("1♠");
     expect(suitBidLevel("hearts", 4)).toBe("4♥");
   });
 });
 
-describe("bidding-logic | getContractLimit", () => {
+describe("bidding | getContractLimit", () => {
   it("returns part score for 19-24 TP", () => {
     expect(getContractLimit(19)).toContain("Part Score");
     expect(getContractLimit(24)).toContain("Part Score");
@@ -251,7 +251,7 @@ describe("bidding-logic | getContractLimit", () => {
   });
 });
 
-describe("bidding-logic | analyzeHand", () => {
+describe("bidding | analyzeHand", () => {
   it("calculates TP, balance, and longest suit correctly", () => {
     const hand = mkHand(15, 4, 4, 3, 2);
     const analysis = analyzeHand(hand);
@@ -275,7 +275,7 @@ describe("bidding-logic | analyzeHand", () => {
 
 // ─── Opening Bids ─────────────────────────────────────────────────────────────
 
-describe("bidding-logic | getOpeningBid", () => {
+describe("bidding | getOpeningBid", () => {
   // 2♣ (strong, 22+)
   it("22+ HCP balanced → 2♣", () => {
     const rec = getRecommendation(mkHand(22, 4, 3, 3, 3), ctx("opening"));
@@ -472,7 +472,7 @@ describe("bidding-logic | getOpeningBid", () => {
 
 // ─── Responding to 1NT ────────────────────────────────────────────────────────
 
-describe("bidding-logic | responding-1nt", () => {
+describe("bidding | responding-1nt", () => {
   it("0-7 balanced → Pass", () => {
     const rec = getRecommendation(mkHand(6, 3, 3, 4, 3), ctx("responding-1nt")); // no 4-card major
     expect(rec.bid).toBe("Pass");
@@ -652,7 +652,7 @@ describe("bidding-logic | responding-1nt", () => {
 
 // ─── Responding to 2NT ────────────────────────────────────────────────────────
 
-describe("bidding-logic | responding-2nt", () => {
+describe("bidding | responding-2nt", () => {
   it("0-3 HCP → Pass", () => {
     const rec = getRecommendation(mkHand(3, 3, 3, 4, 3), ctx("responding-2nt")); // no 4-card major
     expect(rec.bid).toBe("Pass");
@@ -687,7 +687,7 @@ describe("bidding-logic | responding-2nt", () => {
 
 // ─── Responding to 3NT Opening ───────────────────────────────────────────────
 
-describe("bidding-logic | responding-3nt-opening (Gambling)", () => {
+describe("bidding | responding-3nt-opening (Gambling)", () => {
   // SAYC: a 3NT opening is GAMBLING — a solid running 7-card minor with
   // little outside.  Responder passes with side-suit cover, escapes with 4♣
   // (pass-or-correct) when weak, and raises to 5♣ pass-or-correct when strong.
@@ -721,7 +721,7 @@ describe("bidding-logic | responding-3nt-opening (Gambling)", () => {
 
 // ─── Responding to 1 of suit ──────────────────────────────────────────────────
 
-describe("bidding-logic | responding-suit", () => {
+describe("bidding | responding-suit", () => {
   it("0-5 TP → Pass", () => {
     const rec = getRecommendation(
       mkHand(4, 3, 3, 4, 3),
@@ -810,7 +810,7 @@ describe("bidding-logic | responding-suit", () => {
 
 // ─── Responding to 2♣ ────────────────────────────────────────────────────────
 
-describe("bidding-logic | responding-2c", () => {
+describe("bidding | responding-2c", () => {
   it("0-7 HCP → 2♦ waiting", () => {
     const rec = getRecommendation(mkHand(5, 4, 3, 3, 3), ctx("responding-2c"));
     expect(rec.bid).toContain("2♦");
@@ -832,7 +832,7 @@ describe("bidding-logic | responding-2c", () => {
 
 // ─── Responding to Weak 2 ─────────────────────────────────────────────────────
 
-describe("bidding-logic | responding-weak2", () => {
+describe("bidding | responding-weak2", () => {
   it("15+ HCP with 4-card suit support → game raise (4♠)", () => {
     // Updated: 15 HCP with 4♠ support should now give a game raise, not 2NT inquiry.
     // Bridgedoctor: "Raise to 4: 4-card support" — support check fires before 2NT check.
@@ -879,7 +879,7 @@ describe("bidding-logic | responding-weak2", () => {
 
 // ─── Responding to Preempt ───────────────────────────────────────────────────
 
-describe("bidding-logic | responding-preempt", () => {
+describe("bidding | responding-preempt", () => {
   it("16+ HCP → game", () => {
     const rec = getRecommendation(
       mkHand(16, 3, 4, 3, 3),
@@ -907,7 +907,7 @@ describe("bidding-logic | responding-preempt", () => {
 
 // ─── Overcalling ─────────────────────────────────────────────────────────────
 
-describe("bidding-logic | overcalling", () => {
+describe("bidding | overcalling", () => {
   it("16+ HCP balanced over 1NT → penalty double", () => {
     const rec = getRecommendation(
       mkHand(16, 4, 4, 3, 2),
@@ -1214,7 +1214,7 @@ describe("bidding-logic | overcalling", () => {
   });
 });
 
-describe("bidding-logic | balancing seat overcall", () => {
+describe("bidding | balancing seat overcall", () => {
   // Balancing = the PASS-OUT seat only (a pass by me would end the auction).
   // Having passed earlier does NOT make a DIRECT-seat action "balancing" —
   // P-P-P-1♠ back to pos1 is the direct seat (two opponents still to speak).
@@ -1265,7 +1265,7 @@ describe("bidding-logic | balancing seat overcall", () => {
   });
 });
 
-describe("bidding-logic | after-own-double", () => {
+describe("bidding | after-own-double", () => {
   // User-reported bug: after 1♠–2♦–Double–Pass–2♠–Pass, pos2 (the doubler)
   // was told to double again, which would double their own partner's 2♠.
 
@@ -1315,7 +1315,7 @@ describe("bidding-logic | after-own-double", () => {
   });
 });
 
-describe("bidding-logic | overcalling over 2NT (opponent bid 2NT)", () => {
+describe("bidding | overcalling over 2NT (opponent bid 2NT)", () => {
   // User's exact hand from bug report: 9 HCP, 8 clubs, 3 spades, 1 heart, 1 diamond.
   // LHO opened 1♦, partner passed, RHO bid 2NT. Should NOT recommend Pass.
   it("9 HCP 8 clubs over RHO 2NT → preemptive club bid (not Pass)", () => {
@@ -1462,7 +1462,7 @@ describe("bidding-logic | overcalling over 2NT (opponent bid 2NT)", () => {
 
 // ─── Negative Double ──────────────────────────────────────────────────────────
 
-describe("bidding-logic | negative-double", () => {
+describe("bidding | negative-double", () => {
   it("too weak (< 6 HCP) → Pass", () => {
     const rec = getRecommendation(
       mkHand(5, 4, 4, 3, 2),
@@ -1493,7 +1493,7 @@ describe("bidding-logic | negative-double", () => {
 
 // ─── Responding to Overcalls ──────────────────────────────────────────────────
 
-describe("bidding-logic | responding-to-simple-oc", () => {
+describe("bidding | responding-to-simple-oc", () => {
   it("3+ support, 10+ pts → cue bid of the opponents' REAL suit", () => {
     // Sim audit round 63: with no enemy suit the old code invented a clubs
     // "cue" — the cue now requires a real opponent suit in context.
@@ -1640,7 +1640,7 @@ describe("bidding-logic | responding-to-simple-oc", () => {
   });
 });
 
-describe("bidding-logic | responding-to-jump-oc", () => {
+describe("bidding | responding-to-jump-oc", () => {
   it("3-card support → preemptive LOTT raise to the 3-level", () => {
     // 9 trumps → 3-level per the Law of Total Tricks; NOT invitational.
     const rec = getRecommendation(
@@ -1681,7 +1681,7 @@ describe("bidding-logic | responding-to-jump-oc", () => {
   });
 });
 
-describe("bidding-logic | responding-to-double", () => {
+describe("bidding | responding-to-double", () => {
   it("6-10 pts balanced → 1NT", () => {
     const rec = getRecommendation(
       mkHand(8, 3, 3, 4, 3),
@@ -1716,7 +1716,7 @@ describe("bidding-logic | responding-to-double", () => {
   });
 });
 
-describe("bidding-logic | responding-to-1nt-oc", () => {
+describe("bidding | responding-to-1nt-oc", () => {
   it("same as responding to 1NT opening", () => {
     const rec1 = getRecommendation(
       mkHand(8, 4, 3, 3, 3),
@@ -1730,7 +1730,7 @@ describe("bidding-logic | responding-to-1nt-oc", () => {
   });
 });
 
-describe("bidding-logic | responding-to-michaels", () => {
+describe("bidding | responding-to-michaels", () => {
   it("over minor (both majors shown): prefer spades", () => {
     const rec = getRecommendation(
       mkHand(8, 4, 3, 3, 3),
@@ -1766,7 +1766,7 @@ describe("bidding-logic | responding-to-michaels", () => {
   });
 });
 
-describe("bidding-logic | responding-to-unusual-2nt", () => {
+describe("bidding | responding-to-unusual-2nt", () => {
   it("more diamonds → prefer diamonds", () => {
     const rec = getRecommendation(
       mkHand(8, 3, 2, 5, 3),
@@ -1794,7 +1794,7 @@ describe("bidding-logic | responding-to-unusual-2nt", () => {
 
 // ─── Opener's Rebids ──────────────────────────────────────────────────────────
 
-describe("bidding-logic | responder-nt-rebid", () => {
+describe("bidding | responder-nt-rebid", () => {
   it("user's exact hand: 11 HCP, 5♥ — bid 2NT, partner shows 3♥ → raise to 4♥", () => {
     const rec = getRecommendation(
       mkHand(11, 3, 5, 3, 2),
@@ -1868,7 +1868,7 @@ describe("bidding-logic | responder-nt-rebid", () => {
   });
 });
 
-describe("bidding-logic | rebid-after-nt", () => {
+describe("bidding | rebid-after-nt", () => {
   it("partner bid 2NT (invite): 17 HCP → accept (3NT)", () => {
     const rec = getRecommendation(
       mkHand(17, 4, 3, 3, 3),
@@ -1954,7 +1954,7 @@ describe("bidding-logic | rebid-after-nt", () => {
   });
 });
 
-describe("bidding-logic | rebid-after-suit", () => {
+describe("bidding | rebid-after-suit", () => {
   it("partner raised our suit, 13-15 TP → Pass", () => {
     const rec = getRecommendation(
       mkHand(13, 5, 3, 3, 2),
@@ -2265,7 +2265,7 @@ describe("bidding-logic | rebid-after-suit", () => {
 });
 
 // ─── Deep-dive: short-suit revaluation + forcing-bid handling ────────────────
-describe("bidding-logic | deep-dive SAYC fixes", () => {
+describe("bidding | deep-dive SAYC fixes", () => {
   // Opener SUPPORTING responder's suit re-values with short-suit points.
   it("opener 13 HCP + 4-card support + singleton → jump support 3♠ (16 support pts)", () => {
     const rec = getRecommendation(
@@ -2370,7 +2370,7 @@ describe("bidding-logic | deep-dive SAYC fixes", () => {
 });
 
 // ─── respond-to-partner-invitation ────────────────────────────────────────────
-describe("bidding-logic | respond-to-partner-invitation", () => {
+describe("bidding | respond-to-partner-invitation", () => {
   // Bug report: after 1♦-1♥-2♦-3♥, the tool was recommending 4♦ (wrong!).
   // Partner's 3♥ is an invitational jump rebid in their own suit — opener should
   // Pass with a minimum hand (not rebid diamonds a third time).
@@ -2457,7 +2457,7 @@ describe("bidding-logic | respond-to-partner-invitation", () => {
 });
 
 // ─── deriveSituation: respond-to-partner-invitation detection ─────────────────
-describe("bidding-logic | deriveSituation — respond-to-partner-invitation", () => {
+describe("bidding | deriveSituation — respond-to-partner-invitation", () => {
   it("1♦-1♥-2♦-3♥ routes to respond-to-partner-invitation (not rebid-after-suit)", () => {
     // The user's bug: opener had 12 HCP, 2♥, 5♦ and got 4♦ recommended
     const s = deriveSituation(
@@ -2508,7 +2508,7 @@ describe("bidding-logic | deriveSituation — respond-to-partner-invitation", ()
   });
 });
 
-describe("bidding-logic | jacoby-2nt-opener", () => {
+describe("bidding | jacoby-2nt-opener", () => {
   it("15-17, no shortness → 3NT; 18+ → 3♠ slam interest (SAYC booklet)", () => {
     const rec = getRecommendation(
       mkHand(16, 5, 3, 3, 2),
@@ -2548,7 +2548,7 @@ describe("bidding-logic | jacoby-2nt-opener", () => {
   });
 });
 
-describe("bidding-logic | rebid-after-negative-double", () => {
+describe("bidding | rebid-after-negative-double", () => {
   it("4-card fit for shown suit, minimum → bid suit cheaply", () => {
     const rec = getRecommendation(
       mkHand(13, 4, 4, 3, 2),
@@ -2572,7 +2572,7 @@ describe("bidding-logic | rebid-after-negative-double", () => {
   });
 });
 
-describe("bidding-logic | responding-suit-after-double", () => {
+describe("bidding | responding-suit-after-double", () => {
   it("3+ support, 10+ pts → Jordan 2NT", () => {
     const rec = getRecommendation(
       mkHand(11, 3, 4, 3, 3),
@@ -2607,7 +2607,7 @@ describe("bidding-logic | responding-suit-after-double", () => {
   });
 });
 
-describe("bidding-logic | responding-1nt-doubled", () => {
+describe("bidding | responding-1nt-doubled", () => {
   // User-reported bug: after 1NT-Double, the engine was routing to
   // responding-suit-after-double and recommending "2♠ / 3-card support" which
   // was nonsensical (there is no suit to support after a NT opening).
@@ -2654,7 +2654,7 @@ describe("bidding-logic | responding-1nt-doubled", () => {
 // ─── Full auction trace: 1NT–Double scenario ────────────────────────────────
 // User-reported auction: H1(15,3♠4♥4♣2♦) opens 1NT; H2(13,1♠4♥4♣4♦) doubles;
 // H3(2,3♠3♥3♣4♦) responds; H4(10,6♠2♥2♣3♦) responds.
-describe("bidding-logic | full auction 1NT-Double", () => {
+describe("bidding | full auction 1NT-Double", () => {
   const h1 = mkHand(15, 3, 4, 2, 4); // 15 HCP, 3♠4♥2♦4♣
   const h3 = mkHand(2, 3, 3, 4, 3); // 2 HCP, 3♠3♥4♦3♣
   const h4 = mkHand(10, 6, 2, 3, 2); // 10 HCP, 6♠2♥3♦2♣
@@ -2687,7 +2687,7 @@ describe("bidding-logic | full auction 1NT-Double", () => {
   });
 });
 
-describe("bidding-logic | stayman-response", () => {
+describe("bidding | stayman-response", () => {
   it("partner replied 2♦ (no major), balanced → 2NT or 3NT based on pts", () => {
     const rec = getRecommendation(
       mkHand(9, 4, 3, 3, 3),
@@ -2799,7 +2799,7 @@ describe("bidding-logic | stayman-response", () => {
 
 // ─── stayman-opener-rebid ─────────────────────────────────────────────────────
 
-describe("bidding-logic | stayman-opener-rebid", () => {
+describe("bidding | stayman-opener-rebid", () => {
   it("opener showed hearts, partner bid 2NT, opener has 17 HCP, no spades → 3NT", () => {
     // User's exact bug report: 17 HCP, 5 hearts, 3 clubs, 3 diamonds, 2 spades
     const rec = getRecommendation(
@@ -2958,7 +2958,7 @@ describe("bidding-logic | stayman-opener-rebid", () => {
 
 // ─── stayman-opener-rebid — after 2♦ denial, partner shows 5-card major ────────
 
-describe("bidding-logic | stayman-opener-rebid — after 2♦ denial, partner shows major", () => {
+describe("bidding | stayman-opener-rebid — after 2♦ denial, partner shows major", () => {
   // 2×2 grid: fit vs no-fit, min (15 HCP) vs max (16-17 HCP)
   // mkHand(hcp, spades, hearts, diamonds, clubs)
 
@@ -3008,7 +3008,7 @@ describe("bidding-logic | stayman-opener-rebid — after 2♦ denial, partner sh
 
 // ─── stayman-opener-rebid (transfer completion context) ───────────────────────
 
-describe("bidding-logic | stayman-opener-rebid — transfer follow-up", () => {
+describe("bidding | stayman-opener-rebid — transfer follow-up", () => {
   const transferCtx = (myPreviousBid: string, partnerBid: string) =>
     ctx("stayman-opener-rebid", {
       myPreviousBid,
@@ -3116,7 +3116,7 @@ describe("bidding-logic | stayman-opener-rebid — transfer follow-up", () => {
   });
 });
 
-describe("bidding-logic | transfer-response", () => {
+describe("bidding | transfer-response", () => {
   it("0-7 pts → Pass", () => {
     const rec = getRecommendation(
       mkHand(6, 3, 5, 3, 2),
@@ -3167,7 +3167,7 @@ describe("bidding-logic | transfer-response", () => {
   });
 });
 
-describe("bidding-logic | transfer-response (spade transfer — partnerBid: 2♠)", () => {
+describe("bidding | transfer-response (spade transfer — partnerBid: 2♠)", () => {
   it("0-7 pts → Pass after spade transfer completion", () => {
     const rec = getRecommendation(
       mkHand(6, 5, 3, 3, 2),
@@ -3243,7 +3243,7 @@ describe("bidding-logic | transfer-response (spade transfer — partnerBid: 2♠
   });
 });
 
-describe("bidding-logic | stayman-opener-rebid — spade transfer follow-up (opener side)", () => {
+describe("bidding | stayman-opener-rebid — spade transfer follow-up (opener side)", () => {
   const transferCtxSpade = (partnerBid: string) =>
     ctx("stayman-opener-rebid", {
       myPreviousBid: "2♠",
@@ -3345,7 +3345,7 @@ describe("bidding-logic | stayman-opener-rebid — spade transfer follow-up (ope
   });
 });
 
-describe("bidding-logic | minor-transfer-response", () => {
+describe("bidding | minor-transfer-response", () => {
   it("more diamonds → convert to 3♦", () => {
     const rec = getRecommendation(
       mkHand(6, 3, 2, 6, 2),
@@ -3363,7 +3363,7 @@ describe("bidding-logic | minor-transfer-response", () => {
   });
 });
 
-describe("bidding-logic | blackwood-response", () => {
+describe("bidding | blackwood-response", () => {
   it("void present → warning, do not use Blackwood", () => {
     const rec = getRecommendation(
       mkHand(15, 5, 0, 5, 3),
@@ -3485,7 +3485,7 @@ describe("bidding-logic | blackwood-response", () => {
   });
 });
 
-describe("bidding-logic | blackwood-ace-response", () => {
+describe("bidding | blackwood-ace-response", () => {
   it("partner bid 4NT (Blackwood), 11 HCP → estimated 1 ace → 5♦", () => {
     // User's exact bug: 11 HCP, 5♦, 1♣, 3♥, 4♠
     const rec = getRecommendation(
@@ -3551,7 +3551,7 @@ describe("bidding-logic | blackwood-ace-response", () => {
   });
 });
 
-describe("bidding-logic | blackwood-kings-response", () => {
+describe("bidding | blackwood-kings-response", () => {
   it("partner bid 5NT (kings ask), 11 HCP → estimated 1 king → 6♦", () => {
     // User's exact scenario: 11 HCP, 5♦, 1♣, 3♥, 4♠ — already bid 5♣ (0 aces)
     const rec = getRecommendation(
@@ -3599,7 +3599,7 @@ describe("bidding-logic | blackwood-kings-response", () => {
   });
 });
 
-describe("bidding-logic | gerber-response", () => {
+describe("bidding | gerber-response", () => {
   it("partner replied 4♦ (0/4 aces) → sign off", () => {
     const rec = getRecommendation(
       mkHand(16, 4, 3, 3, 3),
@@ -3654,7 +3654,7 @@ describe("bidding-logic | gerber-response", () => {
   });
 });
 
-describe("bidding-logic | blackwood-kings", () => {
+describe("bidding | blackwood-kings", () => {
   it("partner replied 6♣ (0/4 kings) → small slam in agreed suit", () => {
     const rec = getRecommendation(
       mkHand(16, 5, 4, 3, 1),
@@ -3720,7 +3720,7 @@ describe("bidding-logic | blackwood-kings", () => {
   });
 });
 
-describe("bidding-logic | deriveSituation — coverage for uncovered branches", () => {
+describe("bidding | deriveSituation — coverage for uncovered branches", () => {
   // wasTransferCompletion = false when opener's second bid was prompted by Stayman (2♣),
   // not a transfer (2♦ or 2♥). The IIFE finds the bid in completedRounds and returns false.
   it("opener (pos 1) after Stayman 2♣ reply 2♥ → stayman-opener-rebid wasTransferCompletion false", () => {
@@ -3782,7 +3782,7 @@ describe("bidding-logic | deriveSituation — coverage for uncovered branches", 
   });
 });
 
-describe("bidding-logic | grand-slam-force", () => {
+describe("bidding | grand-slam-force", () => {
   it("shows GSF bid details and note", () => {
     const rec = getRecommendation(
       mkHand(18, 6, 4, 2, 1),
@@ -3794,7 +3794,7 @@ describe("bidding-logic | grand-slam-force", () => {
   });
 });
 
-describe("bidding-logic | grand-slam-force-response", () => {
+describe("bidding | grand-slam-force-response", () => {
   it("sufficient top honors → bid 7", () => {
     const rec = getRecommendation(
       mkHand(16, 6, 3, 3, 1),
@@ -3814,7 +3814,7 @@ describe("bidding-logic | grand-slam-force-response", () => {
 
 // ─── Context changes recommendation ──────────────────────────────────────────
 
-describe("bidding-logic | context changes recommendation", () => {
+describe("bidding | context changes recommendation", () => {
   it("same hand gives different recommendations in different situations", () => {
     const hand = mkHand(16, 3, 3, 4, 3); // no 4-card major → 4NT quantitative responding to 1NT
     const opening = getRecommendation(hand, ctx("opening"));
@@ -3898,7 +3898,7 @@ describe("bidding-logic | context changes recommendation", () => {
 
 // ─── Vulnerability variations ─────────────────────────────────────────────────
 
-describe("bidding-logic | vulnerability", () => {
+describe("bidding | vulnerability", () => {
   it("vulnerable preempt includes cautious note", () => {
     const rec = getRecommendation(mkHand(7, 2, 7, 3, 1), {
       situation: "opening",
@@ -3920,7 +3920,7 @@ describe("bidding-logic | vulnerability", () => {
 
 // ─── getRelatives ────────────────────────────────────────────────────────────
 
-describe("bidding-logic | getRelatives", () => {
+describe("bidding | getRelatives", () => {
   it("position 3's partner is position 1", () => {
     expect(getRelatives(3).partner).toBe(1);
   });
@@ -3943,7 +3943,7 @@ describe("bidding-logic | getRelatives", () => {
 
 // ─── getValidBidsAfter ───────────────────────────────────────────────────────
 
-describe("bidding-logic | getValidBidsAfter", () => {
+describe("bidding | getValidBidsAfter", () => {
   it("after undefined: all bids + Double are valid", () => {
     const bids = getValidBidsAfter(undefined);
     expect(bids).toContain("Pass");
@@ -4011,7 +4011,7 @@ describe("bidding-logic | getValidBidsAfter", () => {
 
 // ─── getBidMeaning ───────────────────────────────────────────────────────────
 
-describe("bidding-logic | getBidMeaning", () => {
+describe("bidding | getBidMeaning", () => {
   it("Pass always returns a non-empty string", () => {
     expect(getBidMeaning("Pass", "partner")).toBeTruthy();
   });
@@ -4167,7 +4167,7 @@ function mkState(overrides: Partial<AuctionState> = {}): AuctionState {
   };
 }
 
-describe("bidding-logic | deriveSituation", () => {
+describe("bidding | deriveSituation", () => {
   // ── No bids ──────────────────────────────────────────────────────────────────
 
   it("no bids anywhere → opening", () => {
@@ -4554,7 +4554,7 @@ describe("bidding-logic | deriveSituation", () => {
 
 // ─── getFinalContractDeclarerSeat ─────────────────────────────────────────────
 
-describe("bidding-logic | getFinalContractDeclarerSeat", () => {
+describe("bidding | getFinalContractDeclarerSeat", () => {
   it("returns the seat that made the last real bid", () => {
     // 1♦(1)-1NT(2)-Pass-Pass: seat 2 made the final bid.
     const seat = getFinalContractDeclarerSeat(
@@ -4592,7 +4592,7 @@ describe("bidding-logic | getFinalContractDeclarerSeat", () => {
 
 // ─── getFinalContractInfo ─────────────────────────────────────────────────────
 
-describe("bidding-logic | getFinalContractInfo", () => {
+describe("bidding | getFinalContractInfo", () => {
   it("no bids at all → not complete", () => {
     const r = getFinalContractInfo([], {}, 1);
     expect(r.isComplete).toBe(false);
@@ -4670,7 +4670,7 @@ describe("bidding-logic | getFinalContractInfo", () => {
 
 // ─── Regression: bug where 2NT rebid fell through to rebid-after-suit ────────
 
-describe("bidding-logic | deriveSituation — NT rebid routing", () => {
+describe("bidding | deriveSituation — NT rebid routing", () => {
   it("myLastBid=2NT after PARTNER opened → responder-nt-rebid (not rebid-after-suit)", () => {
     // myPosition=4, partner=2, partner opened 1♦, I bid 2NT, partner bid 3NT.
     // Partner opened the auction, so my NT rebid is a RESPONDER's rebid —
@@ -4696,7 +4696,7 @@ describe("bidding-logic | deriveSituation — NT rebid routing", () => {
   });
 });
 
-describe("bidding-logic | rebid-after-nt — 3NT partner response", () => {
+describe("bidding | rebid-after-nt — 3NT partner response", () => {
   it("partner bid 3NT: 15-16 HCP → Pass (contract set)", () => {
     const rec = getRecommendation(
       mkHand(15, 4, 3, 3, 3),
@@ -4719,7 +4719,7 @@ describe("bidding-logic | rebid-after-nt — 3NT partner response", () => {
   });
 });
 
-describe("bidding-logic | getRecommendation — safety net", () => {
+describe("bidding | getRecommendation — safety net", () => {
   it("specific bug scenario: partner 1♦ → I bid 2NT → partner 3NT → must NOT suggest 2♦ or 3♦", () => {
     // Full integration test via deriveSituation + getRecommendation
     const state: AuctionState = {
@@ -4807,7 +4807,7 @@ describe("bidding-logic | getRecommendation — safety net", () => {
 
 // ─── Bug fix: 3 pre-bid passes must NOT end the auction ──────────────────────
 
-describe("bidding-logic | getFinalContractInfo — no false early completion", () => {
+describe("bidding | getFinalContractInfo — no false early completion", () => {
   it("myPosition=4, all 3 players before pass → NOT complete (no real bid yet)", () => {
     const r = getFinalContractInfo([], { 1: "Pass", 2: "Pass", 3: "Pass" }, 4);
     expect(r.isComplete).toBe(false);
@@ -4855,7 +4855,7 @@ describe("bidding-logic | getFinalContractInfo — no false early completion", (
 
 // ─── Bug fix: Stayman — opener responds to partner's 2♣ after 1NT ─────────────
 
-describe("bidding-logic | rebid-after-nt — Stayman (partner bid 2♣)", () => {
+describe("bidding | rebid-after-nt — Stayman (partner bid 2♣)", () => {
   it("partner bid 2♣ (Stayman), I have 4 hearts → bid 2♥", () => {
     const rec = getRecommendation(
       mkHand(15, 2, 4, 4, 3),
@@ -4896,7 +4896,7 @@ describe("bidding-logic | rebid-after-nt — Stayman (partner bid 2♣)", () => 
 
 // ─── Context-aware getBidMeaning ──────────────────────────────────────────────
 
-describe("bidding-logic | getBidMeaning — prevHighBid context", () => {
+describe("bidding | getBidMeaning — prevHighBid context", () => {
   it("2♣ after 1NT → Stayman (partner)", () => {
     const m = getBidMeaning("2♣", "partner", { prevHighBid: "1NT" });
     expect(m.toLowerCase()).toContain("stayman");
@@ -4986,7 +4986,7 @@ describe("bidding-logic | getBidMeaning — prevHighBid context", () => {
 
 // ─── Bug-fix regression tests ─────────────────────────────────────────────────
 
-describe("bidding-logic | bug1 — 7-card suit preempt no outside major", () => {
+describe("bidding | bug1 — 7-card suit preempt no outside major", () => {
   it("7-card spades (major) → 3♠ preempt even without checking outside majors", () => {
     // Before fix: noOutsideMajor was FALSE for 7-card spades, so preempt never fired
     const rec = getRecommendation(mkHand(8, 7, 2, 3, 1), ctx("opening"));
@@ -5012,7 +5012,7 @@ describe("bidding-logic | bug1 — 7-card suit preempt no outside major", () => 
   });
 });
 
-describe("bidding-logic | bug2 — medium/strong opener rebid in getRebidAfterSuit", () => {
+describe("bidding | bug2 — medium/strong opener rebid in getRebidAfterSuit", () => {
   it("16-18 TP, 6-card suit, partner bid new suit → jump rebid (medium)", () => {
     // Opener: 15 HCP + 2 long suit pts (6 diamonds) = 17 TP, partner bid 1♠.
     // (Sim audit round 50: the jump rebid promises a 6+ card suit — a 5-card
@@ -5042,7 +5042,7 @@ describe("bidding-logic | bug2 — medium/strong opener rebid in getRebidAfterSu
   });
 });
 
-describe("bidding-logic | bug3 — 1NT rebid label 12-14 HCP (not 15-17)", () => {
+describe("bidding | bug3 — 1NT rebid label 12-14 HCP (not 15-17)", () => {
   it("balanced 12-14 HCP opener rebids 1NT after partner's 1♠ response", () => {
     const rec = getRecommendation(
       mkHand(13, 2, 3, 4, 4),
@@ -5068,7 +5068,7 @@ describe("bidding-logic | bug3 — 1NT rebid label 12-14 HCP (not 15-17)", () =>
   });
 });
 
-describe("bidding-logic | bug4 — 5-card suit overcall checked before takeout double", () => {
+describe("bidding | bug4 — 5-card suit overcall checked before takeout double", () => {
   it("12 HCP, 5-card spades over 1♥ → 1♠ overcall (not takeout double)", () => {
     const rec = getRecommendation(
       mkHand(12, 5, 2, 3, 3),
@@ -5088,7 +5088,7 @@ describe("bidding-logic | bug4 — 5-card suit overcall checked before takeout d
   });
 });
 
-describe("bidding-logic | bug5 — Blackwood ace/king response uses actual values", () => {
+describe("bidding | bug5 — Blackwood ace/king response uses actual values", () => {
   it("responds with 5♥ (2 aces) when aces=2 provided", () => {
     const hand: Hand = {
       hcp: 12,
@@ -5151,7 +5151,7 @@ describe("bidding-logic | bug5 — Blackwood ace/king response uses actual value
   });
 });
 
-describe("bidding-logic | bug6 — takeout double requires shape in unbid suits", () => {
+describe("bidding | bug6 — takeout double requires shape in unbid suits", () => {
   it("4-4-4-1 distribution (1 club in opponent suit) → takeout double over 1♣", () => {
     // Before fix: check required 3+ clubs, but opponent opened clubs
     const rec = getRecommendation(
@@ -5184,7 +5184,7 @@ describe("bidding-logic | bug6 — takeout double requires shape in unbid suits"
   });
 });
 
-describe("bidding-logic | bug7 — reverse bid in getRebidAfterSuit", () => {
+describe("bidding | bug7 — reverse bid in getRebidAfterSuit", () => {
   it("17 TP, 4-card spades after 1♦-1♥: 1♠ (2♠ would be a jump shift)", () => {
     // sim audit round 40: 1♦-1♥-2♠ SKIPS the available 1♠ — that is a jump
     // shift (19+), not a reverse. With 17, bid the suit at the 1-level.
@@ -5227,7 +5227,7 @@ describe("bidding-logic | bug7 — reverse bid in getRebidAfterSuit", () => {
 // Each deal traces a complete auction verifying SAYC bid recommendations at every step.
 // SAYC reference: https://www.bridgebum.com/ and ACBL SAYC booklet.
 
-describe("bidding-logic | deal 1 — 1♠ opening, limit raise, game", () => {
+describe("bidding | deal 1 — 1♠ opening, limit raise, game", () => {
   // North (P1): 14 HCP, 5♠3♥3♦2♣ → TP=15  opens 1♠
   // South (P3): 11 HCP, 4♠3♥3♦3♣ → limit raise 3♠
   const northHand = mkHand(14, 5, 3, 3, 2);
@@ -5261,7 +5261,7 @@ describe("bidding-logic | deal 1 — 1♠ opening, limit raise, game", () => {
   });
 });
 
-describe("bidding-logic | deal 2 — 1NT opening, Stayman, 4-4 heart fit, game", () => {
+describe("bidding | deal 2 — 1NT opening, Stayman, 4-4 heart fit, game", () => {
   // North (P1): 15 HCP, 3♠4♥3♦3♣ → opens 1NT (15-17 HCP balanced)
   // South (P3): 10 HCP, 3♠4♥3♦3♣ → Stayman 2♣ → then 4♥ game
   const northHand = mkHand(15, 3, 4, 3, 3);
@@ -5307,7 +5307,7 @@ describe("bidding-logic | deal 2 — 1NT opening, Stayman, 4-4 heart fit, game",
   });
 });
 
-describe("bidding-logic | deal 3 — 1♦ opening, 1-over-1 response, reverse bid", () => {
+describe("bidding | deal 3 — 1♦ opening, 1-over-1 response, reverse bid", () => {
   // North (P1): 16 HCP, 4♠2♥5♦2♣ → TP=17, opens 1♦ (17+ needed to reverse later)
   // South (P3): 9 HCP, 3♠4♥3♦3♣ → responds 1♥
   const northHand = mkHand(16, 4, 2, 5, 2);
@@ -5367,7 +5367,7 @@ describe("bidding-logic | deal 3 — 1♦ opening, 1-over-1 response, reverse bi
   });
 });
 
-describe("bidding-logic | deal 4 — 1♥ opening, overcall, negative double", () => {
+describe("bidding | deal 4 — 1♥ opening, overcall, negative double", () => {
   // North (P1): 14 HCP, 3♠5♥3♦2♣ → opens 1♥
   // East  (P2): 12 HCP, 5♠2♥3♦3♣ → overcalls 1♠
   // South (P3): 9 HCP, 2♠3♥5♦3♣ → negative double or 2♦
@@ -5407,7 +5407,7 @@ describe("bidding-logic | deal 4 — 1♥ opening, overcall, negative double", (
   });
 });
 
-describe("bidding-logic | deal 5 — preempt 3♣ opening, response to preempt", () => {
+describe("bidding | deal 5 — preempt 3♣ opening, response to preempt", () => {
   // North (P1): 8 HCP, 2♠2♥3♦6♣ → preempt 3♣
   // South (P3): 15 HCP, 5♠4♥2♦2♣ → responds to preempt
   const northHand = mkHand(8, 2, 2, 3, 6);
@@ -5435,7 +5435,7 @@ describe("bidding-logic | deal 5 — preempt 3♣ opening, response to preempt",
 // Comprehensive Audit Deals A–J (and isInvitational HCP fix)
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("bidding-logic | deal A — 1♣ opening, 1♥ overcall, negative double", () => {
+describe("bidding | deal A — 1♣ opening, 1♥ overcall, negative double", () => {
   // P1: 14 HCP, 3♠2♥3♦5♣ → opens 1♣ (5 clubs, TP=15)
   // P2: 10 HCP, 3♠5♥2♦3♣ → overcalls 1♥ (5 hearts)
   // P3:  9 HCP, 4♠3♥4♦2♣ → Negative Double (4+ spades)
@@ -5484,7 +5484,7 @@ describe("bidding-logic | deal A — 1♣ opening, 1♥ overcall, negative doubl
   });
 });
 
-describe("bidding-logic | deal B — 1♥ opening, 1NT response, opener shows 2nd suit", () => {
+describe("bidding | deal B — 1♥ opening, 1NT response, opener shows 2nd suit", () => {
   // P1: 14 HCP, 3♠5♥4♦1♣ → opens 1♥ (5 hearts, TP=15)
   // P3:  8 HCP, 3♠2♥4♦4♣ → responds 1NT (no major, minimum)
   // Bug A fix: after 1NT, opener with 5♥+4♦ should bid 2♦ (not Pass)
@@ -5520,7 +5520,7 @@ describe("bidding-logic | deal B — 1♥ opening, 1NT response, opener shows 2n
   });
 });
 
-describe("bidding-logic | deal C — 1NT opening, Jacoby transfer to spades", () => {
+describe("bidding | deal C — 1NT opening, Jacoby transfer to spades", () => {
   // P1: 16 HCP, 4♠3♥3♦3♣ → opens 1NT (balanced, 15-17 HCP)
   // P3:  9 HCP, 6♠2♥3♦2♣ → 2♥ (Jacoby transfer to spades), then 3♠ (invitational)
   // P1 with 16 HCP + 4 spades = max 1NT → accepts with 4♠
@@ -5585,7 +5585,7 @@ describe("bidding-logic | deal C — 1NT opening, Jacoby transfer to spades", ()
   });
 });
 
-describe("bidding-logic | deal D — 2♥ weak two, 14 HCP game response", () => {
+describe("bidding | deal D — 2♥ weak two, 14 HCP game response", () => {
   // P1:  8 HCP, 1♠6♥3♦3♣ → opens 2♥ (6 hearts, 5-10 HCP, weak two)
   // P3: 14 HCP, 4♠3♥3♦3♣ → responds to 2♥ (game raise per bug-fix)
   const p1Hand = mkHand(8, 1, 6, 3, 3);
@@ -5611,7 +5611,7 @@ describe("bidding-logic | deal D — 2♥ weak two, 14 HCP game response", () =>
   });
 });
 
-describe("bidding-logic | deal E — 1♦ opening, 1♥ response, opener bids 1♠", () => {
+describe("bidding | deal E — 1♦ opening, 1♥ response, opener bids 1♠", () => {
   // P1: 14 HCP, 4♠2♥5♦2♣ → opens 1♦ (5 diamonds, TP=15)
   // P3: 10 HCP, 3♠5♥3♦2♣ → responds 1♥ (5 hearts, forcing)
   // Bug B fix: after 1♦–1♥, opener with 4♠ and TP<16 should bid 1♠ (not require 16+ TP)
@@ -5647,7 +5647,7 @@ describe("bidding-logic | deal E — 1♦ opening, 1♥ response, opener bids 1�
   });
 });
 
-describe("bidding-logic | deal F — 1♠ opening, Jacoby 2NT, singleton diamond response", () => {
+describe("bidding | deal F — 1♠ opening, Jacoby 2NT, singleton diamond response", () => {
   // P1: 15 HCP, 5♠4♥1♦3♣ → opens 1♠ (5 spades, singleton diamond, TP=16)
   // P3: 13 HCP, 4♠3♥3♦3♣ → Jacoby 2NT (4+ spades, 13+ HCP, game-forcing)
   const p1Hand = mkHand(15, 5, 4, 1, 3);
@@ -5684,7 +5684,7 @@ describe("bidding-logic | deal F — 1♠ opening, Jacoby 2NT, singleton diamond
   });
 });
 
-describe("bidding-logic | deal G — 1♣ opening, 2NT natural game-force, 3NT accept", () => {
+describe("bidding | deal G — 1♣ opening, 2NT natural game-force, 3NT accept", () => {
   // P1: 13 HCP, 3♠2♥3♦5♣ → opens 1♣ (5 clubs, 14 TP; 13 HCP < 15 → NOT 1NT)
   // P3: 14 HCP, 3♠3♥3♦4♣ → responds 2NT (natural balanced, 13-15 HCP; no 4-card major)
   const p1Hand = mkHand(13, 3, 2, 3, 5);
@@ -5719,7 +5719,7 @@ describe("bidding-logic | deal G — 1♣ opening, 2NT natural game-force, 3NT a
   });
 });
 
-describe("bidding-logic | deal H — 1♥ opening, limit raise 3♥, opener accepts", () => {
+describe("bidding | deal H — 1♥ opening, limit raise 3♥, opener accepts", () => {
   // P1: 14 HCP, 2♠5♥4♦2♣ → opens 1♥ (unbalanced 5-4-2-2 → NOT 1NT, TP=15)
   // P3: 11 HCP, 2♠4♥4♦3♣ → limit raise 3♥ (4 hearts, 10-12 HCP)
   const p1Hand = mkHand(14, 2, 5, 4, 2);
@@ -5753,7 +5753,7 @@ describe("bidding-logic | deal H — 1♥ opening, limit raise 3♥, opener acce
   });
 });
 
-describe("bidding-logic | deal I — isInvitational HCP fix (9 HCP → 2♥, not 3♥)", () => {
+describe("bidding | deal I — isInvitational HCP fix (9 HCP → 2♥, not 3♥)", () => {
   // P1: 13 HCP, 4♠3♥5♦1♣ → opens 1♦ (5 diamonds, TP=14)
   // P3:  9 HCP, 3♠5♥2♦3♣ → responds 1♥ (5 hearts, 6+ HCP, forcing)
   // After P1 rebids 2♦, P3 with 9 HCP should rebid 2♥ (minimum), NOT 3♥ (invitational)
@@ -5808,7 +5808,7 @@ describe("bidding-logic | deal I — isInvitational HCP fix (9 HCP → 2♥, not
   });
 });
 
-describe("bidding-logic | deal J — 1♠ opening, Jacoby 2NT slam exploration", () => {
+describe("bidding | deal J — 1♠ opening, Jacoby 2NT slam exploration", () => {
   // P1: 17 HCP, 5♠4♥2♦2♣ → opens 1♠ (unbalanced 5-4-2-2 → NOT 1NT, TP=18)
   // P3: 14 HCP, 4♠3♥3♦3♣ → Jacoby 2NT (4+ spades, 14 HCP, game-forcing)
   const p1Hand = mkHand(17, 5, 4, 2, 2);
@@ -5860,7 +5860,7 @@ describe("bidding-logic | deal J — 1♠ opening, Jacoby 2NT slam exploration",
 // 3 Consecutive Error-Free Games (Clean Deal Validation K, L, M)
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("bidding-logic | clean game K — balanced NT game, Stayman + 4-4 major", () => {
+describe("bidding | clean game K — balanced NT game, Stayman + 4-4 major", () => {
   // P1: 16 HCP, 4♠3♥4♦2♣ → opens 1NT (balanced 15-17)
   // P3: 11 HCP, 4♠4♥2♦3♣ → Stayman, finds 4-4 spade fit → 4♠
   const p1Hand = mkHand(16, 4, 3, 4, 2);
@@ -5903,7 +5903,7 @@ describe("bidding-logic | clean game K — balanced NT game, Stayman + 4-4 major
   });
 });
 
-describe("bidding-logic | clean game L — 1♠ opening, simple raise, pass", () => {
+describe("bidding | clean game L — 1♠ opening, simple raise, pass", () => {
   // P1: 13 HCP, 5♠3♥3♦2♣ → opens 1♠ (5 spades, TP=14)
   // P3:  9 HCP, 3♠4♥3♦3♣ → simple raise 2♠ (3-card support, 6-9 HCP)
   const p1Hand = mkHand(13, 5, 3, 3, 2);
@@ -5935,7 +5935,7 @@ describe("bidding-logic | clean game L — 1♠ opening, simple raise, pass", ()
   });
 });
 
-describe("bidding-logic | clean game M — competitive hand, overcall, game try", () => {
+describe("bidding | clean game M — competitive hand, overcall, game try", () => {
   // P1: 14 HCP, 3♠5♥3♦2♣ → opens 1♥ (5 hearts, TP=15)
   // P2:  9 HCP, 5♠3♥2♦3♣ → overcalls 1♠ (5 spades)
   // P3: 12 HCP, 2♠4♥4♦3♣ → raises 3♥ (competitive, 4 hearts)
@@ -5991,7 +5991,7 @@ describe("bidding-logic | clean game M — competitive hand, overcall, game try"
 
 // ─── Regression Tests: Bug Fixes ────────────────────────────────────────────
 
-describe("bidding-logic | regression | Bug 1 — opening pass reasoning with blocked 6-card suit", () => {
+describe("bidding | regression | Bug 1 — opening pass reasoning with blocked 6-card suit", () => {
   it("8 HCP 4♠1♥2♣6♦ → Pass; reasoning mentions 'outside 4-card spades' not 'no 6+ card suit'", () => {
     const hand = mkHand(8, 4, 1, 6, 2);
     const rec = getRecommendation(hand, ctx("opening"));
@@ -6022,7 +6022,7 @@ describe("bidding-logic | regression | Bug 1 — opening pass reasoning with blo
   });
 });
 
-describe("bidding-logic | regression | Bug 2 — simple suit overcall level (3-level after 2-level opening)", () => {
+describe("bidding | regression | Bug 2 — simple suit overcall level (3-level after 2-level opening)", () => {
   it("12 HCP 1♠4♥6♣2♦ after RHO 2♦ → 3♣ (NOT Pass or 2♣)", () => {
     const hand = mkHand(12, 1, 4, 2, 6);
     const rec = getRecommendation(hand, ctx("overcalling", { rhoBid: "2♦" }));
@@ -6053,7 +6053,7 @@ describe("bidding-logic | regression | Bug 2 — simple suit overcall level (3-l
   });
 });
 
-describe("bidding-logic | regression | Bug 3 — NT overcall uses correct level over opponent's 2-level bid", () => {
+describe("bidding | regression | Bug 3 — NT overcall uses correct level over opponent's 2-level bid", () => {
   it("16 HCP balanced 3♠3♥4♦3♣ after RHO 2♦ → 2NT (not 1NT)", () => {
     const hand = mkHand(16, 3, 3, 4, 3);
     const rec = getRecommendation(hand, ctx("overcalling", { rhoBid: "2♦" }));
@@ -6079,7 +6079,7 @@ describe("bidding-logic | regression | Bug 3 — NT overcall uses correct level 
   });
 });
 
-describe("bidding-logic | regression | Bug 4 — 2♥ response over partner's 1♠ with 5+ hearts", () => {
+describe("bidding | regression | Bug 4 — 2♥ response over partner's 1♠ with 5+ hearts", () => {
   it("12 HCP 3♠5♥3♦2♣ (TP≈13) after partner 1♠ → 2♥ (not 2NT)", () => {
     const hand = mkHand(12, 3, 5, 3, 2);
     const rec = getRecommendation(
@@ -6124,7 +6124,7 @@ describe("bidding-logic | regression | Bug 4 — 2♥ response over partner's 1�
   });
 });
 
-describe("bidding-logic | regression | verified-correct scenarios (should not regress)", () => {
+describe("bidding | regression | verified-correct scenarios (should not regress)", () => {
   it("22 HCP balanced 5♠3♥3♦2♣ → opens 2♣ (strong artificial)", () => {
     const hand = mkHand(22, 5, 3, 3, 2);
     expect(getRecommendation(hand, ctx("opening")).bid).toBe("2♣");
@@ -6177,7 +6177,7 @@ describe("bidding-logic | regression | verified-correct scenarios (should not re
 //   ACBL SAYC System Booklet / bridgebum.com SAYC reference
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("bidding-logic | internet examples — opening bids from published SAYC sources", () => {
+describe("bidding | internet examples — opening bids from published SAYC sources", () => {
   // bridgedoctor.com Lesson 5 hand (a): ♠KQ6 ♥A1087 ♦Q732 ♣A7 = 3♠4♥4♦2♣ 15 HCP → 1NT
   it("[L5-a] 3♠4♥4♦2♣ 15 HCP → opens 1NT (balanced 4-4-3-2, ACBL SAYC)", () => {
     const rec = getRecommendation(mkHand(15, 3, 4, 4, 2), ctx("opening"));
@@ -6273,7 +6273,7 @@ describe("bidding-logic | internet examples — opening bids from published SAYC
   });
 });
 
-describe("bidding-logic | internet examples — overcalls from Lincoln Hills SAYC Overcalls PDF", () => {
+describe("bidding | internet examples — overcalls from Lincoln Hills SAYC Overcalls PDF", () => {
   // Lincoln Hills example (A): ♠AQ1085 ♥K5 ♦QJ72 ♣84 after opponent 1♥ → 1♠
   it("[LH-A] 5♠3♥3♦2♣ 12 HCP after RHO 1♥ → 1♠ (standard 1-level suit overcall)", () => {
     const rec = getRecommendation(
@@ -6352,7 +6352,7 @@ describe("bidding-logic | internet examples — overcalls from Lincoln Hills SAY
   });
 });
 
-describe("bidding-logic | internet examples — responses to partner's 1-level suit opening", () => {
+describe("bidding | internet examples — responses to partner's 1-level suit opening", () => {
   // bridgedoctor.com Lesson 4, Hand 1: ♠Q982 ♥102 ♦A63 ♣A1076 after 1♥ → 1♠
   // "Bid (show) a suit at the 1-level if possible"
   it("[L4-H1] 4♠2♥4♦3♣ 10 HCP after partner 1♥ → 1♠ (4-card spade at 1-level; cheapest available major)", () => {
@@ -6505,7 +6505,7 @@ describe("bidding-logic | internet examples — responses to partner's 1-level s
   });
 });
 
-describe("bidding-logic | internet examples — responses to partner's 1NT opening", () => {
+describe("bidding | internet examples — responses to partner's 1NT opening", () => {
   // Stayman: 8+ HCP with 4-card major (ACBL SAYC: use Stayman with 4-card major)
   it("4♠4♥3♦2♣ 8 HCP after partner 1NT → 2♣ (Stayman, both 4-card majors, 8+ HCP)", () => {
     const rec = getRecommendation(mkHand(8, 4, 4, 3, 2), ctx("responding-1nt"));
@@ -6544,7 +6544,7 @@ describe("bidding-logic | internet examples — responses to partner's 1NT openi
 // Fix: compare partner's bid against the minimum possible level for that suit.
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("bidding-logic | regression | isJumpOvercall — simple overcalls misclassified as jumps", () => {
+describe("bidding | regression | isJumpOvercall — simple overcalls misclassified as jumps", () => {
   // The exact scenario reported: P1 passes, P2 opens 1♣, P3 overcalls 1♥, P4 passes.
   // P1 should respond to a SIMPLE overcall (1♥), NOT a jump overcall.
   it("P1 8 HCP 4♠1♥6♦2♣ responds after auction Pass-1♣-1♥-Pass: NOT a jump-overcall category", () => {
@@ -6623,7 +6623,7 @@ describe("bidding-logic | regression | isJumpOvercall — simple overcalls miscl
 // partnerBid default ("2♠") that produces absurd advice.
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("bidding-logic | regression | protective-rebid — opener acts after Pass-Pass", () => {
+describe("bidding | regression | protective-rebid — opener acts after Pass-Pass", () => {
   // The exact scenario reported:
   // P1 passes, P2 opens 1♣, P3 overcalls 1♥, P4 passes, P1 passes → P2's turn.
   it("P2 12 HCP 1♠4♥6♣2♦ in auction Pass-1♣-1♥-Pass / Pass: protective rebid 2♣ (not 4♣)", () => {
@@ -6697,7 +6697,7 @@ describe("bidding-logic | regression | protective-rebid — opener acts after Pa
 // Focus: multi-round auctions, partner-passes scenarios, common SAYC patterns
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("bidding-logic | internet validation — bridgedoctor.com L5 opener rebids", () => {
+describe("bidding | internet validation — bridgedoctor.com L5 opener rebids", () => {
   // After: 1♥ (pos1) – Pass (LHO/pos2) – 1♠ (partner/pos3) – Pass (RHO/pos4)
   // Pos1 (opener) rebids. Source: bridgedoctor.com/lessons/05-bridge-lessons.htm
   // Key: partner DID bid (1♠) → situation is rebid-after-suit, NOT protective-rebid.
@@ -6754,7 +6754,7 @@ describe("bidding-logic | internet validation — bridgedoctor.com L5 opener reb
   });
 });
 
-describe("bidding-logic | internet validation — bridgedoctor.com L22 response to weak 2", () => {
+describe("bidding | internet validation — bridgedoctor.com L22 response to weak 2", () => {
   // Partner opens 2♥, opponents pass. Source: bridgedoctor.com/lessons/22-beginner-bridge-lessons.htm
 
   it("L22-H1: 10 HCP 3♠3♥3♦4♣ → 3♥ pre-emptive raise (3-card support, no game)", () => {
@@ -6823,7 +6823,7 @@ describe("bidding-logic | internet validation — bridgedoctor.com L22 response 
   });
 });
 
-describe("bidding-logic | internet validation — bridgedoctor.com L6 limit bids with support", () => {
+describe("bidding | internet validation — bridgedoctor.com L6 limit bids with support", () => {
   // Partner opens 1♥, RHO passes. Source: bridgedoctor.com/lessons/06-beginning-bridge.htm
 
   it("L6-H1: 10 HCP 4♠3♥3♦3♣ → 3♥ limit raise (10 HCP, 3-card heart support)", () => {
@@ -6855,7 +6855,7 @@ describe("bidding-logic | internet validation — bridgedoctor.com L6 limit bids
   });
 });
 
-describe("bidding-logic | internet validation — bridgedoctor.com L16 takeout doubles", () => {
+describe("bidding | internet validation — bridgedoctor.com L16 takeout doubles", () => {
   // RHO opens 1♣. Source: bridgedoctor.com/lessons/16-playing-bridge-tutorials.htm
 
   it("L16-H1: 13 HCP 4♠4♥4♦1♣ → Double (13 TP, 3-card support for all unbid suits)", () => {
@@ -6877,7 +6877,7 @@ describe("bidding-logic | internet validation — bridgedoctor.com L16 takeout d
   });
 });
 
-describe("bidding-logic | partner-passes — comprehensive full-AuctionState validation", () => {
+describe("bidding | partner-passes — comprehensive full-AuctionState validation", () => {
   // These tests use full AuctionState objects to validate the complete derivation
   // pipeline, focusing specifically on scenarios where partner passes.
 
@@ -7409,7 +7409,7 @@ describe("Bug Fix Regression Tests", () => {
 // for 2♠, or responding-2c for 2♣ with stale advice).  The fix routes to
 // responding-suit so the player gets advice relative to the actual auction.
 
-describe("bidding-logic | partner-rebid regression", () => {
+describe("bidding | partner-rebid regression", () => {
   // Case 1: only the rebid is visible (completedRounds empty, only 2♠ in
   // currentRound).  Without prior history the system cannot distinguish a
   // genuine weak 2 opener from a rebid — it should at least NOT produce
@@ -7476,7 +7476,7 @@ describe("bidding-logic | partner-rebid regression", () => {
 
 // ─── Coverage regression: uncovered branches ─────────────────────────────────
 
-describe("bidding-logic | coverage-regression", () => {
+describe("bidding | coverage-regression", () => {
   // Line 7164: staymanReply when partner bids AFTER me in the same round
   // (partner > myPosition — partner replies to Stayman in the same round I bid 2♣)
   it("BL-7164 | Stayman reply found in same round when partner position > mine", () => {
@@ -7532,7 +7532,7 @@ describe("bidding-logic | coverage-regression", () => {
 
 // ─── Rule of 20 and pass-reasoning paths ────────────────────────────────────
 
-describe("bidding-logic | opening — Rule of 20 opening paths (lines 655-707)", () => {
+describe("bidding | opening — Rule of 20 opening paths (lines 655-707)", () => {
   // Note: balanced hands with 12-14 HCP are caught by the "Balanced 12-14 HCP"
   // section BEFORE the Rule of 20 check. Rule of 20 applies to UNBALANCED hands
   // with exactly 12 TP (or hcp >= 11 with tp <= 12).
@@ -7560,7 +7560,7 @@ describe("bidding-logic | opening — Rule of 20 opening paths (lines 655-707)",
   });
 });
 
-describe("bidding-logic | opening — pass reasoning paths (lines 720-762)", () => {
+describe("bidding | opening — pass reasoning paths (lines 720-762)", () => {
   it("7-card minor + 4-card major → pass reasoning mentions outside suit or inadvisable", () => {
     // HCP=4 (<5 → no preempt), 7 diamonds, 4 spades → blocked preempt reasoning
     // Actual text: "outside 4-card spades suit makes this inadvisable in SAYC"
@@ -7621,7 +7621,7 @@ describe("bidding-logic | opening — pass reasoning paths (lines 720-762)", () 
 
 // ─── 1NT response with interference (lines 790-865) ─────────────────────────
 
-describe("bidding-logic | responding-1nt with opponent interference", () => {
+describe("bidding | responding-1nt with opponent interference", () => {
   it("8+ HCP with stopper after opponent overcall → Double for penalty", () => {
     // 8 HCP, stopper undefined → hcp >= 8 AND stopper !== false → Double
     const hand = { ...mkHand(8, 3, 2, 4, 4), hasStopperInOpponentSuit: true };
@@ -7713,7 +7713,7 @@ describe("bidding-logic | responding-1nt with opponent interference", () => {
 
 // ─── Jacoby 2NT opener rebid — hearts major and side suits ──────────────────
 
-describe("bidding-logic | jacoby-2nt-opener — hearts major and branches", () => {
+describe("bidding | jacoby-2nt-opener — hearts major and branches", () => {
   it("1♥ opener (hearts major) responds to Jacoby 2NT correctly", () => {
     // myPreviousBid="1♥" → myMajor.includes("♥")=true → majorSuit="hearts"
     // mkHand(13, 2, 5, 3, 3): 13 HCP, 5 hearts, tp=13+1=14
@@ -7776,7 +7776,7 @@ describe("bidding-logic | jacoby-2nt-opener — hearts major and branches", () =
 
 // ─── Rebid after negative double (lines 5144-5270) ───────────────────────────
 
-describe("bidding-logic | rebid-after-negative-double", () => {
+describe("bidding | rebid-after-negative-double", () => {
   it("overcall hearts, 4-card spade fit, 20+ TP → 4♠ (game)", () => {
     // rhoBid="1♥" → shownSuit="spades", hand has 4 spades, tp >= 20
     const hand = mkHand(20, 4, 2, 3, 4);
@@ -7914,7 +7914,7 @@ describe("bidding-logic | rebid-after-negative-double", () => {
 
 // ─── Responding to partner's 1NT after opponent doubles ─────────────────────
 
-describe("bidding-logic | responding-1nt-doubled", () => {
+describe("bidding | responding-1nt-doubled", () => {
   it("10+ HCP → Redouble after opponent doubles partner's 1NT", () => {
     const rec = getRecommendation(
       mkHand(10, 3, 3, 4, 3),
@@ -7945,7 +7945,7 @@ describe("bidding-logic | responding-1nt-doubled", () => {
 
 // ─── getBidMeaning — additional coverage ────────────────────────────────────
 
-describe("bidding-logic | getBidMeaning — opponent 1-level opening variants", () => {
+describe("bidding | getBidMeaning — opponent 1-level opening variants", () => {
   it("1♣ from opponent (rho) returns opponent-specific text", () => {
     const m = getBidMeaning("1♣", "rho");
     expect(m.toLowerCase()).toContain("opponent");
@@ -7984,7 +7984,7 @@ describe("bidding-logic | getBidMeaning — opponent 1-level opening variants", 
   });
 });
 
-describe("bidding-logic | getBidMeaning — 2-level bids additional coverage", () => {
+describe("bidding | getBidMeaning — 2-level bids additional coverage", () => {
   it("2♠ from partner after 1NT → minor-suit transfer", () => {
     const m = getBidMeaning("2♠", "partner", { prevHighBid: "1NT" });
     expect(m.toLowerCase()).toContain("minor");
@@ -8029,7 +8029,7 @@ describe("bidding-logic | getBidMeaning — 2-level bids additional coverage", (
   });
 });
 
-describe("bidding-logic | getBidMeaning — 2NT and higher bids coverage", () => {
+describe("bidding | getBidMeaning — 2NT and higher bids coverage", () => {
   it("2NT from partner after 1♥ opening → natural game-forcing response", () => {
     const m = getBidMeaning("2NT", "partner", { prevHighBid: "1♥" });
     expect(m).toContain("13");
@@ -8100,7 +8100,7 @@ describe("bidding-logic | getBidMeaning — 2NT and higher bids coverage", () =>
 
 // ─── Coverage — additional branch targets ─────────────────────────────────────
 
-describe("bidding-logic | blackwood-response non-void agreedSuit hearts/diamonds (line 6064/6066)", () => {
+describe("bidding | blackwood-response non-void agreedSuit hearts/diamonds (line 6064/6066)", () => {
   it("2 aces, agreedSuit hearts (non-void) → 6♥ (line 6064 true branch)", () => {
     const rec = getRecommendation(
       mkHand(15, 5, 4, 3, 1),
@@ -8118,7 +8118,7 @@ describe("bidding-logic | blackwood-response non-void agreedSuit hearts/diamonds
   });
 });
 
-describe("bidding-logic | blackwood-kings agreedSuit diamonds (line 6269)", () => {
+describe("bidding | blackwood-kings agreedSuit diamonds (line 6269)", () => {
   it("partner replied 6♣ (0/4 kings), agreedSuit diamonds → 6♦ (line 6269 true branch)", () => {
     const rec = getRecommendation(
       mkHand(16, 5, 4, 3, 1),
@@ -8129,7 +8129,7 @@ describe("bidding-logic | blackwood-kings agreedSuit diamonds (line 6269)", () =
   });
 });
 
-describe("bidding-logic | grand-slam-force-response agreedSuit hearts/diamonds (lines 6333/6335)", () => {
+describe("bidding | grand-slam-force-response agreedSuit hearts/diamonds (lines 6333/6335)", () => {
   it("agreedSuit hearts, high HCP → 7♥ (line 6333 true branch)", () => {
     const rec = getRecommendation(
       mkHand(18, 2, 6, 3, 2),
@@ -8147,7 +8147,7 @@ describe("bidding-logic | grand-slam-force-response agreedSuit hearts/diamonds (
   });
 });
 
-describe("bidding-logic | responding-2nt hearts 5+ low HCP (line 1340 false branch)", () => {
+describe("bidding | responding-2nt hearts 5+ low HCP (line 1340 false branch)", () => {
   it("5-card hearts, hcp=7 → transfer 3♦; rebid guidance is game (opposite 20-21)", () => {
     const rec = getRecommendation(mkHand(7, 2, 5, 3, 3), ctx("responding-2nt"));
     // Opposite 20-21, even ~5 HCP belongs in game after the transfer.
@@ -8156,7 +8156,7 @@ describe("bidding-logic | responding-2nt hearts 5+ low HCP (line 1340 false bran
   });
 });
 
-describe("bidding-logic | responding-to-simple-oc with hearts/diamonds/clubs opponent (lines 2848-2852)", () => {
+describe("bidding | responding-to-simple-oc with hearts/diamonds/clubs opponent (lines 2848-2852)", () => {
   it("opponent bid hearts, 10+ support 3+ → cue bid in hearts (line 2850 true branch)", () => {
     // Partner overcalled 2♠ over opener's 1♥, I have 4 spades and 10 pts
     const rec = getRecommendation(
@@ -8180,7 +8180,7 @@ describe("bidding-logic | responding-to-simple-oc with hearts/diamonds/clubs opp
   });
 });
 
-describe("bidding-logic | stayman-opener-rebid partner shows 2♠ after my 2♥ reply (lines 3874/3878/3883)", () => {
+describe("bidding | stayman-opener-rebid partner shows 2♠ after my 2♥ reply (lines 3874/3878/3883)", () => {
   it("no spades fit, hcp < 16 → 2NT (line 3874 false branch)", () => {
     // Opener bid 1NT, partner 2♣ (Stayman), opener 2♥ (showing hearts), partner 2♠
     // (partner has 4 spades but no heart fit). Opener has no spade fit, min.
@@ -8211,7 +8211,7 @@ describe("bidding-logic | stayman-opener-rebid partner shows 2♠ after my 2♥ 
   });
 });
 
-describe("bidding-logic | rebid-after-suit Weak 2 opener + partner 2NT inquiry (lines 4125/4142-4150)", () => {
+describe("bidding | rebid-after-suit Weak 2 opener + partner 2NT inquiry (lines 4125/4142-4150)", () => {
   it("Weak 2♥ opener, partner 2NT inquiry (uncontested) min HCP → 3♥ (line 4150/4154 true branch)", () => {
     const rec = getRecommendation(
       mkHand(6, 2, 6, 3, 2),
@@ -8235,7 +8235,7 @@ describe("bidding-logic | rebid-after-suit Weak 2 opener + partner 2NT inquiry (
   });
 });
 
-describe("bidding-logic | rebid-after-suit game jump → Blackwood (line 4259)", () => {
+describe("bidding | rebid-after-suit game jump → Blackwood (line 4259)", () => {
   it("opener 1♠, partner jumps to 4♠ → Pass (SAYC game jump raise is PREEMPTIVE)", () => {
     const rec = getRecommendation(
       mkHand(16, 6, 2, 3, 2),
@@ -8249,7 +8249,7 @@ describe("bidding-logic | rebid-after-suit game jump → Blackwood (line 4259)",
   });
 });
 
-describe("bidding-logic | rebid-after-suit partner 1NT + 6+ suit (line 4500)", () => {
+describe("bidding | rebid-after-suit partner 1NT + 6+ suit (line 4500)", () => {
   it("opener 1♥ with 6 hearts, 16-18 TP + partner 1NT → JUMP 3♥ (invitational)", () => {
     // A simple 2♥ rebid would show 12-15 — a 16-18 hand must jump.
     const rec = getRecommendation(
@@ -8270,7 +8270,7 @@ describe("bidding-logic | rebid-after-suit partner 1NT + 6+ suit (line 4500)", (
   });
 });
 
-describe("bidding-logic | rebid-after-suit partner accepts slam/game bid (line 4617)", () => {
+describe("bidding | rebid-after-suit partner accepts slam/game bid (line 4617)", () => {
   it("partner bids 6♠ after opener's 1♠ (already at slam level) → Pass (line 4617 slam branch)", () => {
     const rec = getRecommendation(
       mkHand(14, 5, 4, 2, 2),
@@ -8281,7 +8281,7 @@ describe("bidding-logic | rebid-after-suit partner accepts slam/game bid (line 4
   });
 });
 
-describe("bidding-logic | rebid-after-suit partner doubled (null partnerSuit, lines 4978-4993)", () => {
+describe("bidding | rebid-after-suit partner doubled (null partnerSuit, lines 4978-4993)", () => {
   it("opener 1♠, partner doubled — balanced hand → NT rebid (line 4979 true branch)", () => {
     const rec = getRecommendation(
       mkHand(13, 4, 3, 3, 3),
@@ -8301,7 +8301,7 @@ describe("bidding-logic | rebid-after-suit partner doubled (null partnerSuit, li
   });
 });
 
-describe("bidding-logic | after-own-double 19+ TP with partner suit (lines 5365-5369)", () => {
+describe("bidding | after-own-double 19+ TP with partner suit (lines 5365-5369)", () => {
   it("doubled then partner bid 2♥, tp >= 19 → raise to 4♥ (line 5376)", () => {
     // Unbalanced 19+ (balanced hands now make the promised NT rebid instead).
     const rec = getRecommendation(
@@ -8331,7 +8331,7 @@ describe("bidding-logic | after-own-double 19+ TP with partner suit (lines 5365-
   });
 });
 
-describe("bidding-logic | stayman-response weak 4-card major after partner denies (line 5599)", () => {
+describe("bidding | stayman-response weak 4-card major after partner denies (line 5599)", () => {
   it("Stayman 2♦ (no major), hcp <= 7, 4+ spades → Pass (escape Stayman)", () => {
     const rec = getRecommendation(
       mkHand(6, 4, 3, 3, 3),
@@ -8351,7 +8351,7 @@ describe("bidding-logic | stayman-response weak 4-card major after partner denie
   });
 });
 
-describe("bidding-logic | stayman-opener-rebid no major fit → NT (lines 5702-5706)", () => {
+describe("bidding | stayman-opener-rebid no major fit → NT (lines 5702-5706)", () => {
   it("partner bid 2♠ after my 2♥ Stayman reply, I have no spade fit + no spades → 2NT (line 5702 false: hcp < 10)", () => {
     // Set up Stayman where opener showed hearts but partner showed spades,
     // and we (the responder who bid Stayman) have no fit for either
@@ -8372,7 +8372,7 @@ describe("bidding-logic | stayman-opener-rebid no major fit → NT (lines 5702-5
   });
 });
 
-describe("bidding-logic | responding-to-michaels prefer hearts (line 3160)", () => {
+describe("bidding | responding-to-michaels prefer hearts (line 3160)", () => {
   it("partner Michaels over 1♣, I prefer hearts (more hearts than spades), hcp < 11 → 2♥ (line 3160 false)", () => {
     const rec = getRecommendation(
       mkHand(8, 3, 4, 3, 3),
@@ -8394,7 +8394,7 @@ describe("bidding-logic | responding-to-michaels prefer hearts (line 3160)", () 
 
 // ─── Coverage — final branch targets to reach 90% ────────────────────────────
 
-describe("bidding-logic | opening minor — clubs longer (line 619 branch 54[1])", () => {
+describe("bidding | opening minor — clubs longer (line 619 branch 54[1])", () => {
   it("13 HCP, 5 clubs > 2 diamonds (no 5-card major) → opens 1♣ using clubs length (line 619 false)", () => {
     // 13 HCP, 4S 2H 2D 5C = 13 cards, clubs > diamonds → longerMinor = clubs
     const rec = getRecommendation(mkHand(13, 4, 2, 2, 5), ctx("opening"));
@@ -8403,7 +8403,7 @@ describe("bidding-logic | opening minor — clubs longer (line 619 branch 54[1])
   });
 });
 
-describe("bidding-logic | opening minor reason — 4-4 and 3-3 minors (lines 621/623)", () => {
+describe("bidding | opening minor reason — 4-4 and 3-3 minors (lines 621/623)", () => {
   it("13 HCP, 4-4 minors, no 5-card major → opens 1♦ with '4-4 minors' reason (line 621 branch 55[0])", () => {
     // 4S 1H 4D 4C = 13 cards — 4-4 minors hits the first condition
     const rec = getRecommendation(mkHand(13, 4, 1, 4, 4), ctx("opening"));
@@ -8426,7 +8426,7 @@ describe("bidding-logic | opening minor reason — 4-4 and 3-3 minors (lines 621
   });
 });
 
-describe("bidding-logic | Rule of 20 passes → no 5-card major → longerMinor (line 657 branch 62[1])", () => {
+describe("bidding | Rule of 20 passes → no 5-card major → longerMinor (line 657 branch 62[1])", () => {
   it("hcp=11, 4S 3H 5D 1C — Rule of 20 passes, no 5-card major → opens 1♦ (longerMinor)", () => {
     // Rule of 20: 11 + 5 + 4 = 20 → passes. hasFiveCardMajor = false → longerMinor
     const rec = getRecommendation(mkHand(11, 4, 3, 5, 1), ctx("opening"));
@@ -8435,7 +8435,7 @@ describe("bidding-logic | Rule of 20 passes → no 5-card major → longerMinor 
   });
 });
 
-describe("bidding-logic | pass-reasoning 6-card non-club with outside major (line 739 branches 73[0]/74[0])", () => {
+describe("bidding | pass-reasoning 6-card non-club with outside major (line 739 branches 73[0]/74[0])", () => {
   it("6 diamonds + 4 spades (hcp=7) → Pass with 'outside 4-card spades' reasoning (line 737 true)", () => {
     // 6 diamonds, 4 spades, hcp=7 → Weak 2♦ blocked by 4 spades → pass
     // Line 737: sixCardNonClub.name !== "spades" AND hand.spades >= 4 → outsideMajor = "spades"
@@ -8453,7 +8453,7 @@ describe("bidding-logic | pass-reasoning 6-card non-club with outside major (lin
   });
 });
 
-describe("bidding-logic | responding-2nt hearts transfer with hcp >= 10 (line 1340 branch 149[0])", () => {
+describe("bidding | responding-2nt hearts transfer with hcp >= 10 (line 1340 branch 149[0])", () => {
   it("5-card hearts, hcp=11 (>= 10) → 3♦ transfer, yourRebid says '4♥ or explore slam'", () => {
     const rec = getRecommendation(
       mkHand(11, 2, 5, 3, 3),
@@ -8464,7 +8464,7 @@ describe("bidding-logic | responding-2nt hearts transfer with hcp >= 10 (line 13
   });
 });
 
-describe("bidding-logic | unusual 2NT overcall vulnerable (line 2692 branches 296/297)", () => {
+describe("bidding | unusual 2NT overcall vulnerable (line 2692 branches 296/297)", () => {
   it("unusual 2NT, vulnerability 'we-only' with minor-suited hand → note if 2NT (branch 297[0])", () => {
     const rec = getRecommendation(
       mkHand(12, 1, 2, 5, 5),
@@ -8474,7 +8474,7 @@ describe("bidding-logic | unusual 2NT overcall vulnerable (line 2692 branches 29
   });
 });
 
-describe("bidding-logic | responding-preempt with 3♠ or 3♦ partner bid (lines 2003/2007)", () => {
+describe("bidding | responding-preempt with 3♠ or 3♦ partner bid (lines 2003/2007)", () => {
   it("12 HCP responding to partner 3♠ → partnerSuit=spades (line 2003 branch 210[0])", () => {
     const rec = getRecommendation(
       mkHand(12, 2, 4, 4, 3),
@@ -8511,7 +8511,7 @@ describe("bidding-logic | responding-preempt with 3♠ or 3♦ partner bid (line
   });
 });
 
-describe("bidding-logic | rebid-after-suit contested Weak 2 hearts branch (line 4129 branch 563[0])", () => {
+describe("bidding | rebid-after-suit contested Weak 2 hearts branch (line 4129 branch 563[0])", () => {
   it("Weak 2♥ opener, partner 2NT inquiry, contested — hearts branch in reasoning (line 4129)", () => {
     const rec = getRecommendation(
       mkHand(7, 2, 6, 3, 2),
@@ -8526,7 +8526,7 @@ describe("bidding-logic | rebid-after-suit contested Weak 2 hearts branch (line 
   });
 });
 
-describe("bidding-logic | rebid-after-suit partner bids new suit at slam level (line 4617 true: 'Slam')", () => {
+describe("bidding | rebid-after-suit partner bids new suit at slam level (line 4617 true: 'Slam')", () => {
   it("opener 1♠, partner bids 6♥ (slam level new suit) → Accept Partner's Slam Bid (line 4617 true)", () => {
     const rec = getRecommendation(
       mkHand(14, 5, 2, 3, 3),
@@ -8537,7 +8537,7 @@ describe("bidding-logic | rebid-after-suit partner bids new suit at slam level (
   });
 });
 
-describe("bidding-logic | blackwood-kings accept signed-off grand slam (line 6254 branch 862[0])", () => {
+describe("bidding | blackwood-kings accept signed-off grand slam (line 6254 branch 862[0])", () => {
   it("I already gave kings response (6♣=0/4 kings), partner bids 7♠ → accept grand slam Pass (line 6254[0])", () => {
     // myPreviousBid is a blackwood kings response, partnerBid is 7-level
     const rec = getRecommendation(
@@ -8554,7 +8554,7 @@ describe("bidding-logic | blackwood-kings accept signed-off grand slam (line 625
   });
 });
 
-describe("bidding-logic | advancer-rebid situation (line 9460)", () => {
+describe("bidding | advancer-rebid situation (line 9460)", () => {
   it("opponent opened, partner overcalled, I advanced, now partner rebids simply → advancer-rebid", () => {
     // pos4 (LHO) opened 1♣, pos1 (partner) overcalled 1♠, pos2 passed, I (pos3) advanced 2♠
     // Round 2: pos4 passes, pos1 (partner) rebid 3♠ at game level — not an invitation jump
@@ -8574,7 +8574,7 @@ describe("bidding-logic | advancer-rebid situation (line 9460)", () => {
   });
 });
 
-describe("bidding-logic | overcaller-rebid situation (line 9478)", () => {
+describe("bidding | overcaller-rebid situation (line 9478)", () => {
   it("opponent opened, I overcalled, partner advanced → overcaller-rebid", () => {
     // pos4 (LHO) opened 1♣, I (pos3) overcalled 1♠, pos2 passed, pos1 (partner) advanced 2♠
     // Now I (pos3) need to rebid
@@ -8589,7 +8589,7 @@ describe("bidding-logic | overcaller-rebid situation (line 9478)", () => {
   });
 });
 
-describe("bidding-logic | after-own-double via suit-opening opponent-double path (line 9703)", () => {
+describe("bidding | after-own-double via suit-opening opponent-double path (line 9703)", () => {
   it("partner opened 1♠, I doubled in round1, RHO now doubles → after-own-double (not negative-double)", () => {
     // pos3 (me) doubled in round 1 after partner opened.
     // In round 2, RHO (pos2) doubles again.
@@ -8605,7 +8605,7 @@ describe("bidding-logic | after-own-double via suit-opening opponent-double path
   });
 });
 
-describe("bidding-logic | after-own-double via opponent-opened path (line 9808)", () => {
+describe("bidding | after-own-double via opponent-opened path (line 9808)", () => {
   it("LHO opened 1♣, I doubled in round1, partner passed, LHO rebids → after-own-double", () => {
     // pos3 (me): lho=pos4, rho=pos2, partner=pos1
     // I doubled in round1 when LHO opened. Partner passed throughout.
@@ -8621,7 +8621,7 @@ describe("bidding-logic | after-own-double via opponent-opened path (line 9808)"
   });
 });
 
-describe("bidding-logic | responding-to-jump-oc level-2 jump (line 9914 false branch)", () => {
+describe("bidding | responding-to-jump-oc level-2 jump (line 9914 false branch)", () => {
   it("RHO bid 1♣, partner jumped to 2♥ (level-2 jump overcall) → responding-to-jump-oc", () => {
     // 2♥ over 1♣ is a jump (skips 1♦,1♥,1♠) but level 2 < 3 → not a preempt
     const s = deriveSituation(mkState({ currentRound: { 2: "1♣", 1: "2♥" } }));
@@ -8635,7 +8635,7 @@ describe("bidding-logic | responding-to-jump-oc level-2 jump (line 9914 false br
 
 // ── 1. longestSuitInfo tie-breaking – hearts > diamonds, diamonds > clubs ────
 
-describe("bidding-logic | longestSuitInfo — tie-breaking hearts/diamonds and diamonds/clubs", () => {
+describe("bidding | longestSuitInfo — tie-breaking hearts/diamonds and diamonds/clubs", () => {
   it("hearts tied with diamonds → hearts wins (higher rank)", () => {
     // 4 hearts, 4 diamonds, 3 spades, 2 clubs — tie → hearts
     expect(longestSuitInfo(mkHand(10, 3, 4, 4, 2))).toEqual({
@@ -8655,7 +8655,7 @@ describe("bidding-logic | longestSuitInfo — tie-breaking hearts/diamonds and d
 
 // ── 2. Opening pass – blocked preempt branches (lines ~762-800) ───────────────
 
-describe("bidding-logic | opening pass — blocked preempt reasoning", () => {
+describe("bidding | opening pass — blocked preempt reasoning", () => {
   it("7-card minor + outside 4-card major → Pass (3-level preempt blocked)", () => {
     // 7 diamonds, 4 spades = 13 cards; 6 HCP is in preempt range but major blocks
     const rec = getRecommendation(mkHand(6, 4, 0, 7, 2), ctx("opening"));
@@ -8693,7 +8693,7 @@ describe("bidding-logic | opening pass — blocked preempt reasoning", () => {
 
 // ── 3. getResponseToOneNT with opponent overcall (lines ~882-904) ─────────────
 
-describe("bidding-logic | responding-1nt — opponent's Cappelletti interference over partner's 1NT opening", () => {
+describe("bidding | responding-1nt — opponent's Cappelletti interference over partner's 1NT opening", () => {
   // A direct 2♣/2♦/2♥/2♠/2NT over partner's 1NT OPENING is Cappelletti (SAYC
   // standard defense) — conventional, not natural. The real suit(s) held by
   // the opponents are unknown, so responder's job is values (double) vs. a
@@ -8726,7 +8726,7 @@ describe("bidding-logic | responding-1nt — opponent's Cappelletti interference
   });
 });
 
-describe("bidding-logic | responding-1nt — NATURAL opponent overcall (partner's 1NT was a response, not an opening)", () => {
+describe("bidding | responding-1nt — NATURAL opponent overcall (partner's 1NT was a response, not an opening)", () => {
   // getResponseTo1NTOvercall covers partner's own natural 1NT OVERCALL; when
   // an opponent then bids a suit over it, that interference is natural (their
   // actual suit), not Cappelletti — Cappelletti only defends a 1NT OPENING.
@@ -8766,7 +8766,7 @@ describe("bidding-logic | responding-1nt — NATURAL opponent overcall (partner'
 
 // ── 4. Slam interest with 6+ card major after partner's 1NT (lines ~948-980) ──
 
-describe("bidding-logic | responding-1nt — slam interest with 6+ major (12+ HCP)", () => {
+describe("bidding | responding-1nt — slam interest with 6+ major (12+ HCP)", () => {
   it("12 HCP + 6 hearts → bid 3♥ (slam interest)", () => {
     const rec = getRecommendation(
       mkHand(12, 2, 6, 3, 2),
@@ -8796,7 +8796,7 @@ describe("bidding-logic | responding-1nt — slam interest with 6+ major (12+ HC
 
 // ── 5. Minor transfer to diamonds – weak hand (line ~1233) ───────────────────
 
-describe("bidding-logic | responding-1nt — minor transfer to diamonds (weak)", () => {
+describe("bidding | responding-1nt — minor transfer to diamonds (weak)", () => {
   it("6 diamonds + 7 HCP → bid 2♠ (minor transfer)", () => {
     const rec = getRecommendation(mkHand(7, 2, 2, 6, 3), ctx("responding-1nt"));
     expect(rec.bid).toBe("2♠");
@@ -8811,7 +8811,7 @@ describe("bidding-logic | responding-1nt — minor transfer to diamonds (weak)",
 
 // ── 6. Responding to suit – game force (13+ TP) with 4+ spades (line ~1720) ──
 
-describe("bidding-logic | responding-suit — game force 13+ TP, 4+ spades", () => {
+describe("bidding | responding-suit — game force 13+ TP, 4+ spades", () => {
   it("13 HCP 4♠ after partner 1♣ → bid 1♠ (forcing one round, not an unconditional game force)", () => {
     // Sim audit round 66: a 1-level new-suit response is "forcing one
     // round" per SAYC (skill reference §4) at ANY strength — there is no
@@ -8839,7 +8839,7 @@ describe("bidding-logic | responding-suit — game force 13+ TP, 4+ spades", () 
 
 // ── 7. Responding to suit – 11-12 TP branches (lines ~1764-1825) ─────────────
 
-describe("bidding-logic | responding-suit — 11-12 TP various branches", () => {
+describe("bidding | responding-suit — 11-12 TP various branches", () => {
   it("11 TP, 5+ hearts over partner 1♠ → bid 2♥ (2-over-1)", () => {
     const rec = getRecommendation(
       mkHand(11, 2, 5, 3, 3),
@@ -8878,7 +8878,7 @@ describe("bidding-logic | responding-suit — 11-12 TP various branches", () => 
 
 // ── 8. Response to 2♣ – 8+ HCP with 5-card minor, and balanced (lines ~1843-1873) ──
 
-describe("bidding-logic | responding-2c — response to 2♣ opener", () => {
+describe("bidding | responding-2c — response to 2♣ opener", () => {
   it("8 HCP + 5 clubs → positive response 3♣", () => {
     const rec = getRecommendation(mkHand(8, 2, 3, 3, 5), ctx("responding-2c"));
     expect(rec.bid).toBe("3♣");
@@ -8900,7 +8900,7 @@ describe("bidding-logic | responding-2c — response to 2♣ opener", () => {
 
 // ── 9. Overcalling over NT (lines ~2406-2467) ─────────────────────────────────
 
-describe("bidding-logic | overcalling — over opponent's 1NT", () => {
+describe("bidding | overcalling — over opponent's 1NT", () => {
   it("16 HCP unbalanced, no 5-card suit → penalty Double of 1NT", () => {
     // 16 HCP, 4-3-3-3 (balanced would fire the balanced branch first,
     // but we need unbalanced to hit line 2406)
@@ -8969,7 +8969,7 @@ describe("bidding-logic | overcalling — over opponent's 1NT", () => {
 
 // ── 10. Negative double — cuebid overcall (Michaels) (lines ~2906-2917) ───────
 
-describe("bidding-logic | negative-double — cuebid overcall (Michaels)", () => {
+describe("bidding | negative-double — cuebid overcall (Michaels)", () => {
   it("partner opened 1♠, RHO bids 2♠ (Michaels cuebid) → Pass", () => {
     const rec = getRecommendation(
       mkHand(8, 4, 4, 3, 2),
@@ -8991,7 +8991,7 @@ describe("bidding-logic | negative-double — cuebid overcall (Michaels)", () =>
 
 // ── 11. Negative double — natural bid preference at 2-level (lines ~2937-2947) ──
 
-describe("bidding-logic | negative-double — prefer natural bid at 2-level", () => {
+describe("bidding | negative-double — prefer natural bid at 2-level", () => {
   it("partner 1♣, RHO 1♠, I have 5 hearts + 10 HCP → natural 2♥ not double", () => {
     const rec = getRecommendation(
       mkHand(10, 2, 5, 3, 3),
@@ -9023,7 +9023,7 @@ describe("bidding-logic | negative-double — prefer natural bid at 2-level", ()
 
 // ── 12. Negative double fallback — 3-card raise when shape fails (lines ~3048-3107) ──
 
-describe("bidding-logic | negative-double — 3-card raise fallback when shape fails", () => {
+describe("bidding | negative-double — 3-card raise fallback when shape fails", () => {
   it("partner 1♥, RHO 2♣, I have 3♥ + 7 TP → competitive raise (< 10 TP)", () => {
     // Can't double (need both unbid suits — spades and diamonds both unbid,
     // but only 3 spades, 3 diamonds), can't bid naturally (no 5-card unbid suit),
@@ -9056,7 +9056,7 @@ describe("bidding-logic | negative-double — 3-card raise fallback when shape f
 
 // ── 13. Responder NT rebid — poor fit (0-2 cards), myNTBid=3NT → Pass ─────────
 
-describe("bidding-logic | responder-nt-rebid — no fit, myNTBid was 3NT → Pass", () => {
+describe("bidding | responder-nt-rebid — no fit, myNTBid was 3NT → Pass", () => {
   it("bid 3NT, partner shows 3♥, only 1 heart → Pass (already at NT game)", () => {
     const rec = getRecommendation(
       mkHand(15, 4, 1, 4, 4),
@@ -9069,7 +9069,7 @@ describe("bidding-logic | responder-nt-rebid — no fit, myNTBid was 3NT → Pas
 
 // ── 14. Stayman opener rebid — iDeniedMajor, partner shows 5-card major (lines ~4306-4353) ──
 
-describe("bidding-logic | stayman-opener-rebid — denied major (2♦), partner shows hearts", () => {
+describe("bidding | stayman-opener-rebid — denied major (2♦), partner shows hearts", () => {
   it("denied major (2♦), partner bids 2♥, 3 hearts + max (17 HCP) → 4♥", () => {
     const rec = getRecommendation(
       mkHand(17, 3, 3, 4, 3),
@@ -9105,7 +9105,7 @@ describe("bidding-logic | stayman-opener-rebid — denied major (2♦), partner 
 
 // ── 15. Overcaller rebid — partner raised (lines ~4527-4578) ──────────────────
 
-describe("bidding-logic | overcaller-rebid — partner raised my overcall", () => {
+describe("bidding | overcaller-rebid — partner raised my overcall", () => {
   it("partner raised to 4♠ (raiseLevel >= 4) → Pass", () => {
     const rec = getRecommendation(
       mkHand(14, 5, 3, 3, 2),
@@ -9171,7 +9171,7 @@ describe("bidding-logic | overcaller-rebid — partner raised my overcall", () =
   });
 });
 
-describe("bidding-logic | overcaller-rebid — Cappelletti relay reveal blocked", () => {
+describe("bidding | overcaller-rebid — Cappelletti relay reveal blocked", () => {
   it("1NT-(2♣)-2♦-(3♣): capped reveal unavailable → Pass (2♦ is artificial, not diamonds)", () => {
     const rec = getRecommendation(
       mkHand(10, 2, 2, 3, 6),
@@ -9191,7 +9191,7 @@ describe("bidding-logic | overcaller-rebid — Cappelletti relay reveal blocked"
 
 // ── 16. Overcaller rebid — partner cuebid opener's suit (lines ~4582-4640) ────
 
-describe("bidding-logic | overcaller-rebid — partner cuebid opener's suit", () => {
+describe("bidding | overcaller-rebid — partner cuebid opener's suit", () => {
   it("partner cuebid, isMajor + 14+ TP + 5+ cards → bid game 4♠", () => {
     const rec = getRecommendation(
       mkHand(14, 5, 3, 3, 2),
@@ -9238,7 +9238,7 @@ describe("bidding-logic | overcaller-rebid — partner cuebid opener's suit", ()
 
 // ── 17. Overcaller rebid — partner bid new suit (lines ~4644-4665) ─────────────
 
-describe("bidding-logic | overcaller-rebid — partner bid new suit", () => {
+describe("bidding | overcaller-rebid — partner bid new suit", () => {
   it("partner bid new suit (1♥), I have 3+ hearts + 14 TP → raise partner's suit", () => {
     // LHO opened 1♣, I overcalled 1♠, partner bid 1♥ (constructive new suit)
     const rec = getRecommendation(
@@ -9256,7 +9256,7 @@ describe("bidding-logic | overcaller-rebid — partner bid new suit", () => {
 
 // ── 18. Responding to preempt (lines ~2055, ~2101, ~2141) ─────────────────────
 
-describe("bidding-logic | responding-preempt — various branches", () => {
+describe("bidding | responding-preempt — various branches", () => {
   it("16+ HCP, 5-card major different from preempt suit → bid game in major", () => {
     // Partner opened 2♦, I have 16 HCP and 5 spades → bid 4♠
     const rec = getRecommendation(
@@ -9290,7 +9290,7 @@ describe("bidding-logic | responding-preempt — various branches", () => {
 
 // ── 19. Responding to simple OC — no-stopper paths (lines ~3280, ~3337) ───────
 
-describe("bidding-logic | responding-to-simple-oc — no stopper branches", () => {
+describe("bidding | responding-to-simple-oc — no stopper branches", () => {
   it("9-12 HCP, no stopper in opp suit → bid longest suit at 2-level", () => {
     const hand = {
       ...mkHand(10, 2, 5, 4, 2),
@@ -9321,7 +9321,7 @@ describe("bidding-logic | responding-to-simple-oc — no stopper branches", () =
 
 // ── 20. Responding to double — no-stopper pass-through (lines ~3425, 3441, 3456) ──
 
-describe("bidding-logic | responding-to-double — no stopper falls through to longest suit", () => {
+describe("bidding | responding-to-double — no stopper falls through to longest suit", () => {
   it("6-10 HCP balanced, no stopper → bid longest suit at 1-level", () => {
     const hand = {
       ...mkHand(8, 3, 4, 3, 3),
@@ -9362,7 +9362,7 @@ describe("bidding-logic | responding-to-double — no stopper falls through to l
 
 // ── 21. rebid-after-nt with interference (systems off) (lines ~3791) ──────────
 
-describe("bidding-logic | rebid-after-nt — systems off (opponent interference)", () => {
+describe("bidding | rebid-after-nt — systems off (opponent interference)", () => {
   it("opponent overcalled 2♥ after my 1NT, partner bids 2♠ natural → raise to 3♠ with max + fit", () => {
     // With systemsOff=true and partnerBid=2♠: natural bid (not transfer)
     // My 1NT was 15-17; 17 HCP + 3 spades → raise to 3♠ (lvl+1 = 3♠)
@@ -9386,7 +9386,7 @@ describe("bidding-logic | rebid-after-nt — systems off (opponent interference)
 
 // ── 22. responder-nt-rebid — Jacoby 2NT follow-up (lines ~3624-3669) ──────────
 
-describe("bidding-logic | responder-nt-rebid — Jacoby 2NT follow-up", () => {
+describe("bidding | responder-nt-rebid — Jacoby 2NT follow-up", () => {
   it("I bid 2NT (Jacoby), partner bids 4♥ (minimum sign-off) → Pass", () => {
     const rec = getRecommendation(
       mkHand(14, 3, 4, 3, 3),
@@ -9429,7 +9429,7 @@ describe("bidding-logic | responder-nt-rebid — Jacoby 2NT follow-up", () => {
 
 // ── 23. Overcalling — 5-card suit over opponent's 2NT (line ~2383) ─────────────
 
-describe("bidding-logic | overcalling — 5-card suit over opponent's NT", () => {
+describe("bidding | overcalling — 5-card suit over opponent's NT", () => {
   it("10 HCP, 5 hearts over opponent's 2NT → no suit overcall (5-card suit only works over 1NT)", () => {
     // ntLevel=2 with 5-card suit + hcp=10: the 5-card suit branch only fires for ntLevel===1
     const rec = getRecommendation(
@@ -9445,7 +9445,7 @@ describe("bidding-logic | overcalling — 5-card suit over opponent's NT", () =>
 
 // ── 24. Overcalling — Michaels cuebid over major (lines ~2543-2545) ─────────────
 
-describe("bidding-logic | overcalling — Michaels over major suit opening", () => {
+describe("bidding | overcalling — Michaels over major suit opening", () => {
   it("5 hearts + 5 clubs over RHO 1♠ → Michaels 2♠ (spades + unspecified minor)", () => {
     // Over a spade opening, Michaels 2♠ shows 5+ hearts + 5+ minor
     const rec = getRecommendation(
@@ -9469,7 +9469,7 @@ describe("bidding-logic | overcalling — Michaels over major suit opening", () 
 
 // ── 25. Opening bid — 3-3 minor reason branch (line ~662) ──────────────────────
 
-describe("bidding-logic | opening — 3-3 minors reason text branch", () => {
+describe("bidding | opening — 3-3 minors reason text branch", () => {
   it("13 HCP 4♠4♥3♦3♣ — opens 1♦ (no 5-card major, 3-3 minors → clubs but wait: 4-4 majors means no major opens)", () => {
     // 4♠4♥3♦3♣ → no 5-card major → longerMinor: 3♦=3♣ → clubs (3-3 rule)
     // But this is a 4-4-3-2 style: well, 4♠4♥ is no 5-card major, then longerMinor(3,3)=clubs
@@ -9489,7 +9489,7 @@ describe("bidding-logic | opening — 3-3 minors reason text branch", () => {
 
 // ── 26. Overcalling — high-strength double (16-18 HCP unbalanced, lines ~2759/2795) ──
 
-describe("bidding-logic | overcalling — high-strength double (16+ HCP)", () => {
+describe("bidding | overcalling — high-strength double (16+ HCP)", () => {
   it("17 HCP unbalanced, 0-2 cards in opp suit, no 5-card suit → double (16-18 HS double)", () => {
     // 17 HCP, 4♠4♥2♦3♣ — unbalanced (4-4-2-3 is unbalanced), rhoBid=1♦
     // No 5-card suit so simple overcall won't fire; not balanced so NT overcall won't fire
@@ -9516,7 +9516,7 @@ describe("bidding-logic | overcalling — high-strength double (16+ HCP)", () =>
 
 // ── 27. Overcalling — Unusual 2NT over major (line ~2795) ────────────────────
 
-describe("bidding-logic | overcalling — Unusual 2NT", () => {
+describe("bidding | overcalling — Unusual 2NT", () => {
   it("5 clubs + 5 diamonds over RHO 1♠ → Unusual 2NT (two lowest unbid suits)", () => {
     // Over 1♠: the preemptive jump fires if there's a 6+ card suit (need exactly 5).
     // With 5♦ and 5♣, no 6-card suit → skip preempt; skip simple overcall (5-card suit
@@ -9554,7 +9554,7 @@ describe("bidding-logic | overcalling — Unusual 2NT", () => {
 
 // ── 28. Negative double — 4+ card support for partner's major (lines ~2965-3021) ──
 
-describe("bidding-logic | negative-double — 4+ card support for opener's major", () => {
+describe("bidding | negative-double — 4+ card support for opener's major", () => {
   it("partner 1♥, RHO 2♣, I have 4♥ + 13 TP → cuebid raise (game-forcing)", () => {
     // 4-card heart support, 13 TP → cuebid of overcalled suit (3♣) = game-forcing raise
     // Need TP >= 13: use 13 HCP, no long suits → TP=13
@@ -9600,7 +9600,7 @@ describe("bidding-logic | negative-double — 4+ card support for opener's major
 
 // ── 29. Overcalling — pass reasoning (lines ~2844-2845) ───────────────────────
 
-describe("bidding-logic | overcalling — pass reasoning (short major + no long suit)", () => {
+describe("bidding | overcalling — pass reasoning (short major + no long suit)", () => {
   it("10 HCP, 4-card suits only, 2 hearts → pass with note about short major", () => {
     // Hearts <= 2 triggers the 'short major' pass message
     const rec = getRecommendation(
@@ -9613,7 +9613,7 @@ describe("bidding-logic | overcalling — pass reasoning (short major + no long 
 
 // ── 30. Overcalling — vulnerable Michaels note (line ~2565-2566) ─────────────
 
-describe("bidding-logic | overcalling — Michaels vulnerable note", () => {
+describe("bidding | overcalling — Michaels vulnerable note", () => {
   it("Michaels cuebid when vulnerable (we-only) → note warns about vulnerability", () => {
     const rec = getRecommendation(
       mkHand(10, 5, 5, 2, 1),
@@ -9626,7 +9626,7 @@ describe("bidding-logic | overcalling — Michaels vulnerable note", () => {
 
 // ── 31. Negative double — 4+ card support but cuebid unavailable (line ~2987) ──
 
-describe("bidding-logic | negative-double — 4+ support, cuebid not available (fall to raise)", () => {
+describe("bidding | negative-double — 4+ support, cuebid not available (fall to raise)", () => {
   it("partner 1♥, RHO 3♣, I have 4♥ + 13 TP → cuebid tries but 4♣ is too high (> 3-level)", () => {
     // With RHO's 3♣ overcall, cuebid of 3♣ suit would be 4♣ > 3-level → parseInt('4') > 3 → no cuebid
     // Falls to direct raise logic
@@ -9642,7 +9642,7 @@ describe("bidding-logic | negative-double — 4+ support, cuebid not available (
 
 // ── 32. Responding-suit — simple raise prefers major bid (line ~1593) ─────────
 
-describe("bidding-logic | responding-suit — prefer major bid over minor raise", () => {
+describe("bidding | responding-suit — prefer major bid over minor raise", () => {
   it("6-9 TP, 4+ minor support, 4+ hearts → bid 1♥ before raising minor", () => {
     // Partner opened 1♣, I have 8 HCP, 4 clubs (real support), 4 hearts.
     // Should bid 1♥ rather than raising 1♣.
@@ -9667,7 +9667,7 @@ describe("bidding-logic | responding-suit — prefer major bid over minor raise"
 
 // ── 33. Responding to 2NT opening (line ~1397) — transfer yourRebid branch ────
 
-describe("bidding-logic | responding-2nt — transfer to spades yourRebid branch (line ~1397)", () => {
+describe("bidding | responding-2nt — transfer to spades yourRebid branch (line ~1397)", () => {
   it("5+ spades + 8 HCP over partner 2NT → transfer bid 3♥ (yourRebid = game)", () => {
     // Opposite 20-21, 8 HCP is a clear game hand after the transfer.
     const rec = getRecommendation(mkHand(8, 5, 3, 3, 2), ctx("responding-2nt"));
@@ -9691,7 +9691,7 @@ describe("bidding-logic | responding-2nt — transfer to spades yourRebid branch
 
 // ── 34. getBidMeaning — uncovered branches in the context-aware function ───────
 
-describe("bidding-logic | getBidMeaning — more context-aware branches", () => {
+describe("bidding | getBidMeaning — more context-aware branches", () => {
   it("raise of partner's previous suit by RHO → identifies as jump or single raise", () => {
     // Bidder (RHO) raises their partner's 1♥ to 2♥ (single raise)
     // bidderPartnerPreviousBid = "1♥", bid = "2♥"
@@ -9833,7 +9833,7 @@ describe("bidding-logic | getBidMeaning — more context-aware branches", () => 
 
 // ── 35. advancer-rebid — partner showed two suits → preference (lines ~4964) ──
 
-describe("bidding-logic | advancer-rebid — two-suit preference", () => {
+describe("bidding | advancer-rebid — two-suit preference", () => {
   it("partner overcalled 1♠ then bid 2♥ (two suits) — more spades → prefer spades", () => {
     // I have 3 spades and 2 hearts → prefer spades (first suit)
     const rec = getRecommendation(
@@ -9857,7 +9857,7 @@ describe("bidding-logic | advancer-rebid — two-suit preference", () => {
 
 // ── 36. advancer-rebid — one suit, raise with extras (lines ~5004-5010) ────────
 
-describe("bidding-logic | advancer-rebid — one suit shown, raise with extras", () => {
+describe("bidding | advancer-rebid — one suit shown, raise with extras", () => {
   it("partner bid 1♠ then 2♠ — single suit, I have 3 spades + 13 TP → raise to 3♠", () => {
     // partnerLatest = 2♠, sLatest = spades, fitLen=3, tp=13, latestLevel=2
     // raiseBid = 3♠
@@ -9872,7 +9872,7 @@ describe("bidding-logic | advancer-rebid — one suit shown, raise with extras",
 
 // ── 37. responder-rebid — game zone branches (lines ~4822-4880) ─────────────────
 
-describe("bidding-logic | responder-rebid — combined strength game/invite", () => {
+describe("bidding | responder-rebid — combined strength game/invite", () => {
   it("combined 26+, major fit → bid game in major (4♥)", () => {
     // Partner opened 1♥ and rebid 2♥ (min ~12); I responded 1♠ then continue
     // TP=14, opener min=12, combined=26 → game zone
@@ -9917,7 +9917,7 @@ describe("bidding-logic | responder-rebid — combined strength game/invite", ()
   });
 });
 
-describe("bidding-logic | my own bid passed out (auction-passed-out)", () => {
+describe("bidding | my own bid passed out (auction-passed-out)", () => {
   it("1♦(opp)-1NT(me)-P-P, back to me → Pass, not a protective double", () => {
     // RHO opened 1♦, I overcalled 1NT, LHO + partner passed; RHO passed again.
     // My 1NT is the standing contract — the auction is over.  Must NOT recommend
@@ -10006,7 +10006,7 @@ describe("bidding-logic | my own bid passed out (auction-passed-out)", () => {
 //   • A NOTRUMP decision/range   → HCP only (no distributional points)
 //   • A no-fit, suit-length hand → long-suit TP (length is a source of tricks)
 // Each case is chosen so the measures actually diverge and flip the bid.
-describe("bidding-logic | SAYC valuation regressions", () => {
+describe("bidding | SAYC valuation regressions", () => {
   // ── Fit raises use short-suit (ruffing) points, not long-suit TP ────────────
 
   it("getNegativeDouble: 12 HCP + doubleton, 4-card fit → game-forcing cuebid (support pts ≥13)", () => {
@@ -10094,7 +10094,7 @@ describe("bidding-logic | SAYC valuation regressions", () => {
 });
 
 // ─── Real-play bug regressions (live-session reports) ─────────────────────────
-describe("bidding-logic | real-play bug regressions", () => {
+describe("bidding | real-play bug regressions", () => {
   // T1B1: a double of an opponent's OPENING is a TAKEOUT double, not negative,
   // and every observer's tooltip must agree.
   it("double of an opening 1♦ reads as TAKEOUT for all observers (not negative)", () => {
@@ -10207,7 +10207,7 @@ describe("bidding-logic | real-play bug regressions", () => {
 });
 
 // ─── Real-play bug regressions, round 2 (T3 Hand 2, T4 Issue 1) ───────────────
-describe("bidding-logic | real-play bug regressions (advance + preference)", () => {
+describe("bidding | real-play bug regressions (advance + preference)", () => {
   // T3 Hand 2: advancing partner's high-level (3♥) overcall.  Must never bid
   // into the opponents' suit, and should offer 3NT with a stopper + values
   // rather than a phantom "auction past" pass.
@@ -10300,7 +10300,7 @@ describe("bidding-logic | real-play bug regressions (advance + preference)", () 
 });
 
 // ─── Suit-quality flag (weak-2 / preempt openings) ───────────────────────────
-describe("bidding-logic | goodSuitQuality flag", () => {
+describe("bidding | goodSuitQuality flag", () => {
   it("opens a weak 2 with a 6-card suit when quality is good or unspecified", () => {
     const base = mkHand(7, 3, 6, 2, 2);
     expect(getRecommendation(base, ctx("opening")).bid).toBe("2♥");
@@ -10340,7 +10340,7 @@ describe("bidding-logic | goodSuitQuality flag", () => {
 });
 
 // ─── Regression tests for the SAYC audit fixes ───────────────────────────────
-describe("bidding-logic | audit fixes", () => {
+describe("bidding | audit fixes", () => {
   it("B1: a 19+ HCP hand makes a takeout/strong double over a 1-level opening (never passes)", () => {
     const c = ctx("overcalling", { rhoBid: "1♠" });
     // 20 HCP, perfect takeout shape (1-4-4-4)
@@ -10381,7 +10381,7 @@ describe("bidding-logic | audit fixes", () => {
 });
 
 // ─── Coverage for new branches introduced by the audit fixes ─────────────────
-describe("bidding-logic | audit fixes — branch coverage", () => {
+describe("bidding | audit fixes — branch coverage", () => {
   it("1♥ response, 18 TP balanced, no fit/major → forcing 2/1 (slam interest)", () => {
     const rec = getRecommendation(
       mkHand(18, 2, 3, 4, 4),
@@ -10564,7 +10564,7 @@ describe("bidding-logic | audit fixes — branch coverage", () => {
 // ─── SAYC audit (seed-42 deal walkthrough) regressions ───────────────────────
 // These pin the fixes found by playing a full deal through the UI:
 //   1♦ (P1) – 3♠ (P2 weak jump overcall) – ? (P3) – 4♠ (P4)
-describe("bidding-logic | SAYC audit — negative doubles apply only through 2♠", () => {
+describe("bidding | SAYC audit — negative doubles apply only through 2♠", () => {
   it("responder with 9 HCP and 6 hearts over a 3♠ overcall → Pass (neg X off above 2♠)", () => {
     // Seed-42 P3 hand: 3♠6♥1♦3♣, 9 HCP.  The old engine doubled here while
     // its own note said negative doubles are off above 2♠.
@@ -10595,7 +10595,7 @@ describe("bidding-logic | SAYC audit — negative doubles apply only through 2�
   });
 });
 
-describe("bidding-logic | SAYC audit — opener after partner doubles above 2♠", () => {
+describe("bidding | SAYC audit — opener after partner doubles above 2♠", () => {
   it("1♦-(3♠)-X-(4♠): 17 HCP, void spades, 4 hearts → pull to 5♥ (extreme shape)", () => {
     // Seed-42 P1 hand: 0♠4♥6♦3♣, 17 HCP (19 TP).  The old engine computed an
     // illegal 4♥ below the 4♠ floor and collapsed to a low-confidence Pass.
@@ -10623,7 +10623,7 @@ describe("bidding-logic | SAYC audit — opener after partner doubles above 2♠
   });
 });
 
-describe("bidding-logic | SAYC audit — doubler's follow-up narrative (negative vs takeout)", () => {
+describe("bidding | SAYC audit — doubler's follow-up narrative (negative vs takeout)", () => {
   it("P3 second turn after 1♦-(3♠)-X-(4♠)-P-(P): Pass, described as a NEGATIVE double", () => {
     // Old bug: the reasoning claimed a takeout double (12+) and that partner's
     // 1♦ OPENING was "their best suit in response to your double".
@@ -10644,7 +10644,7 @@ describe("bidding-logic | SAYC audit — doubler's follow-up narrative (negative
   });
 });
 
-describe("bidding-logic | SAYC audit — getBidMeaning fixes", () => {
+describe("bidding | SAYC audit — getBidMeaning fixes", () => {
   it("partner's double of 3♠ when their side opened → penalty-oriented, not takeout", () => {
     const m = getBidMeaning("Double", "partner", {
       prevHighBid: "3♠",
@@ -10701,7 +10701,7 @@ describe("bidding-logic | SAYC audit — getBidMeaning fixes", () => {
   });
 });
 
-describe("bidding-logic | SAYC audit — response-ladder holes", () => {
+describe("bidding | SAYC audit — response-ladder holes", () => {
   it("18 HCP balanced facing 1NT (no major) → 6NT, not Pass", () => {
     const rec = getRecommendation(
       mkHand(18, 3, 3, 4, 3),
@@ -10735,7 +10735,7 @@ describe("bidding-logic | SAYC audit — response-ladder holes", () => {
   });
 });
 
-describe("bidding-logic | SAYC audit — competitive fixes", () => {
+describe("bidding | SAYC audit — competitive fixes", () => {
   it("16 HCP unbalanced with a good 5-card suit, no shortness in their suit → overcall, never Pass", () => {
     // (A BALANCED 16 with a stopper correctly prefers a 1NT overcall.)
     const rec = getRecommendation(
@@ -10764,7 +10764,7 @@ describe("bidding-logic | SAYC audit — competitive fixes", () => {
   });
 });
 
-describe("bidding-logic | SAYC audit — Stayman/transfers over 2NT", () => {
+describe("bidding | SAYC audit — Stayman/transfers over 2NT", () => {
   it("2NT-3♣-3♥ with 4 hearts and 6 HCP → 4♥ game", () => {
     const state: AuctionState = {
       myPosition: 3,
@@ -10791,7 +10791,7 @@ describe("bidding-logic | SAYC audit — Stayman/transfers over 2NT", () => {
 });
 
 // ─── SAYC audit round 2 (seeds 43/45 simulation) regressions ─────────────────
-describe("bidding-logic | sim audit — 1NT overcall systems", () => {
+describe("bidding | sim audit — 1NT overcall systems", () => {
   it("overcaller must ANSWER partner's 2♣ Stayman over their 1NT overcall (not pass it)", () => {
     // P-P-P-1♣ / 1NT overcall - P - 2♣ Stayman - P → overcaller answers 2♦/2♥/2♠.
     const state: AuctionState = {
@@ -10842,7 +10842,7 @@ describe("bidding-logic | sim audit — 1NT overcall systems", () => {
   });
 });
 
-describe("bidding-logic | sim audit — negative-double seat vs a 1NT overcall", () => {
+describe("bidding | sim audit — negative-double seat vs a 1NT overcall", () => {
   it("10+ HCP → penalty double of the 1NT overcall", () => {
     const rec = getRecommendation(
       mkHand(10, 3, 3, 4, 3),
@@ -10862,7 +10862,7 @@ describe("bidding-logic | sim audit — negative-double seat vs a 1NT overcall",
   });
 });
 
-describe("bidding-logic | sim audit — conventions apply only over the OPENING", () => {
+describe("bidding | sim audit — conventions apply only over the OPENING", () => {
   it("2♣ deep in their auction is NOT Stayman and NOT a Michaels target (5-5 majors passes)", () => {
     // Their auction: 1♠ - 1NT response - 2♣ second suit; I hold 5-5 majors, 8 HCP.
     const state: AuctionState = {
@@ -10890,7 +10890,7 @@ describe("bidding-logic | sim audit — conventions apply only over the OPENING"
   });
 });
 
-describe("bidding-logic | sim audit — misc round-2 fixes", () => {
+describe("bidding | sim audit — misc round-2 fixes", () => {
   it("responder's 1NT (6-10) then opener's second suit → simple preference/pass, never game", () => {
     // 1♠-1NT-2♣ with 4 clubs, 1 spade, 7 HCP → pass 2♣.
     const state: AuctionState = {
@@ -10943,7 +10943,7 @@ describe("bidding-logic | sim audit — misc round-2 fixes", () => {
 });
 
 // ─── SAYC audit round 3 (seeds 46-48 simulation) regressions ─────────────────
-describe("bidding-logic | sim audit round 3", () => {
+describe("bidding | sim audit round 3", () => {
   it("opener with 19+ TP and a 6-card major jumps to GAME over the 1NT response", () => {
     // Seed 46: 19 HCP, 6 hearts — the old code made a minimum 2♥ rebid and a
     // cold 4♥ was missed.
@@ -10966,7 +10966,7 @@ describe("bidding-logic | sim audit round 3", () => {
   });
 
   it("negative doubler raises opener's JUMP answer to game with 10+ support points", () => {
-    // Seed 48: 1♠-(2♦)-X-(P)-3♥ (jump, 15-17) back to the doubler with 12 support pts.
+    // Seed 48: 1♠-(2♦)-X-(P)-3♥ (jump, 16-18) back to the doubler with 12 support pts.
     const state: AuctionState = {
       myPosition: 4,
       completedRounds: [
@@ -10979,7 +10979,7 @@ describe("bidding-logic | sim audit round 3", () => {
     expect(context.situation).toBe("after-own-double");
     const rec = getRecommendation(mkHand(10, 2, 4, 5, 2), context);
     expect(rec.bid).toBe("4♥");
-    expect(rec.reasoning).toMatch(/15-17/);
+    expect(rec.reasoning).toMatch(/16-18/);
   });
 
   it("negative doubler passes opener's jump answer with a bare minimum", () => {
@@ -11037,7 +11037,7 @@ describe("bidding-logic | sim audit round 3", () => {
 });
 
 // ─── SAYC audit round 4 regressions ──────────────────────────────────────────
-describe("bidding-logic | sim audit round 4", () => {
+describe("bidding | sim audit round 4", () => {
   it("responder passes opener's jump TO GAME (1♥-1NT-4♥ is to play, not an invite)", () => {
     const state: AuctionState = {
       myPosition: 4,
@@ -11096,7 +11096,7 @@ describe("bidding-logic | sim audit round 4", () => {
 });
 
 // ─── SAYC audit round 5 regressions ──────────────────────────────────────────
-describe("bidding-logic | sim audit round 5", () => {
+describe("bidding | sim audit round 5", () => {
   it("advancer with 10 pts passes when the cheapest NT would overstate (floor past 1NT)", () => {
     const rec = getRecommendation(
       { ...mkHand(10, 4, 4, 4, 1), hasStopperInOpponentSuit: true },
@@ -11131,7 +11131,7 @@ describe("bidding-logic | sim audit round 5", () => {
 });
 
 // ─── SAYC audit round 6 regressions ──────────────────────────────────────────
-describe("bidding-logic | sim audit round 6", () => {
+describe("bidding | sim audit round 6", () => {
   it("tooltip: double of interference over partner's 1NT opening = PENALTY, not negative", () => {
     const m = getBidMeaning("Double", "partner", {
       prevHighBid: "2♦",
@@ -11225,7 +11225,7 @@ describe("bidding-logic | sim audit round 6", () => {
 });
 
 // ─── SAYC audit round 7 regressions ──────────────────────────────────────────
-describe("bidding-logic | sim audit round 7", () => {
+describe("bidding | sim audit round 7", () => {
   const cueState: AuctionState = {
     myPosition: 1,
     completedRounds: [{ 1: "1♥", 2: "2♠", 3: "3♠", 4: "4♠" }],
@@ -11286,7 +11286,7 @@ describe("bidding-logic | sim audit round 7", () => {
 });
 
 // ─── SAYC audit round 8 regressions ──────────────────────────────────────────
-describe("bidding-logic | sim audit round 8", () => {
+describe("bidding | sim audit round 8", () => {
   it("uncontested re-raise over MY OWN raise is still an invitation (1♣-1♥-2♥-3♥)", () => {
     const state: AuctionState = {
       myPosition: 1,
@@ -11376,7 +11376,7 @@ describe("bidding-logic | sim audit round 8", () => {
 });
 
 // ─── SAYC audit round 9 regressions ──────────────────────────────────────────
-describe("bidding-logic | sim audit round 9", () => {
+describe("bidding | sim audit round 9", () => {
   it("opener with a big minor fit raises the 2/1 to 3m — never a unilateral 5m jump", () => {
     const rec = getRecommendation(
       mkHand(17, 5, 2, 1, 5),
