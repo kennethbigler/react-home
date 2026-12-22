@@ -3,6 +3,7 @@ import {
   analyzeHand,
   calcTPWithFit,
   longestSuitInfo,
+  type SuitName,
   suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
@@ -79,7 +80,8 @@ function getCappellettiOvercall(
     };
   }
   // A single major (5+) with an unspecified/short minor side suit.
-  if (spades >= 5 && !bothMajors) {
+  const hasMinor = clubs >= 4 || diamonds >= 4;
+  if (spades >= 5 && !bothMajors && hasMinor) {
     return {
       bid: "2♠",
       category: "Cappelletti 2♠ (Spades + a Minor)",
@@ -97,7 +99,7 @@ function getCappellettiOvercall(
       confidence: "high",
     };
   }
-  if (hearts >= 5 && !bothMajors) {
+  if (hearts >= 5 && !bothMajors && hasMinor) {
     return {
       bid: "2♥",
       category: "Cappelletti 2♥ (Hearts + a Minor)",
@@ -184,6 +186,37 @@ export function getCappellettiAdvance(
     // defeats the whole point of the convention and will misplay hands where
     // partner's real suit is spades/hearts/diamonds. Only skip the relay when
     // the auction has taken it away.
+    // Exceptions to the relay: with long clubs and a weak hand pass (if
+    // partner's suit is clubs we're there; otherwise partner pulls); with a
+    // good 6-card MAJOR of your own, bid it (natural, not forcing).
+    if (clubs >= 6 && hcp <= 9 && !interferenceBid) {
+      return {
+        bid: "Pass",
+        category: "Pass Cappelletti 2♣ (Long Clubs, Weak)",
+        reasoning: `Partner's 2♣ shows a one-suiter (suit unknown). With ${clubs} clubs and only ${hcp} HCP, pass: if partner's suit is clubs you are already in the fit, and a relay would only push the weak side higher.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Long clubs, weak — content to play 2♣.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    const ownMajor = (["spades", "hearts"] as const).find(
+      (m) => hand[m] >= 6 && hand.goodSuitQuality !== false,
+    );
+    if (ownMajor && hcp <= 10) {
+      const bid = cheapestIn(suitSymbol(ownMajor));
+      if (bid[0] === "2") {
+        return {
+          bid,
+          category: "Bid Your Own Long Major Over Cappelletti 2♣",
+          reasoning: `Partner's 2♣ is a one-suiter, suit unknown. With a good ${hand[ownMajor]}-card ${ownMajor} suit of your own, bid ${bid} — natural and NOT forcing — rather than relaying and landing in a misfit.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `My own long ${ownMajor} — to play.`,
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
+    }
     const relay = cheapestIn("♦");
     if (BID_ORDER.indexOf(relay) - floorIdx <= 1) {
       return {
@@ -214,6 +247,44 @@ export function getCappellettiAdvance(
     // Both majors (5-4 or 5-5).  Pick the longer major; with EQUAL length
     // bid hearts (the cheaper) — partner passes with equal/longer hearts or
     // corrects to spades, so no fit is lost.
+    const maxMajor = Math.max(spades, hearts);
+    if (diamonds >= 6 && maxMajor <= 2 && !interferenceBid) {
+      return {
+        bid: "Pass",
+        category: "Pass Cappelletti 2♦ (Long Diamonds, No Major Fit)",
+        reasoning: `Partner's 2♦ shows both majors, but you hold ${diamonds} diamonds and no more than a doubleton in either major. Pass and play 2♦ — your long suit is a better spot than a 5-2 major.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Long diamonds, no major fit — to play.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    if (clubs >= 6 && maxMajor <= 2) {
+      const bid = cheapestIn("♣");
+      return {
+        bid,
+        category: "Sign Off in Your Long Clubs",
+        reasoning: `Partner's 2♦ shows both majors, but with ${clubs} clubs and no major fit, sign off in ${bid} — natural and not forcing.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Long clubs, no major fit — to play.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    if (hcp >= 10 && maxMajor >= 4) {
+      const m = spades > hearts ? "♠" : "♥";
+      const cheap = cheapestIn(m);
+      const jump = `${parseInt(cheap[0]) + 1}${m}`;
+      return {
+        bid: jump,
+        category: "Invitational Jump Over Cappelletti 2♦",
+        reasoning: `Partner's 2♦ shows both majors. With ${hcp} HCP and a 4-card fit, jump to ${jump} — invitational. A simple bid would show no interest in game.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "4-card fit and about 10+ — inviting game.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
     if (spades > hearts) {
       const bid = cheapestIn("♠");
       return {
@@ -244,6 +315,35 @@ export function getCappellettiAdvance(
     const majorLen = partnerBid === "2♥" ? hearts : spades;
     const majorSym = partnerBid === "2♥" ? "♥" : "♠";
     const majorName = partnerBid === "2♥" ? "hearts" : "spades";
+    // Weak with 3-card support: the 8-card fit belongs at the 2-level (Law
+    // of Total Tricks) — pass.
+    if (majorLen >= 3 && majorLen <= 3 && hcp <= 5 && !interferenceBid) {
+      return {
+        bid: "Pass",
+        category: `Pass Cappelletti ${partnerBid} (Weak, 3-Card Fit)`,
+        reasoning: `Partner's ${partnerBid} shows ${majorName} + a minor. With ${majorLen}-card support but only ${hcp} HCP, pass: an 8-card fit belongs at the 2-level, and raising would just push a weak side higher.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Content to play here.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    // My own good 6+ card OTHER major (e.g. spades over 2♥): bid it, natural.
+    const otherMajor = majorName === "hearts" ? "spades" : "hearts";
+    if (majorLen <= 2 && hand[otherMajor] >= 6) {
+      const bid = cheapestIn(suitSymbol(otherMajor));
+      if (bid[0] === "2" || bid[0] === "3") {
+        return {
+          bid,
+          category: `Bid Your Own Long ${otherMajor === "spades" ? "Spades" : "Hearts"}`,
+          reasoning: `No ${majorName} fit, but a ${hand[otherMajor]}-card ${otherMajor} suit of your own: bid ${bid} — natural and not forcing.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `My own long ${otherMajor} — to play.`,
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
+    }
     if (majorLen >= 3) {
       // Cappelletti hands are shape-limited, not HCP-limited (partner could
       // hold anywhere from 0 to a good hand) — raise one level to compete,
@@ -260,7 +360,7 @@ export function getCappellettiAdvance(
       };
     }
     const askBid = cheapestIn("NT");
-    if (BID_ORDER.indexOf(askBid) - floorIdx <= 1) {
+    if (askBid === "2NT") {
       return {
         bid: askBid,
         category: "Ask for Partner's Minor (2NT)",
@@ -310,6 +410,8 @@ export function getCappellettiAdvance(
 }
 
 // ─── Overcalls ───────────────────────────────────────────────────────────────
+
+const SUIT_ORDER_BAL: SuitName[] = ["spades", "hearts", "diamonds", "clubs"];
 
 export function getOvercall(
   hand: Hand,
@@ -425,6 +527,26 @@ export function getOvercall(
     (auctionOpeningBid === undefined || auctionOpeningBid === "1NT") &&
     /^2[♦♥♠]$/.test(opponentBid);
   if (isTransferReply) {
+    // A DOUBLE of the artificial transfer suit is LEAD-DIRECTING: it shows a
+    // strong holding in the suit actually named (skill: defense §5).
+    const namedSuit = suitFromBid(opponentBid);
+    if (
+      namedSuit &&
+      hand[namedSuit] >= 5 &&
+      hand.goodSuitQuality !== false &&
+      Math.max(hand.spades, hand.hearts, hand.diamonds, hand.clubs) ===
+        hand[namedSuit]
+    ) {
+      return {
+        bid: "Double",
+        category: "Lead-Directing Double of the Transfer",
+        reasoning: `RHO's ${opponentBid} is a Jacoby transfer — artificial, it doesn't show ${namedSuit}. You hold a strong ${hand[namedSuit]}-card ${namedSuit} suit, so DOUBLE: it tells partner to lead ${namedSuit} against their contract. It is not takeout.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Strong ${namedSuit} — please lead it.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
     // Evaluate purely on our own hand — the transfer says nothing about what
     // suit the OPPONENTS hold, so no suit is "theirs" to avoid overcalling.
     const longestOC = longestSuitInfo(hand);
@@ -585,7 +707,14 @@ export function getOvercall(
     // PENALTY; against a 1NT RESPONSE (6-10 — their side opened a suit) the
     // same double is a STRENGTH/values double: it cannot be penalty of a
     // 6-10 bid, it announces a hand too strong for a simple action.
-    if (ntLevel === 1 && hcp >= 16 && analysis.isBalanced) {
+    if (
+      ntLevel === 1 &&
+      ((hcp >= 16 && analysis.isBalanced) ||
+        // a strong unbalanced hand also doubles a 1NT OPENING (penalty):
+        // Cappelletti's suit calls are for weaker distributional hands
+        (hcp >= 17 &&
+          (auctionOpeningBid === undefined || auctionOpeningBid === "1NT")))
+    ) {
       const ntWasOpeningPD =
         auctionOpeningBid === undefined || auctionOpeningBid === "1NT";
       return {
@@ -952,7 +1081,7 @@ export function getOvercall(
     return {
       bid: "1NT",
       category: `Balancing 1NT (${hcp} HCP, Protective Seat)`,
-      reasoning: `In the balancing (pass-out) seat over their ${opponentBid}, 1NT shows about 11-14 HCP balanced with a stopper in their suit — a king lighter than a direct 1NT overcall (which needs 15-18). The opponents found a fit and stopped low, so your partner is marked with values: reopen with 1NT rather than sell out. Pass instead if you have no stopper in their suit.`,
+      reasoning: `In the balancing (pass-out) seat over their ${opponentBid}, 1NT shows about 11-14 HCP balanced with a stopper in their suit — a king lighter than a direct 1NT overcall (which needs 15-18). The opponents stopped low, so your partner is marked with some values: reopen with 1NT rather than sell out. Pass instead if you have no stopper in their suit.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner:
         "11-14 HCP balanced with a stopper in their suit (balancing 1NT — a king lighter than a direct 1NT overcall). Stayman and transfers apply.",
@@ -971,7 +1100,16 @@ export function getOvercall(
   // just the latest bid: after (1♠)-…-(2♣) both spades and clubs are theirs.
   const oppShownSuits = new Set<string>();
   if (suitOpponent) oppShownSuits.add(suitOpponent);
+  // After a 1NT/2NT opening, responder's 2♦/2♥ (3♦/3♥ over 2NT) is a
+  // Jacoby TRANSFER — it shows the NEXT suit up, not the suit named.
+  const ntOpened = auctionOpeningBid === "1NT" || auctionOpeningBid === "2NT";
+  const isTransferBid = (b: string) =>
+    ntOpened &&
+    (auctionOpeningBid === "1NT"
+      ? b === "2♦" || b === "2♥"
+      : b === "3♦" || b === "3♥");
   for (const b of [auctionOpeningBid, lhoBid]) {
+    if (b && isTransferBid(b)) continue;
     if (b && /^[1-7][♠♥♦♣]$/.test(b)) {
       oppShownSuits.add(
         b.includes("♠")
@@ -993,6 +1131,73 @@ export function getOvercall(
 
   const inOpponentSuit = hand[suitOpponent as keyof Hand] as number;
 
+  // ── Balancing after the opponents found a fit and STOPPED at the 2-level
+  // (1x-P-2x-P-P): don't sell out (Law of Total Tricks). Show a 5+ card
+  // suit at the 2-level with modest values (partner is marked with some).
+  if (
+    balancing === true &&
+    auctionOpeningBid &&
+    /^1[♣♦♥♠]$/.test(auctionOpeningBid) &&
+    /^2[♣♦♥♠]$/.test(opponentBid) &&
+    opponentBid.slice(1) === auctionOpeningBid.slice(1) &&
+    hcp >= 7
+  ) {
+    const theirs = suitFromBid(opponentBid);
+    const five = SUIT_ORDER_BAL.filter((n) => n !== theirs && hand[n] >= 5)
+      .map((n) => ({
+        n,
+        bid: BID_ORDER.find(
+          (b, i) =>
+            i > BID_ORDER.indexOf(opponentBid) && b.endsWith(suitSymbol(n)),
+        ),
+      }))
+      .filter((x) => x.bid && x.bid[0] === "2")
+      .sort((a, b) => hand[b.n] - hand[a.n])[0];
+    if (five?.bid) {
+      return {
+        bid: five.bid,
+        category: "Balancing Over Their 2-Level Fit (Law of Total Tricks)",
+        reasoning: `The opponents found a fit and stopped at ${opponentBid}, so the points are split roughly evenly and partner has some values. Don't sell out cheaply: with ${hcp} HCP and ${hand[five.n]} ${five.n}, balance with ${five.bid}.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `5+ ${five.n}, modest values — competing, not inviting.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+
+  // Unusual 2NT FIRST: 5-5+ in the two LOWEST unbid suits over a 1-level
+  // opening (♦+♥ over 1♣, ♣+♥ over 1♦, ♣+♦ over a major) — weak (to 11)
+  // or strong (17+); middling hands overcall their best suit instead.
+  {
+    const pair: SuitName[] =
+      suitOpponent === "clubs"
+        ? ["diamonds", "hearts"]
+        : suitOpponent === "diamonds"
+          ? ["clubs", "hearts"]
+          : ["clubs", "diamonds"];
+    if (
+      parseInt(opponentBid[0]) === 1 &&
+      (auctionOpeningBid === undefined || opponentBid === auctionOpeningBid) &&
+      hand[pair[0]] >= 5 &&
+      hand[pair[1]] >= 5 &&
+      (hcp <= 11 || hcp >= 17) &&
+      hcp >= 6
+    ) {
+      return {
+        bid: "2NT",
+        category: "Unusual 2NT (5-5 in the Two Lowest Unbid Suits)",
+        reasoning: `Over ${opponentBid}, Unusual 2NT shows 5+ ${pair[0]} and 5+ ${pair[1]} — the two lowest unbid suits. With ${hand[pair[0]]}-${hand[pair[1]]} and ${hcp} HCP (${hcp >= 17 ? "strong: you will bid again" : "weak, to compete or sacrifice"}), bid 2NT; partner picks the suit.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `5+ ${pair[0]} and 5+ ${pair[1]}. Pick one.`,
+        expectedResponses: [
+          { partnerBid: `3 of a suit`, meaning: "Partner's preference" },
+        ],
+        confidence: "medium",
+      };
+    }
+  }
+
   // Michaels cuebid (5-5 in two SPECIFIC suits) — check BEFORE simple overcall.
   // Over a minor opening: shows BOTH MAJORS (5+ hearts AND 5+ spades).
   // Over a major opening: shows the OTHER major + an unspecified 5+ card minor.
@@ -1010,7 +1215,17 @@ export function getOvercall(
   const michaelsApplies =
     parseInt(opponentBid[0]) === 1 &&
     (auctionOpeningBid === undefined || opponentBid === auctionOpeningBid);
-  if (michaelsQualifies && michaelsApplies) {
+  // SAYC: Michaels is weak (to ~11) or strong (16+); a middling 12-15
+  // two-suiter simply overcalls its higher suit.
+  if (
+    michaelsQualifies &&
+    michaelsApplies &&
+    // (in the balancing seat, or with 6-6 shape, show both suits anyway)
+    (hcp <= 11 ||
+      hcp >= 16 ||
+      balancing === true ||
+      (hand.spades >= 6 && hand.hearts >= 6))
+  ) {
     const michaelsMeaning =
       suitOpponent === "clubs" || suitOpponent === "diamonds"
         ? "both majors (5+ hearts and 5+ spades)"
@@ -1154,12 +1369,18 @@ export function getOvercall(
     // suit.  Fall through to double/pass.  (16+ hands still act — passing
     // that much strength is worse than a ragged suit; 6+ card length also
     // compensates.)
+    // At the 1-level, sound opening-ish values (11+ HCP, 12+ vulnerable)
+    // make a 5-card suit worth showing even without top honors — passing a
+    // 1-level overcall with near-opening strength loses the partscore.
+    const weOverVul = vul === "we-only" || vul === "both";
+    const oneLevelValues = overcallLevel === 1 && hcp >= (weOverVul ? 12 : 11);
     const raggedFiveCardSuit =
       hand.goodSuitQuality === false &&
       best.count === 5 &&
       best.count ===
         Math.max(hand.spades, hand.hearts, hand.diamonds, hand.clubs) &&
-      hcp <= 15;
+      hcp <= 15 &&
+      !oneLevelValues;
     // A 2-level or higher overcall requires at least 10 HCP — with 8–9 fall
     // through to Pass.  A 3-level overcall needs 12+ with a 6-card suit, and a
     // simple overcall NEVER enters at the 4-level (over their game-level
@@ -1193,7 +1414,7 @@ export function getOvercall(
       return {
         bid: overcallBid,
         category: `${balancingPrefix}${levelName} Overcall (${hcp} HCP, ${best.count}-Card ${best.name.charAt(0).toUpperCase() + best.name.slice(1)})`,
-        reasoning: `With ${hcp} HCP and ${best.count} ${best.name}, overcall ${overcallBid}. A ${levelName.toLowerCase()} overcall shows a good ${best.count}-card suit and ${overcallLevel === 1 ? "8-16" : "10-17"} HCP.${hcp >= 16 ? " Your hand is a MAXIMUM for the overcall — plan to bid again (raise, new suit, or NT) to show the extra strength." : ""}${balancingNote}${honorNote}${vulNote}`,
+        reasoning: `With ${hcp} HCP and ${best.count} ${best.name}, overcall ${overcallBid}. A ${levelName.toLowerCase()} overcall shows a 5+ card suit (ideally with good honors) and ${overcallLevel === 1 ? "8-16" : "10-17"} HCP.${hcp >= 16 ? " Your hand is a MAXIMUM for the overcall — plan to bid again (raise, new suit, or NT) to show the extra strength." : ""}${balancingNote}${honorNote}${vulNote}`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `${hcp} HCP, ${best.count}-card ${best.name} suit. ${overcallLevel >= 2 ? "10-17 HCP for 2-level or higher." : "8-16 HCP at the 1-level."}${balancing ? " (Balancing seat — may have slightly fewer values than a direct overcall.)" : ""}`,
         expectedResponses: [
@@ -1293,7 +1514,7 @@ export function getOvercall(
         : "Takeout Double (12-15 HCP)",
       reasoning: twoOppSuits
         ? `Both opponents have shown suits (${secondOppSuit} and ${suitOpponent}) — a double here is a "sandwich" takeout promising the OTHER TWO suits (${unOpenedSuits.join(" and ")}) with 4+ cards in each and shortness in both of theirs, which this hand has. Partner bids their better unbid suit.`
-        : `With ${hcp} HCP, 0-2 cards in opponent's ${suitOpponent}, and 3+ cards in every unbid suit, double for takeout. This is the classic takeout double shape (e.g. 4441/5440, or a small doubleton in their suit) — you are asking partner to bid their best suit among the unbid suits.${balancing ? " In the balancing (pass-out) seat this double is about a king lighter than a direct double — partner may have been trapped with values, and selling out at the 1-level is the losing action." : ""}`,
+        : `With ${hcp} HCP, 0-2 cards in opponent's ${suitOpponent}, and 3+ cards in every unbid suit, double for takeout. This is the classic takeout double shape (e.g. 4441/5440, or a small doubleton in their suit) — you are asking partner to bid their best suit among the unbid suits.${balancing ? " In the balancing (pass-out) seat this double is about a king lighter than a direct double — partner may have been trapped with values, and selling out at a low level is usually the losing action." : ""}`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: `${balancing ? "About 9-15 HCP (balancing — a king lighter than a direct double)" : "Opening strength (12-15 HCP)"} with 0-2 cards in ${suitOpponent} and support for all unbid suits. Please bid your best suit${balancing ? ", remembering I may be a king lighter" : ""}.`,
       expectedResponses: [
@@ -1380,7 +1601,11 @@ export function getOvercall(
     category: "Pass (No Good Overcall)",
     reasoning: (() => {
       const parts: string[] = [];
-      if (inOpponentSuit >= 4) {
+      if (
+        inOpponentSuit >= 4 &&
+        inOpponentSuit >=
+          Math.max(hand.spades, hand.hearts, hand.diamonds, hand.clubs)
+      ) {
         parts.push(
           `Your longest suit is the opponent's suit (${inOpponentSuit} ${suitOpponent}) — you cannot make a natural overcall in it.`,
         );

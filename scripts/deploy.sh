@@ -32,9 +32,11 @@ if [ "${SKIP_FETCH}" != "1" ]; then
   node scripts/fetch-botc-scripts.mjs || FETCH_FAILED="$FETCH_FAILED fetch-botc-scripts"
   echo "Fetching latest Pokémon type charts..."
   node scripts/fetch-pokemon-types.mjs || FETCH_FAILED="$FETCH_FAILED fetch-pokemon-types"
+  echo "Checking saycbridge for new SAYC test hands..."
+  node scripts/fetch-saycbridge-tests.mjs || FETCH_FAILED="$FETCH_FAILED fetch-saycbridge-tests"
   [ -z "$FETCH_FAILED" ] || throwError "$FETCH_FAILED"
 else
-  echo "Skipping BotC and Pokémon data fetch"
+  echo "Skipping BotC, Pokémon and saycbridge data fetch"
 fi
 echo $LINE
 buildApp false

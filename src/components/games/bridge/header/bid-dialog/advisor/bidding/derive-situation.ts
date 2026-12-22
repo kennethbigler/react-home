@@ -57,7 +57,9 @@ function wasDoubleOfStayman(
 }
 
 const WEAK2_BIDS = ["2♦", "2♥", "2♠"];
-const PREEMPT_BIDS = ["3♣", "3♦", "3♥", "3♠"];
+// 3- and 4-level suit openings are both preempts (4♣/4♦ are natural in
+// SAYC — no Namyats).
+const PREEMPT_BIDS = ["3♣", "3♦", "3♥", "3♠", "4♣", "4♦", "4♥", "4♠"];
 
 /** Returns true if this looks like a Stayman bid (2♣ after partner opened 1NT/2NT/3NT) */
 function wasStayman(
@@ -371,6 +373,29 @@ function deriveSituationCore(
       }
       return ourSuitCalls[ourSuitCalls.length - 1].call.slice(1);
     };
+    // ── Gerber KING ask: partner bid 4♣ (Gerber) over my notrump, I showed
+    // aces (4♦/4♥/4♠/4NT), and partner now bids 5♣ asking for kings.
+    {
+      const partnerReal = [...completedRounds, currentRound]
+        .map((r) => r[partner])
+        .filter(isRealBid);
+      const n = partnerReal.length;
+      const iBidNTBefore = myBids.some((b) => b.endsWith("NT") && b !== "4NT");
+      if (
+        n >= 2 &&
+        partnerReal[n - 1] === "5♣" &&
+        partnerReal[n - 2] === "4♣" &&
+        iBidNTBefore &&
+        myLastBid &&
+        ["4♦", "4♥", "4♠", "4NT"].includes(myLastBid)
+      ) {
+        return {
+          situation: "gerber-kings-response",
+          partnerBid,
+          vulnerability: vul,
+        };
+      }
+    }
     if (myLastBid === "4NT") {
       return {
         situation: "blackwood-response",
@@ -646,6 +671,14 @@ function deriveSituationCore(
         // Only then are Stayman/transfers off for that response.
         const systemsOff = (() => {
           if (!partnerBid || !isRealBid(partnerBid)) return false;
+          // My 1NT was a REBID after opening a suit: no Stayman/transfers —
+          // partner's suit bids are natural.
+          if (
+            myBids[0] &&
+            /^1[♣♦♥♠]$/.test(myBids[0]) &&
+            /^2[♣♦♥♠]$/.test(partnerBid)
+          )
+            return true;
           const floorBefore = auctionFloorBeforeSeatBid(
             completedRounds,
             currentRound,
@@ -655,45 +688,12 @@ function deriveSituationCore(
           // floorBefore is the last real bid before partner's response; if it
           // was made by an opponent (i.e. it isn't one of MY bids), systems off.
           if (floorBefore && !new Set(myBids).has(floorBefore)) return true;
-          // An opponent's DOUBLE of my NT bid also kills the systems —
-          // partner's suit bids become natural ESCAPES, never transfers.
-          const flatSO: { seat: BiddingPosition; call: string }[] = [];
-          for (const r of completedRounds) {
-            for (const p of POSITIONS) {
-              const b = r[p];
-              if (b !== undefined) flatSO.push({ seat: p, call: b });
-            }
-          }
-          for (const p of POSITIONS) {
-            if (p < myPosition && currentRound[p] !== undefined)
-              flatSO.push({ seat: p, call: currentRound[p] });
-          }
-          let myNTIdxSO = -1;
-          for (let i = flatSO.length - 1; i >= 0; i--) {
-            if (
-              flatSO[i].seat === myPosition &&
-              flatSO[i].call.endsWith("NT")
-            ) {
-              myNTIdxSO = i;
-              break;
-            }
-          }
-          if (myNTIdxSO < 0) return false;
-          for (let i = myNTIdxSO + 1; i < flatSO.length; i++) {
-            const e = flatSO[i];
-            if (e.seat === partner && isRealBid(e.call)) break;
-            if (
-              e.seat !== partner &&
-              e.seat !== myPosition &&
-              e.call === "Double"
-            )
-              return true;
-          }
-          return false;
+          // SAYC booklet: if they DOUBLE our 1NT, "all conventions are on" —
+          // Stayman and transfers still apply. (Only a real overcall turns
+          // systems off.)
+          return undefined;
         })();
-        // Only partner calls made AFTER my NT bid are a response to it — a
-        // stale Double from earlier rounds must not read as "partner doubled
-        // the interference over my NT".
+        // Only partner calls made AFTER my NT bid are a response to it.
         const partnerCallAfterMyNT = (() => {
           const flatNTR: { seat: BiddingPosition; call: string }[] = [];
           for (const r of completedRounds) {
@@ -740,8 +740,28 @@ function deriveSituationCore(
       return { situation: "blackwood-ace-response", vulnerability: vul };
     }
 
-    // Partner bid 5NT (Blackwood kings ask) after I showed aces — respond with king count.
+    // Partner bid 5NT. It asks for KINGS only right after partner's own 4NT
+    // ace-ask; a DIRECT 5NT jump over a suit auction is the Grand Slam Force
+    // (2 of the top 3 trump honours?).
     if (partnerBid === "5NT") {
+      const partnerReal5 = [...completedRounds, currentRound]
+        .map((r) => r[partner])
+        .filter(isRealBid);
+      const prev5 = partnerReal5[partnerReal5.length - 2];
+      if (prev5 === "4NT") {
+        return { situation: "blackwood-kings-response", vulnerability: vul };
+      }
+      const myOpenSuit5 =
+        myBids[0] && /^1[♣♦♥♠]$/.test(myBids[0])
+          ? myBids[0].slice(1)
+          : undefined;
+      if (myOpenSuit5) {
+        return {
+          situation: "grand-slam-force-response",
+          vulnerability: vul,
+          agreedSuit: agreedSuit ?? myOpenSuit5,
+        };
+      }
       return { situation: "blackwood-kings-response", vulnerability: vul };
     }
 
@@ -830,7 +850,13 @@ function deriveSituationCore(
       // The 1♥/1♠ must be my OPENING (my only real bid), not a second-suit
       // rebid — after e.g. 1♦-1♥-1♠, partner's 2NT is a natural invitation,
       // never Jacoby.
-      myBids.length === 1
+      myBids.length === 1 &&
+      // Jacoby is OFF in competition: over a takeout double 2NT is Jordan
+      // (a limit raise or better), handled by the rebid-after-suit flow.
+      lhoBid !== "Double" &&
+      rhoBid !== "Double" &&
+      !isRealBid(lhoBid) &&
+      !isRealBid(rhoBid)
     ) {
       return {
         situation: "jacoby-2nt-opener",
@@ -1453,7 +1479,12 @@ function deriveSituationCore(
     );
 
   if (!anyNonPass) {
-    return { situation: "opening", vulnerability: vul };
+    // Seat = passes before me + 1 (dealer is seat 1 in this model).
+    return {
+      situation: "opening",
+      vulnerability: vul,
+      openingSeat: myPosition,
+    };
   }
 
   // ── Case: Grand Slam Force response (partner jumped to 5NT) ────────────────
@@ -1573,6 +1604,28 @@ function deriveSituationCore(
 
     // Opponent intervened after partner
     const opponentBid = rhoBid ?? lhoBid;
+
+    // I already PASSED partner's 1-of-a-suit opening and partner has since bid
+    // again (e.g. 1♣-(1♠)-P-(P)-2♣-(X)). This is NOT a first response — no
+    // Jordan 2NT, negative double or new-suit forcing response from a hand
+    // that has already denied values. Compete in partner's suit or pass.
+    if (
+      myBids.length === 0 &&
+      !myLastNonPassAction &&
+      ["1♣", "1♦", "1♥", "1♠"].includes(partnerOpenBid) &&
+      isRealBid(partnerBid) &&
+      partnerBid !== partnerOpenBid &&
+      (opponentBid === "Double" || isRealBid(opponentBid))
+    ) {
+      return {
+        situation: "passed-responder-compete",
+        partnerBid,
+        partnerFirstBid: partnerOpenBid,
+        lhoBid,
+        rhoBid,
+        vulnerability: vul,
+      };
+    }
 
     if (opponentBid === "Double") {
       // When partner opened 1NT and opponent doubled, that is NOT a suit-support
@@ -1740,7 +1793,12 @@ function deriveSituationCore(
         vulnerability: vul,
       };
     if (partnerOpenBid === "2♣")
-      return { situation: "responding-2c", partnerBid, vulnerability: vul };
+      return {
+        situation: "responding-2c",
+        partnerBid,
+        rhoBid: opponentBid,
+        vulnerability: vul,
+      };
     if (partnerOpenBid === "2NT")
       return { situation: "responding-2nt", partnerBid, vulnerability: vul };
     if (partnerOpenBid === "3NT")
@@ -2055,10 +2113,16 @@ function deriveSituationCore(
 
     // Detect Unusual 2NT
     if (partnerBid === "2NT") {
+      // Unusual 2NT is a JUMP over a 1-level opening; 2NT over a weak two
+      // (or any 2-level bid) is a natural, strong notrump overcall.
+      const naturalNT =
+        !!lastRealBeforePartner && parseInt(lastRealBeforePartner[0]) >= 2;
       return {
         situation: "responding-to-unusual-2nt",
         rhoBid: effectiveRhoBid,
         vulnerability: vul,
+        ...(naturalNT && { naturalNTOvercall: true }),
+        ...(lastRealBeforePartner && { unusualOverBid: lastRealBeforePartner }),
       };
     }
 

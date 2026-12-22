@@ -16,6 +16,60 @@ import type { BidRecommendation, Hand, Vulnerability } from "./types";
 export function getOpeningBid(
   hand: Hand,
   vul: Vulnerability,
+  seat?: number,
+): BidRecommendation {
+  const rec = getOpeningBidAnySeat(hand, vul);
+  return seat === 4 ? applyFourthSeat(hand, rec) : rec;
+}
+
+/** SAYC 4th seat: never preempt (just pass it out), and open a marginal hand
+ *  only by the Rule of 15 (HCP + spades ≥ 15). */
+function applyFourthSeat(
+  hand: Hand,
+  rec: BidRecommendation,
+): BidRecommendation {
+  const analysis = analyzeHand(hand);
+  const ruleOf15 = hand.hcp + hand.spades >= 15;
+  const isPreempt = /^[234][♦♥♠]$|^3♣$|^4♣$/.test(rec.bid) && rec.bid !== "2♣";
+  const sevenFourMajor = /^4[♥♠]$/.test(rec.bid) && hand.hcp >= 8;
+  if (sevenFourMajor) return rec; // 4M to MAKE with a 7-4 major hand
+  if (rec.bid === "Pass" && !ruleOf15) return rec;
+  if (hand.hcp >= 14 && !isPreempt) return rec;
+  if (!ruleOf15) {
+    return {
+      bid: "Pass",
+      category: "Pass in 4th Seat (Rule of 15 Fails)",
+      reasoning: `In 4th seat a pass ends the deal with no score. Open a marginal hand only when HCP + spades ≥ 15 (the Rule of 15 — the spades help you outbid the opponents). ${hand.hcp} + ${hand.spades} = ${hand.hcp + hand.spades}: pass it out. Never preempt in 4th seat — there is nobody left to shut out.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: "Deal passed out.",
+      expectedResponses: [],
+      confidence: "high",
+    };
+  }
+  if (!isPreempt && rec.bid !== "Pass") return rec;
+  const bid =
+    hand.spades >= 5
+      ? "1♠"
+      : hand.hearts >= 5
+        ? "1♥"
+        : hand.diamonds > hand.clubs ||
+            (hand.diamonds === hand.clubs && hand.diamonds >= 4)
+          ? "1♦"
+          : "1♣";
+  return {
+    bid,
+    category: "4th-Seat Opening (Rule of 15)",
+    reasoning: `In 4th seat, open when HCP + spades ≥ 15 (Rule of 15): ${hand.hcp} + ${hand.spades} = ${hand.hcp + hand.spades}. Open ${bid} at the 1-level — a preempt is pointless in 4th seat, since nobody is left to shut out.`,
+    handAnalysis: analysis,
+    whatYourBidTellsPartner: `A 4th-seat opening — may be light (Rule of 15).`,
+    expectedResponses: [],
+    confidence: "medium",
+  };
+}
+
+function getOpeningBidAnySeat(
+  hand: Hand,
+  vul: Vulnerability,
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { tp } = analysis;
@@ -145,7 +199,13 @@ export function getOpeningBid(
   }
 
   // Balanced 12-14 HCP: open 1 of minor, rebid NT
-  if (analysis.isBalanced && hand.hcp >= 12 && hand.hcp <= 14) {
+  if (
+    analysis.isBalanced &&
+    hand.hcp >= 12 &&
+    hand.hcp <= 14 &&
+    // SAYC: 13+ opens routinely; 11-12 only by the Rule of 20.
+    (hand.hcp >= 13 || ruleOf20(hand))
+  ) {
     const suit = hasFiveCardMajor(hand) ? bestMajor(hand)! : longerMinor(hand);
     return {
       bid: suitBidLevel(suit, 1),
@@ -200,6 +260,28 @@ export function getOpeningBid(
       };
     }
 
+    // 7-card MAJOR with a 4-card side suit plays for an extra trick: open
+    // at the 4-level (not at unfavourable vulnerability).
+    const sevenMajor = suits.find(
+      (s) => s.count === 7 && (s.name === "spades" || s.name === "hearts"),
+    );
+    if (
+      sevenMajor &&
+      suits.some((s) => s.name !== sevenMajor.name && s.count >= 4) &&
+      hand.goodSuitQuality !== false &&
+      vul !== "we-only"
+    ) {
+      return {
+        bid: suitBidLevel(sevenMajor.name, 4),
+        category: "Pre-emptive 4-Opening (7-4 Shape)",
+        reasoning: `With ${hand.hcp} HCP, a good 7-card ${sevenMajor.name} suit and a 4-card side suit, open at the 4-level: the extra shape is worth about a trick more than a plain 7-card preempt.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Weak hand, long ${sevenMajor.name} with shape — to play.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+
     // Pre-emptive 3-level (7-card suit, no 4-card major outside).
     // Requires a GOOD suit — skip when the player tells us the suit is weak
     // (goodSuitQuality === false); undefined/true keep the legacy behavior.
@@ -209,7 +291,7 @@ export function getOpeningBid(
     if (
       sevenCardSuit &&
       hand.goodSuitQuality !== false &&
-      !(ruleOf20(hand) && calcTP(hand) >= 13)
+      !(ruleOf20(hand) && (calcTP(hand) >= 13 || hand.hcp >= 10))
     ) {
       // A major can always preempt at the 3-level with 7 cards.
       // A minor can preempt only if there is no outside 4-card major (open 1♥/1♠ instead).
@@ -260,7 +342,7 @@ export function getOpeningBid(
       sixCardSuit &&
       sixCardSuit.count === 6 &&
       hand.goodSuitQuality !== false &&
-      !(ruleOf20(hand) && calcTP(hand) >= 13)
+      !(ruleOf20(hand) && (calcTP(hand) >= 13 || hand.hcp >= 10))
     ) {
       const noOutsideFourMajor =
         (sixCardSuit.name === "spades" || hand.spades < 4) &&

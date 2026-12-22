@@ -12,11 +12,18 @@ import {
   Paper,
   Typography,
 } from "@mui/material";
-import type { BidRecommendation as BidRecommendationType } from "./bidding-logic";
+import type {
+  AlternativeBid,
+  BidRecommendation as BidRecommendationType,
+} from "./bidding-logic";
 import { colorSuits } from "@/components/games/bridge/suitColor";
 
 interface BidRecommendationProps {
   recommendation: BidRecommendationType;
+  /** Other calls the advisor considered, with what would make each right. */
+  alternatives?: AlternativeBid[];
+  /** Optional "what we know so far" panel, shown above Why This Bid. */
+  knowledge?: React.ReactNode;
 }
 
 const CONFIDENCE_COLOR: Record<string, "success" | "warning" | "error"> = {
@@ -27,7 +34,10 @@ const CONFIDENCE_COLOR: Record<string, "success" | "warning" | "error"> = {
 
 export default function BidRecommendation({
   recommendation: rec,
+  alternatives = [],
+  knowledge,
 }: BidRecommendationProps) {
+  const closeCall = alternatives.find((a) => a.closeCall);
   const {
     bid,
     category,
@@ -84,6 +94,13 @@ export default function BidRecommendation({
           />
         </Box>
       </Paper>
+      {closeCall ? (
+        <Typography variant="body2" role="note" sx={{ mb: 2 }}>
+          ⚖️ <strong>Close call:</strong> {colorSuits(bid)} or{" "}
+          {colorSuits(closeCall.bid)} — one HCP decides it. Your judgment counts
+          here.
+        </Typography>
+      ) : null}
       {/* Hand analysis */}
       <Box
         sx={{
@@ -103,6 +120,7 @@ export default function BidRecommendation({
         </Typography>
       </Box>
       <Divider sx={{ mb: 2 }} />
+      {knowledge}
       {/* Why this bid */}
       <Box
         sx={{
@@ -147,6 +165,27 @@ export default function BidRecommendation({
             variant="outlined"
             size="small"
           />
+        </Box>
+      ) : null}
+      {/* Other bids considered, with why not */}
+      {alternatives.length > 0 ? (
+        <Box sx={{ mb: 2 }}>
+          <Typography variant="subtitle2" gutterBottom>
+            Other Bids Considered
+          </Typography>
+          <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+            {alternatives.map((alt) => (
+              <Typography component="li" variant="body2" key={alt.bid}>
+                <strong>{colorSuits(alt.bid)}</strong> — {alt.whyNot}.{" "}
+                <Box
+                  component="span"
+                  sx={{ display: "block", color: "text.secondary" }}
+                >
+                  {colorSuits(alt.label)}
+                </Box>
+              </Typography>
+            ))}
+          </Box>
         </Box>
       ) : null}
       {/* Note / caveat */}

@@ -338,9 +338,15 @@ describe("bidding-logic | getOpeningBid", () => {
   });
 
   it("12-14 HCP balanced → 1 of minor or major (rebid NT)", () => {
-    const rec = getRecommendation(mkHand(12, 4, 3, 3, 3), ctx("opening"));
+    const rec = getRecommendation(mkHand(13, 4, 3, 3, 3), ctx("opening"));
     expect(rec.bid).toBe("1♣"); // 3-3 minors → clubs
     expect(rec.category).toContain("12-14");
+  });
+
+  it("12 HCP 4-3-3-3 fails the Rule of 20 → Pass (SAYC: 11-12 open only by the Rule of 20)", () => {
+    expect(getRecommendation(mkHand(12, 4, 3, 3, 3), ctx("opening")).bid).toBe(
+      "Pass",
+    );
   });
 
   it("14 HCP balanced → 1 of minor", () => {
@@ -768,12 +774,12 @@ describe("bidding-logic | responding-suit", () => {
     expect(rec.bid).toBe("1NT");
   });
 
-  it("11-12 TP balanced, no 4-card major → 2NT", () => {
+  it("11-12 balanced, no 4-card major over 1♣ → not 2NT (SAYC: 2NT = 13-15 GF)", () => {
     const rec = getRecommendation(
       mkHand(11, 3, 3, 4, 3),
       ctx("responding-suit", { partnerBid: "1♣" }),
     );
-    expect(rec.bid).toBe("2NT");
+    expect(rec.bid).not.toBe("2NT");
   });
 
   it("11 TP with 4 spades over 1♣ → 1♠ (show major first)", () => {
@@ -2159,9 +2165,10 @@ describe("bidding-logic | rebid-after-suit", () => {
       mkHand(17, 2, 4, 1, 6),
       ctx("rebid-after-suit", { myPreviousBid: "1♣", partnerBid: "2NT" }),
     );
-    expect(rec.bid).toBe("3♥");
-    expect(rec.category).toContain("Heart");
-    expect(rec.reasoning).toContain("4-4");
+    // SAYC: 1m-2NT is 13-15 GF and denies a 4-card major — show the long
+    // clubs (forcing) rather than hunt a 4-4 heart fit partner denied.
+    expect(rec.bid).toBe("3♣");
+    expect(rec.reasoning).toContain("FORCING TO GAME");
   });
 
   it("opener has 4 spades, no hearts — partner bid 2NT → show spades (3♠)", () => {
@@ -2169,8 +2176,8 @@ describe("bidding-logic | rebid-after-suit", () => {
       mkHand(14, 4, 2, 3, 4),
       ctx("rebid-after-suit", { myPreviousBid: "1♣", partnerBid: "2NT" }),
     );
-    expect(rec.bid).toBe("3♠");
-    expect(rec.category).toContain("Spade");
+    // Partner's 2NT denied 4 spades — just bid game.
+    expect(rec.bid).toBe("3NT");
   });
 
   it("no 4-card major but 6-card club suit — partner bid 2NT → rebid 3♣", () => {
@@ -2179,7 +2186,7 @@ describe("bidding-logic | rebid-after-suit", () => {
       ctx("rebid-after-suit", { myPreviousBid: "1♣", partnerBid: "2NT" }),
     );
     expect(rec.bid).toBe("3♣");
-    expect(rec.category).toContain("6-Card");
+    expect(rec.reasoning).toContain("6 clubs");
   });
 
   it("balanced no major no long minor — partner bid 2NT → bid 3NT", () => {
@@ -2502,12 +2509,18 @@ describe("bidding-logic | deriveSituation — respond-to-partner-invitation", ()
 });
 
 describe("bidding-logic | jacoby-2nt-opener", () => {
-  it("16+ TP → slam interest (3 of major)", () => {
+  it("15-17, no shortness → 3NT; 18+ → 3♠ slam interest (SAYC booklet)", () => {
     const rec = getRecommendation(
       mkHand(16, 5, 3, 3, 2),
       ctx("jacoby-2nt-opener", { myPreviousBid: "1♠" }),
     );
-    expect(rec.bid).toContain("3♠");
+    expect(rec.bid).toBe("3NT");
+    expect(
+      getRecommendation(
+        mkHand(18, 5, 3, 3, 2),
+        ctx("jacoby-2nt-opener", { myPreviousBid: "1♠" }),
+      ).bid,
+    ).toBe("3♠");
   });
 
   it("shortness in side suit → show shortness (3 of short suit)", () => {
@@ -2518,12 +2531,12 @@ describe("bidding-logic | jacoby-2nt-opener", () => {
     expect(rec.bid).toContain("3♥"); // shows singleton hearts
   });
 
-  it("14-15 balanced → 3NT", () => {
+  it("14 HCP is a minimum → 4♠ (SAYC: 3NT shows 15-17)", () => {
     const rec = getRecommendation(
       mkHand(14, 5, 3, 3, 2),
       ctx("jacoby-2nt-opener", { myPreviousBid: "1♠" }),
     );
-    expect(rec.bid).toBe("3NT");
+    expect(rec.bid).toBe("4♠");
   });
 
   it("minimum 12-13 pts → sign off 4 of major", () => {
@@ -2569,13 +2582,19 @@ describe("bidding-logic | responding-suit-after-double", () => {
     expect(rec.category).toContain("Jordan");
   });
 
-  it("3+ support, 6-9 pts → pre-emptive raise", () => {
+  it("4-card support, 6-9 pts → pre-emptive jump raise; 3-card → simple raise", () => {
     const rec = getRecommendation(
-      mkHand(8, 3, 3, 4, 3),
+      mkHand(8, 3, 4, 3, 3),
       ctx("responding-suit-after-double", { partnerBid: "1♥" }),
     );
-    expect(rec.bid).toContain("3♥");
+    expect(rec.bid).toBe("3♥");
     expect(rec.category).toContain("Pre-emptive");
+    expect(
+      getRecommendation(
+        mkHand(8, 3, 3, 4, 3),
+        ctx("responding-suit-after-double", { partnerBid: "1♥" }),
+      ).bid,
+    ).toBe("2♥");
   });
 
   it("3+ support, 13+ pts → re-double", () => {
@@ -3769,9 +3788,9 @@ describe("bidding-logic | grand-slam-force", () => {
       mkHand(18, 6, 4, 2, 1),
       ctx("grand-slam-force", { agreedSuit: "♠" }),
     );
-    expect(rec.bid).toBeDefined();
-    expect(rec.note).toBeDefined();
-    expect(rec.note).toContain("Grand Slam Force");
+    // The asker passes partner's answer — it places the contract.
+    expect(rec.bid).toBe("Pass");
+    expect(rec.reasoning).toContain("Grand Slam Force");
   });
 });
 
@@ -4512,9 +4531,9 @@ describe("bidding-logic | deriveSituation", () => {
     expect(s.situation).toBe("responding-suit");
   });
 
-  it("partner opened 4♥ (high-level opening) with LHO interference → responding-suit", () => {
+  it("partner opened 4♥ (a 4-level preempt) with LHO interference → responding-preempt", () => {
     const s = deriveSituation(mkState({ currentRound: { 1: "4♥", 4: "5♣" } }));
-    expect(s.situation).toBe("responding-suit");
+    expect(s.situation).toBe("responding-preempt");
   });
 
   it("only a Double in currentRound (no natural bids) → fallback opening", () => {
@@ -5812,7 +5831,7 @@ describe("bidding-logic | deal J — 1♠ opening, Jacoby 2NT slam exploration",
     expect(rec.category.toLowerCase()).toContain("jacoby");
   });
 
-  it("P1 after Jacoby 2NT, 17 HCP (TP=18), no shortness, no side suit → 3♠ (slam interest)", () => {
+  it("P1 after Jacoby 2NT, 17 HCP, no shortness, no side suit → 3NT (15-17)", () => {
     const state: AuctionState = {
       myPosition: 1,
       completedRounds: [{ 1: "1♠", 2: "Pass", 3: "2NT", 4: "Pass" }],
@@ -5820,9 +5839,8 @@ describe("bidding-logic | deal J — 1♠ opening, Jacoby 2NT slam exploration",
     };
     const auction = deriveSituation(state, "none");
     const rec = getRecommendation(p1Hand, auction);
-    // Jacoby 2NT: 16+ TP and no shortness → bid 3♠ showing slam interest
-    expect(rec.bid).toBe("3♠");
-    expect(rec.category.toLowerCase()).toContain("slam interest");
+    // SAYC booklet: 15-17 with no shortness → 3NT (3♠ shows 18+)
+    expect(rec.bid).toBe("3NT");
   });
 
   it("P3 after 3♠ slam interest with 14 HCP → evaluates (4♠, 4NT, or Pass are valid)", () => {
@@ -7206,12 +7224,13 @@ describe("Bug Fix Regression Tests", () => {
     expect(rec.bid).toBe("Double");
   });
 
-  it("BF-8c: 10 HCP, 6-card spades competing over opponent 1NT → 2♠ (preemptive overcall)", () => {
+  it("BF-8c: 10 HCP, 6-card spades (no 4-card minor) over 1NT → Cappelletti 2♣ one-suiter", () => {
+    // Cappelletti 2♠ promises spades AND a minor; a one-suiter starts with 2♣.
     const rec = getRecommendation(
-      mkHand(10, 6, 2, 3, 2), // 6-card spades, 10 HCP → preemptive 2♠
+      mkHand(10, 6, 2, 3, 2),
       ctx("overcalling", { rhoBid: "1NT" }),
     );
-    expect(rec.bid).toBe("2♠");
+    expect(rec.bid).toBe("2♣");
   });
 
   // Bug: getRebidAfterSuit with partnerResponse=Pass was falling into !partnerSuit block
@@ -7731,15 +7750,14 @@ describe("bidding-logic | jacoby-2nt-opener — hearts major and branches", () =
     expect(rec.category).toContain("Side Suit");
   });
 
-  it("1♠ opener with 16+ TP and no shortness/side suit → 3♠ slam interest", () => {
+  it("1♠ opener with 16+ TP and no shortness/side suit → 3NT (15-17, no shortness)", () => {
     // 16 HCP, 5 spades, balanced 5-4-2-2 → tp=17, no singleton, no 5-card side suit
     const hand = mkHand(16, 5, 4, 2, 2);
     const rec = getRecommendation(
       hand,
       ctx("jacoby-2nt-opener", { myPreviousBid: "1♠" }),
     );
-    expect(rec.bid).toMatch(/^3♠|^4♠/);
-    expect(rec.category).toMatch(/Jacoby.*Slam|Slam.*Interest/i);
+    expect(rec.bid).toBe("3NT");
   });
 
   it("1♠ opener with 14-15 TP unbalanced → 3♠ extra values bid", () => {
@@ -7772,7 +7790,7 @@ describe("bidding-logic | rebid-after-negative-double", () => {
     expect(rec.bid).toBe("4♠");
   });
 
-  it("overcall hearts, 4-card spade fit, 18-19 TP → 3♠ (strong invite)", () => {
+  it("overcall hearts, 4-card spade fit, 18 pts → 2♠ (one jump over the cheapest 1♠ = 16-18)", () => {
     const hand = mkHand(18, 4, 2, 4, 3);
     const rec = getRecommendation(
       hand,
@@ -7781,7 +7799,18 @@ describe("bidding-logic | rebid-after-negative-double", () => {
         rhoBid: "1♥",
       }),
     );
-    expect(rec.bid).toBe("3♠");
+    expect(rec.bid).toBe("2♠");
+  });
+
+  it("overcall hearts, 4-card spade fit, 19+ pts → 4♠ (game)", () => {
+    const rec = getRecommendation(
+      mkHand(19, 4, 2, 4, 3),
+      ctx("rebid-after-negative-double", {
+        myPreviousBid: "1♣",
+        rhoBid: "1♥",
+      }),
+    );
+    expect(rec.bid).toBe("4♠");
   });
 
   it("overcall hearts, 4-card spade fit, 16-17 TP → 2♠ (jump showing medium)", () => {
@@ -7851,8 +7880,8 @@ describe("bidding-logic | rebid-after-negative-double", () => {
     expect(rec.category).toMatch(/3-Card|Support/i);
   });
 
-  it("no fit, unbalanced → rebid own suit after negative double", () => {
-    // 2 spades (no fit), unbalanced (singleton hearts), myPreviousBid="1♦"
+  it("no fit, 5-5 minors → show the second suit (2♣) after negative double", () => {
+    // 2 spades (no fit), singleton heart, 5-5 minors, opened 1♦
     const hand = mkHand(13, 2, 1, 5, 5);
     const rec = getRecommendation(
       hand,
@@ -7861,8 +7890,8 @@ describe("bidding-logic | rebid-after-negative-double", () => {
         rhoBid: "1♥",
       }),
     );
-    expect(rec.bid).toMatch(/♦/);
-    expect(rec.category).toMatch(/Rebid Own Suit/i);
+    expect(rec.bid).toBe("2♣");
+    expect(rec.category).toMatch(/Second Suit/i);
   });
 
   it("overcall both majors (shownSuit=null) → rebid NT or own suit", () => {
@@ -8280,7 +8309,7 @@ describe("bidding-logic | after-own-double 19+ TP with partner suit (lines 5365-
       ctx("after-own-double", { partnerBid: "2♥" }),
     );
     expect(rec.bid).toBe("4♥");
-    expect(rec.category).toContain("Raise to Game After Own Double");
+    expect(rec.category).toContain("Raise Partner's Major");
   });
 
   it("doubled then partner bid 2♦ (diamonds), tp >= 19 → raise (line 5365/5367 false→true branch)", () => {
@@ -8303,22 +8332,22 @@ describe("bidding-logic | after-own-double 19+ TP with partner suit (lines 5365-
 });
 
 describe("bidding-logic | stayman-response weak 4-card major after partner denies (line 5599)", () => {
-  it("Stayman 2♦ (no major), hcp <= 7, 4+ spades → 2♠ (line 5601 true branch)", () => {
+  it("Stayman 2♦ (no major), hcp <= 7, 4+ spades → Pass (escape Stayman)", () => {
     const rec = getRecommendation(
       mkHand(6, 4, 3, 3, 3),
       ctx("stayman-response", { partnerBid: "2♦" }),
     );
-    expect(rec.bid).toBe("2♠");
-    expect(rec.category).toContain("Stayman: Bid Major");
+    expect(rec.bid).toBe("Pass");
+    expect(rec.category).toContain("Garbage");
   });
 
-  it("Stayman 2♦ (no major), hcp <= 7, 4+ hearts only → 2♥ (line 5601 false branch)", () => {
+  it("Stayman 2♦ (no major), hcp <= 7, 4+ hearts only → Pass (escape Stayman)", () => {
     const rec = getRecommendation(
       mkHand(6, 3, 4, 3, 3),
       ctx("stayman-response", { partnerBid: "2♦" }),
     );
-    expect(rec.bid).toBe("2♥");
-    expect(rec.category).toContain("Stayman: Bid Major");
+    expect(rec.bid).toBe("Pass");
+    expect(rec.category).toContain("Garbage");
   });
 });
 
@@ -8464,22 +8493,21 @@ describe("bidding-logic | responding-preempt with 3♠ or 3♦ partner bid (line
     expect(rec.reasoning).toMatch(/diamond/i);
   });
 
-  it("16+ HCP, 5+ spades responding to 3♦ → bids own major (line 2017 branch 215[0])", () => {
+  it("16+ HCP balanced, 5 spades responding to 3♦ → 3NT (not 4♠ on a 5-card suit)", () => {
     const rec = getRecommendation(
       mkHand(16, 5, 3, 2, 3),
       ctx("responding-preempt", { partnerBid: "3♦" }),
     );
-    expect(rec.bid).toBe("4♠");
-    expect(rec.category).toContain("Bid Own Major");
+    // Balanced 16 with only a 5-card major over a MINOR preempt → 3NT.
+    expect(rec.bid).toBe("3NT");
   });
 
-  it("16+ HCP, 5+ hearts (no 5 spades) responding to 3♦ → bids own heart major (line 2017 branch 216[0])", () => {
+  it("16+ HCP balanced, 5 hearts responding to 3♦ → 3NT", () => {
     const rec = getRecommendation(
       mkHand(16, 3, 5, 2, 3),
       ctx("responding-preempt", { partnerBid: "3♦" }),
     );
-    expect(rec.bid).toBe("4♥");
-    expect(rec.category).toContain("Bid Own Major");
+    expect(rec.bid).toBe("3NT");
   });
 });
 
@@ -8839,13 +8867,12 @@ describe("bidding-logic | responding-suit — 11-12 TP various branches", () => 
     expect(rec.category).toContain("New Suit at 1 Level");
   });
 
-  it("11 TP, no 4-card major after partner 1♦ → bid 2NT", () => {
+  it("11 HCP, no 4-card major after partner 1♦ → 1NT (no 11-12 NT response in SAYC)", () => {
     const rec = getRecommendation(
       mkHand(11, 3, 3, 4, 3),
       ctx("responding-suit", { partnerBid: "1♦" }),
     );
-    expect(rec.bid).toBe("2NT");
-    expect(rec.category).toContain("2NT Response");
+    expect(rec.bid).toBe("1NT");
   });
 });
 
@@ -9240,14 +9267,14 @@ describe("bidding-logic | responding-preempt — various branches", () => {
     expect(rec.category).toContain("16+ HCP");
   });
 
-  it("10 HCP, 5 hearts (preempt was 2♦) → bid 2♥ (new suit forcing over preempt)", () => {
+  it("10 HCP, 5 hearts (preempt was 2♦) → no forcing new suit (needs ~14+)", () => {
     // preemptLevel = 2 from partner's 2♦; 5 hearts ≠ diamonds → bid 2♥
     const rec = getRecommendation(
       mkHand(10, 1, 5, 1, 6),
       ctx("responding-preempt", { partnerBid: "2♦" }),
     );
-    expect(rec.bid).toBe("2♥");
-    expect(rec.category).toContain("New Suit over Pre-empt");
+    // A forcing new suit opposite a preempt needs ~14+; a 10-count misfit passes.
+    expect(rec.bid).not.toBe("2♥");
   });
 
   it("support (3+) for preempt + weak hand → raise preempt", () => {
@@ -10324,8 +10351,9 @@ describe("bidding-logic | audit fixes", () => {
 
   it("B2: 1♥–2NT is never recommended as a natural response (2NT is Jacoby)", () => {
     const c = ctx("responding-suit", { partnerBid: "1♥" });
-    // 11-12 balanced, <3 hearts, no 4-card spade → forcing 1NT, not natural 2NT
-    expect(getRecommendation(mkHand(11, 3, 2, 4, 4), c).bid).toBe("1NT");
+    // 11-12 balanced, <3 hearts, no 4-card spade → SAYC 2006: 1NT is only
+    // 6-9 and not forcing, so bid a 2/1 minor (4-4: up the line), not 2NT
+    expect(getRecommendation(mkHand(11, 3, 2, 4, 4), c).bid).toBe("2♣");
     // 13-14 balanced 2-card heart support, no major → not a natural 2NT
     expect(getRecommendation(mkHand(13, 3, 2, 4, 4), c).bid).not.toBe("2NT");
   });
@@ -11437,8 +11465,8 @@ describe("sim audit rounds 15-16 regressions", () => {
       { hcp: 4, spades: 1, hearts: 4, diamonds: 4, clubs: 4 },
       ctx("responding-suit", { partnerBid: "1♦" }),
     );
-    expect(rec.bid).toBe("2♦");
-    expect(rec.category).toContain("Simple Raise");
+    // Under 6 HCP is a pass — shortness points never make a response.
+    expect(rec.bid).toBe("Pass");
   });
 
   it("WJO denied with a side 4-card major → simple overcall instead", () => {
@@ -12641,8 +12669,8 @@ describe("sim audit rounds 35-37 regressions", () => {
         partnerFirstBid: "2NT",
       },
     );
-    expect(rec.bid).toBe("Pass");
-    expect(rec.category).toContain("Decline the 2NT Invite");
+    // SAYC booklet: 1m-2NT is 13-15 GAME FORCING — never pass it.
+    expect(rec.bid).toBe("3NT");
   });
 
   it("opener with a 6-card suit declines the invite by signing off in it", () => {
@@ -13502,7 +13530,9 @@ describe("sim audit round 59 regressions", () => {
         partnerFirstBid: "2♣",
       },
     );
-    expect(rec.bid).toBe("6NT");
+    // 7 HCP + 25-27 = 32-34 HIGH-card points: slam only opposite a maximum —
+    // a quantitative 4NT (length points don't count in notrump).
+    expect(rec.bid).toBe("4NT");
   });
 
   it("a flat bust still passes the 2♣→3NT rebid", () => {
@@ -13589,8 +13619,8 @@ describe("sim audit round 61 regressions", () => {
     expect(rec.category).not.toContain("No Longer Available");
   });
 
-  it("opener passes partner's natural escape after its 1NT was doubled", () => {
-    // seed 246: 1NT-(X)-2♥ is an escape, not a transfer.
+  it("opener completes partner's transfer after its 1NT was doubled (SAYC: conventions stay on)", () => {
+    // SAYC booklet: "If they double, all conventions are on."
     const rec = getRecommendation(
       { hcp: 15, spades: 3, hearts: 3, diamonds: 4, clubs: 3 },
       deriveSituation(
@@ -13602,11 +13632,10 @@ describe("sim audit round 61 regressions", () => {
         "none",
       ),
     );
-    expect(rec.bid).toBe("Pass");
-    expect(rec.category).not.toContain("Transfer");
+    expect(rec.bid).toBe("2♠");
   });
 
-  it("the tooltip reads a post-double suit bid as an escape, not a transfer", () => {
+  it("the tooltip reads 1NT-(X)-2♥ as a transfer (SAYC: conventions stay on)", () => {
     const meaning = getBidMeaning("2♥", "partner", {
       prevHighBid: "1NT",
       bidderPartnerPreviousBid: "1NT",
@@ -13614,8 +13643,8 @@ describe("sim audit round 61 regressions", () => {
       bidderPartnerFirstBid: "1NT",
       oppDoubledJustBefore: true,
     });
-    expect(meaning).toMatch(/ESCAPE/);
-    expect(meaning).not.toMatch(/Transfer to spades/);
+    expect(meaning).not.toMatch(/ESCAPE/);
+    expect(meaning).toMatch(/spades/i);
   });
 
   it("opener's accept of the invitational 2NT rebid names 11-12, not 13-15 GF", () => {
@@ -14028,8 +14057,8 @@ describe("sim audit round 67 regressions", () => {
         partnerBid: "2NT",
       },
     );
-    expect(rec.bid).toBe("Pass");
-    expect(rec.category).toBe("Decline the 2NT Invite (Minimum)");
+    // SAYC booklet: a direct 1m-2NT is 13-15 GAME FORCING.
+    expect(rec.bid).toBe("3NT");
   });
 
   it("a lhoBid of Double alone (without the derived flag) does NOT trigger Jordan — router must key off oppDoubledMyOpeningDirectly, not raw lhoBid/rhoBid", () => {
@@ -14238,10 +14267,8 @@ describe("sim audit round 70 regressions", () => {
 });
 
 describe("sim audit round 71 regressions", () => {
-  it("opener passing partner's 1NT response no longer claims a fixed 6-10 range", () => {
-    // seed 277: partner's 1NT could be the base 6-10 OR the 11-12
-    // forcing variant — the story must not pick one and contradict the
-    // responder's own handler, which may have used either range.
+  it("opener passing partner's 1NT response states the SAYC 6-9 not-forcing range", () => {
+    // SAYC 2006 booklet: 1M-1NT is 6-9 and NOT forcing (no 11-12 variant).
     const rec = getRecommendation(
       { hcp: 12, spades: 2, hearts: 5, diamonds: 3, clubs: 3 },
       ctx("rebid-after-suit", {
@@ -14251,8 +14278,8 @@ describe("sim audit round 71 regressions", () => {
       }),
     );
     expect(rec.bid).toBe("Pass");
-    expect(rec.reasoning).toMatch(/6-12 pts/);
-    expect(rec.reasoning).not.toMatch(/showing 6-10 pts\./);
+    expect(rec.reasoning).toMatch(/6-9/);
+    expect(rec.reasoning).not.toMatch(/6-12/);
   });
 
   it("the negative-double-answer tooltip hedges the minimum claim for a 3-card-support answer", () => {
@@ -14297,5 +14324,232 @@ describe("sim audit round 72 regressions", () => {
     });
     expect(meaning).toMatch(/USUALLY a GAME TRY/);
     expect(meaning).toMatch(/doubled earlier in the auction.*COMPETITIVE/);
+  });
+});
+
+// ─── Dec 2026 SAYC audit (sim seeds 1-2400 + fogged review) ──────────────────
+/** Dealer is seat 1; returns the context for the next seat to call. */
+function ctxAfter(
+  calls: string[],
+  vul: "none" | "we-only" | "they-only" | "both" = "none",
+): AuctionContext {
+  const rounds: Record<number, string>[] = [];
+  calls.forEach((call, i) => {
+    const r = Math.floor(i / 4);
+    rounds[r] ??= {};
+    rounds[r][(i % 4) + 1] = call;
+  });
+  const full = calls.length % 4 === 0;
+  return deriveSituation(
+    {
+      myPosition: ((calls.length % 4) + 1) as 1 | 2 | 3 | 4,
+      completedRounds: full ? rounds : rounds.slice(0, -1),
+      currentRound: full ? {} : rounds[rounds.length - 1],
+    },
+    vul,
+  );
+}
+
+describe("sim audit round 71 regressions", () => {
+  it("opener whose hand is described passes a balancing double instead of re-bidding the same suit (seed 119)", () => {
+    const c = ctxAfter(
+      [
+        "Pass",
+        "1♠",
+        "Pass",
+        "1NT",
+        "Pass",
+        "2♠",
+        "Pass",
+        "Pass",
+        "Double",
+        "Pass",
+      ].slice(0, 9),
+    );
+    const rec = getRecommendation(mkHand(12, 6, 4, 1, 2), c);
+    expect(rec.bid).toBe("Pass");
+    expect(rec.category).toBe(
+      "Pass (Opening + Rebid Already Described This Hand)",
+    );
+    expect(rec.reasoning).toContain("double");
+  });
+
+  it("a passed responder is not treated as a first-round responder after partner's rebid is doubled (seed 36)", () => {
+    const c = ctxAfter(["1♣", "1♠", "Pass", "Pass", "2♣", "Double"]);
+    expect(c.situation).toBe("passed-responder-compete");
+    // 3 clubs opposite partner's 6 = 9-card fit → Law allows 3♣
+    const raise = getRecommendation(mkHand(5, 2, 5, 3, 3), c);
+    expect(raise.bid).toBe("3♣");
+    expect(raise.category).toContain("Law of Total Tricks");
+    // no fit → pass, never Jordan 2NT / a 1-level new suit
+    const pass = getRecommendation(mkHand(5, 3, 5, 4, 1), c);
+    expect(pass.bid).toBe("Pass");
+  });
+
+  it("partner of a balancing doubler penalty-passes a 2-level double with 5 trumps (seed 119)", () => {
+    const c = ctxAfter([
+      "Pass",
+      "1♠",
+      "Pass",
+      "1NT",
+      "Pass",
+      "2♠",
+      "Pass",
+      "Pass",
+      "Double",
+      "Pass",
+    ]);
+    const rec = getRecommendation(
+      { ...mkHand(12, 5, 0, 4, 4), goodSuitQuality: false },
+      c,
+    );
+    expect(rec.bid).toBe("Pass");
+    expect(rec.category).toContain("Penalty Pass");
+  });
+
+  it("takeout doubler answers partner's game-forcing cue-bid instead of passing it (seed 119)", () => {
+    const c = ctxAfter([
+      "Pass",
+      "1♠",
+      "Pass",
+      "1NT",
+      "Pass",
+      "2♠",
+      "Pass",
+      "Pass",
+      "Double",
+      "Pass",
+      "3♠",
+      "Pass",
+    ]);
+    const rec = getRecommendation(
+      { ...mkHand(11, 2, 3, 3, 5), hasStopperInOpponentSuit: true },
+      c,
+    );
+    expect(rec.bid).toBe("3NT");
+    expect(rec.category).toContain("Cue-Bid");
+  });
+
+  it("1-level overcall with opening values is allowed even with a ragged suit (seed 135)", () => {
+    const c = ctxAfter(["Pass", "Pass", "1♦"]);
+    const rec = getRecommendation(
+      { ...mkHand(14, 5, 3, 3, 2), goodSuitQuality: false },
+      c,
+    );
+    expect(rec.bid).toBe("1♠");
+    expect(rec.reasoning).toContain("5+ card suit");
+  });
+
+  it("a weak ragged 1-level overcall is still a pass", () => {
+    const c = ctxAfter(["1♦"], "we-only");
+    const rec = getRecommendation(
+      { ...mkHand(9, 5, 2, 3, 3), goodSuitQuality: false },
+      c,
+    );
+    expect(rec.bid).toBe("Pass");
+  });
+
+  it("opener passes partner's slam (seed 272)", () => {
+    const c = ctxAfter([
+      "1♦",
+      "Pass",
+      "1♠",
+      "Pass",
+      "3♦",
+      "Pass",
+      "6NT",
+      "Pass",
+    ]);
+    const rec = getRecommendation(mkHand(14, 1, 3, 6, 3), c);
+    expect(rec.bid).toBe("Pass");
+    expect(rec.category).toBe("Pass (Partner Placed the Slam)");
+  });
+
+  it("opener with a raised long suit competes per the Law after the opponents' cue-bid (seed 495)", () => {
+    const c = ctxAfter(["1♦", "1♥", "2♦", "3♦"]);
+    const rec = getRecommendation(mkHand(15, 2, 2, 7, 2), c);
+    expect(rec.bid).toBe("4♦");
+  });
+
+  it("2♣ opener's described hand passes over interference instead of 'completing' a phantom transfer (seed 586)", () => {
+    const c = ctxAfter([
+      "Pass",
+      "Pass",
+      "2♣",
+      "Pass",
+      "2♦",
+      "Pass",
+      "2NT",
+      "Pass",
+      "Pass",
+      "3♣",
+    ]);
+    const rec = getRecommendation(mkHand(22, 3, 3, 5, 2), c);
+    expect(rec.bid).toBe("Pass");
+    expect(rec.category).toBe("Pass (Hand Already Described)");
+  });
+
+  it("responder to a strong 2♣ uses a waiting pass over interference (seed 363)", () => {
+    const c = ctxAfter(["2♣", "2♥"]);
+    const weak = getRecommendation(mkHand(3, 2, 2, 5, 4), c);
+    expect(weak.bid).toBe("Pass");
+    expect(weak.category).toContain("Waiting Pass");
+    const positive = getRecommendation(
+      { ...mkHand(9, 5, 2, 3, 3), goodSuitQuality: true },
+      c,
+    );
+    expect(positive.bid).toBe("2♠");
+  });
+
+  it("2NT over a weak two is natural, not Unusual 2NT (seed 556)", () => {
+    const c = ctxAfter(["2♠", "2NT", "3♠"]);
+    expect(c.naturalNTOvercall).toBe(true);
+    expect(getRecommendation(mkHand(5, 1, 4, 3, 5), c).bid).toBe("Pass");
+    const game = getRecommendation(mkHand(9, 1, 4, 3, 5), c);
+    expect(game.bid).toBe("3NT");
+    expect(game.reasoning).toContain("NATURAL");
+  });
+
+  it("partner's 4-level preempt routes to the preempt response (seed 660)", () => {
+    const c = ctxAfter(["Pass", "4♠", "Pass"]);
+    expect(c.situation).toBe("responding-preempt");
+  });
+
+  it("opener never 'shows' the opponents' overcall suit as a new suit (seed 1146)", () => {
+    const c = ctxAfter(["Pass", "Pass", "1♦", "Pass", "1♥", "1♠"]);
+    const rec = getRecommendation(mkHand(14, 4, 2, 4, 3), c);
+    expect(rec.bid).not.toBe("2♠");
+  });
+
+  it("opener completes a blocked transfer only with 4-card support (seed 827)", () => {
+    const c = ctxAfter(["Pass", "Pass", "Pass", "1NT", "Pass", "2♦", "2♠"]);
+    expect(getRecommendation(mkHand(15, 3, 5, 3, 2), c).bid).toBe("3♥");
+    expect(getRecommendation(mkHand(15, 3, 2, 4, 4), c).bid).toBe("Pass");
+  });
+
+  it("responder accepts a transfer super-accept with an invitational hand (seed 1142)", () => {
+    const c = ctxAfter(["Pass", "1NT", "Pass", "2♥", "Pass", "3♠", "Pass"]);
+    expect(getRecommendation(mkHand(9, 5, 3, 1, 4), c).bid).toBe("4♠");
+  });
+
+  it("opener with 17+ shows a lifted new suit at the 2-level (seed 917)", () => {
+    const c = ctxAfter(["1♦", "Pass", "1♥", "2♣"]);
+    expect(getRecommendation(mkHand(17, 4, 1, 5, 3), c).bid).toBe("2♠");
+  });
+
+  it("opener with a long running minor and no shortness jumps to 3NT, not 5m (seed 44)", () => {
+    const c = ctxAfter(["1♣", "Pass", "1♥", "Pass"]);
+    const rec = getRecommendation(
+      { ...mkHand(16, 2, 2, 2, 7), goodSuitQuality: true },
+      c,
+    );
+    expect(rec.bid).toBe("3NT");
+  });
+
+  it("an opponent's Jacoby transfer suit is not treated as their real suit (seed 47)", () => {
+    const c = ctxAfter(["1NT", "Pass", "2♥", "Pass", "2♠", "Pass", "Pass"]);
+    const rec = getRecommendation(mkHand(10, 4, 5, 3, 1), c);
+    expect(rec.reasoning).not.toMatch(/longest suit is the opponent/);
+    expect(rec.reasoning).toMatch(/hearts/);
   });
 });

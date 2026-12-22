@@ -1034,10 +1034,44 @@ export function getResponseToSuit(
   // for a MINOR: a 1♣/1♦ opening may be a 3-card suit (e.g. 4-4-3-2 with
   // 18-19 planning a NT rebid), so raising on a tripleton risks a 3-3 "fit".
   // With only 3-card minor support, fall through to 1NT / a new suit instead.
+  // A minor "fit" with under 6 HCP is still too weak to respond: pass
+  // (short-suit points don't make a 4-count a response).
+  if (!isPartnerMajor && haveFit && hand.hcp < 6 && tp < 6) {
+    return {
+      bid: "Pass",
+      category: "Pass (Too Weak)",
+      reasoning: `With only ${hand.hcp} HCP, pass. A raise of partner's minor needs 6+ real points — shortness alone does not make a response.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: "0-5 pts — too weak to respond.",
+      expectedResponses: [],
+      confidence: "high",
+    };
+  }
+
+  // SAYC preemptive game raise: 5+ trumps, shortness, under 10 HCP.
+  if (
+    isPartnerMajor &&
+    mySupport >= 5 &&
+    hand.hcp >= 4 &&
+    hand.hcp <= 9 &&
+    [hand.spades, hand.hearts, hand.diamonds, hand.clubs].some((n) => n <= 1)
+  ) {
+    return {
+      bid: `4${suitSymbol(partnerSuit)}`,
+      category: "Preemptive Raise to Game (5+ Trumps, Shortness)",
+      reasoning: `With ${mySupport}-card ${partnerSuit} support, a singleton or void and only ${hand.hcp} HCP, jump to 4${suitSymbol(partnerSuit)}. In SAYC this direct game raise is PREEMPTIVE (under 10 HCP) — it takes bidding room from the opponents.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: `5+ ${partnerSuit}, shortness, under 10 HCP — to play.`,
+      expectedResponses: [],
+      confidence: "medium",
+    };
+  }
   if (
     mySupport >= (isPartnerMajor ? 3 : 4) &&
     supportTP >= 6 &&
-    supportTP <= 9
+    supportTP <= 9 &&
+    // A minor raise promises real values: short-suit points alone don't do.
+    (isPartnerMajor || hand.hcp >= 6)
   ) {
     // When partner opened a minor, prefer bidding a 4-card major before
     // raising — but ONLY with a real 6+ point response. Short-suit points
@@ -1090,6 +1124,56 @@ export function getResponseToSuit(
     };
   }
 
+  // ── SAYC (2006 booklet): over 1♥/1♠ the 1NT response is 6-9 and NOT
+  // forcing, so a 10-12 hand without a fit must bid a new suit at the 2-level
+  // (2/1: 10+ HCP, 4+ cards — 5+ for 2♥ over 1♠) and show its values later.
+  // A 1♠ response over 1♥ (4+ spades) still comes first.
+  if (
+    isPartnerMajor &&
+    mySupport < 3 &&
+    hand.hcp >= 10 &&
+    tp <= 12 &&
+    !(partnerBid === "1♥" && hand.spades >= 4)
+  ) {
+    const RANK: Record<string, number> = {
+      clubs: 1,
+      diamonds: 2,
+      hearts: 3,
+      spades: 4,
+    };
+    const candidates = (["clubs", "diamonds", "hearts"] as const)
+      .filter((s) => s !== partnerSuit)
+      .filter((s) => hand[s] >= (s === "hearts" ? 5 : 4))
+      .sort(
+        (a, b) =>
+          hand[b] !== hand[a]
+            ? hand[b] - hand[a]
+            : hand[a] >= 5
+              ? RANK[b] - RANK[a] // 5-5: higher-ranking first
+              : RANK[a] - RANK[b], // 4-4: up the line
+      );
+    const suit = candidates[0];
+    if (suit) {
+      const bid = `2${suitSymbol(suit)}`;
+      return {
+        bid,
+        category: `2-Over-1 New Suit (10-12, No Fit)`,
+        reasoning: `With ${hand.hcp} HCP and no ${partnerSuit} fit you are too strong for 1NT, which in SAYC shows only 6-9 and is NOT forcing. Bid your ${hand[suit]}-card ${suit} suit at the 2-level (2-over-1: 10+ HCP, forcing one round), then show your strength — for example 2NT with a balanced 11-12 — on the next round.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `10+ HCP, ${hand[suit]}+ ${suit}. Forcing one round — I will bid again.`,
+        expectedResponses: [
+          {
+            partnerBid: `2${suitSymbol(partnerSuit)}`,
+            meaning: "Minimum, 6+ card suit or no better rebid",
+          },
+          { partnerBid: "2NT", meaning: "Minimum balanced (12-14)" },
+          { partnerBid: "New suit", meaning: "Second suit — natural" },
+        ],
+        confidence: "high",
+      };
+    }
+  }
+
   // New suit at 1 level (6-10 TP, 4+ card suit)
   if (tp >= 6 && tp <= 10) {
     // SAYC: bid the LONGER major first (e.g. 5 spades + 4 hearts → 1♠ first);
@@ -1127,9 +1211,12 @@ export function getResponseToSuit(
     }
     return {
       bid: "1NT",
-      category: "1NT Response (6-10 TP)",
-      reasoning:
-        "With 6-10 TP and no available 4-card major at the 1-level, bid 1NT. This is semi-forcing (opener may pass with a minimum balanced hand).",
+      category: isPartnerMajor
+        ? "1NT Response (6-9, Not Forcing)"
+        : "1NT Response (6-10 TP)",
+      reasoning: isPartnerMajor
+        ? "With 6-9 HCP, fewer than 3 cards in partner's major and no 4 spades to show at the 1-level, bid 1NT. In SAYC this is NOT forcing — opener passes with a balanced minimum."
+        : "With 6-10 TP and no available 4-card major at the 1-level, bid 1NT. It is not forcing — opener passes with a minimum balanced hand.",
       handAnalysis: analysis,
       whatYourBidTellsPartner:
         "6-10 pts, no fit for partner's suit, no 4-card major available at 1-level.",
@@ -1327,10 +1414,10 @@ export function getResponseToSuit(
         confidence: "high",
       };
     }
-    // Partner opened a MINOR — the natural notrump ladder applies.
-    // 17+ is TOO STRONG for a direct 3NT (opener passes it with a minimum
-    // and slam dies): bid a new suit first and drive.
-    if (tp >= 17) {
+    // Partner opened a MINOR — SAYC booklet ladder: 2NT = 13-15 game
+    // forcing, 3NT = 16-18 balanced. 19+ is too strong for 3NT (opener
+    // would pass with a minimum and slam dies): bid a new suit and drive.
+    if (tp >= 19) {
       const slamSuitResp = (
         ["diamonds", "clubs", "hearts", "spades"] as const
       ).find(
@@ -1340,7 +1427,7 @@ export function getResponseToSuit(
         const slamRespBid = `${["hearts", "spades"].includes(slamSuitResp) ? 1 : 2}${suitSymbol(slamSuitResp)}`;
         return {
           bid: slamRespBid,
-          category: "New Suit First (17+ TP — Too Strong for 3NT)",
+          category: "New Suit First (19+ — Too Strong for 3NT)",
           reasoning: `With ${tp} TP you are too strong for a direct 3NT (partner would pass it with a minimum and a slam could die). Bid your ${slamSuitResp} (${slamRespBid}) — forcing — and drive toward the right game or slam once partner describes their hand.`,
           handAnalysis: analysis,
           whatYourBidTellsPartner:
@@ -1388,13 +1475,13 @@ export function getResponseToSuit(
         };
       }
     }
-    if (tp >= 15 && isBalanced(hand)) {
+    if (hand.hcp >= 16 && isBalanced(hand)) {
       return {
         bid: "3NT",
-        category: "3NT Response (15-16 TP, Game Force)",
-        reasoning: `With ${tp} TP balanced and no 4-card major, bid 3NT directly. This is a game-forcing response — partner opened at the 1-level and combined values are sufficient for game.`,
+        category: "3NT Response (16-18 Balanced)",
+        reasoning: `With ${hand.hcp} HCP balanced and no 4-card major, bid 3NT — in SAYC a 3NT response to a minor shows 16-18 balanced.`,
         handAnalysis: analysis,
-        whatYourBidTellsPartner: "15-16 TP, balanced. Game force — play 3NT.",
+        whatYourBidTellsPartner: "16-18 HCP, balanced, no 4-card major.",
         expectedResponses: [
           { partnerBid: "Pass", meaning: "Accepts 3NT as final contract" },
           { partnerBid: "4♣/4♦", meaning: "Strong minor suit, slam interest" },
@@ -1422,13 +1509,16 @@ export function getResponseToSuit(
     }
     return {
       bid: "2NT",
-      category: "2NT Response (13-14 TP)",
-      reasoning: `With ${tp} TP balanced and no 4-card major to show, bid 2NT as an invitational raise. Partner will bid 3NT with extra values or pass with minimum.`,
+      category: "2NT Response (13-15 Balanced, Game Forcing)",
+      reasoning: `With ${hand.hcp} HCP balanced and no 4-card major to show, bid 2NT. In SAYC a 2NT response to a minor shows 13-15 balanced and is FORCING to game.`,
       handAnalysis: analysis,
-      whatYourBidTellsPartner: "13-14 TP, balanced. Invitational to 3NT.",
+      whatYourBidTellsPartner: "13-15 HCP, balanced. Game forcing.",
       expectedResponses: [
-        { partnerBid: "Pass", meaning: "13-15 TP minimum" },
-        { partnerBid: "3NT", meaning: "16+ TP — game accepted" },
+        { partnerBid: "3NT", meaning: "Minimum balanced — to play" },
+        {
+          partnerBid: "New suit",
+          meaning: "Shape or extras — keep describing",
+        },
       ],
       confidence: "medium",
     };
@@ -1506,12 +1596,11 @@ export function getResponseToSuit(
     if (isPartnerMajor) {
       return {
         bid: "1NT",
-        category: "Forcing 1NT (11-12 TP, no fit)",
+        category: "1NT Response (Under 10 HCP, Length Points Only)",
         reasoning:
-          "With 11-12 TP, no 4-card major to show, and fewer than 3-card support, respond a (semi-)forcing 1NT — a natural 2NT here would be Jacoby. Invite game by bidding 2NT on your next turn.",
+          "Your hand reaches 11-12 only by counting long-suit length, but with under 10 HCP a 2-level new suit is not allowed. Respond 1NT (6-9, not forcing) — a natural 2NT here would be Jacoby.",
         handAnalysis: analysis,
-        whatYourBidTellsPartner:
-          "6-12 pts, no fit, no biddable major — forcing one round; an invite follows.",
+        whatYourBidTellsPartner: "6-9 HCP, no fit for your major. Not forcing.",
         expectedResponses: [
           {
             partnerBid: "2 of a suit",
@@ -1549,26 +1638,47 @@ export function getResponseToSuit(
       }
       return {
         bid: "1NT",
-        category: "Forcing 1NT (11-12 TP, Unbalanced — No Better Bid)",
+        category: "1NT Response (11-12 TP, Unbalanced — No Better Bid)",
         reasoning:
-          "With 11-12 TP, an unbalanced hand, and no biddable suit, respond 1NT (semi-forcing) rather than misdescribe the shape with a natural 2NT. Plan to invite on the next round.",
+          "With 11-12 TP, an unbalanced hand, and no biddable suit, respond 1NT rather than misdescribe the shape with a natural 2NT. Plan to invite on the next round if partner bids again.",
         handAnalysis: analysis,
-        whatYourBidTellsPartner: "6-12 pts, no fit — an invite may follow.",
+        whatYourBidTellsPartner: "No fit, no biddable suit — not forcing.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    // SAYC has no 11-12 notrump response to a minor (2NT = 13-15 GF).
+    // Limit-raise with real support, show a 5-card minor at the 2-level,
+    // otherwise respond 1NT (the top of its range).
+    if (mySupport >= 5 || (mySupport >= 4 && hand.hcp >= 12)) {
+      return {
+        bid: `3${suitSymbol(partnerSuit)}`,
+        category: "Limit Raise of the Minor (11-12)",
+        reasoning: `With ${hand.hcp} HCP and ${mySupport}-card ${partnerSuit} support, jump to 3${suitSymbol(partnerSuit)} — a limit raise. (A 2NT response would show 13-15 and force to game.)`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `10-12 pts, ${mySupport}+ ${partnerSuit}. Invitational.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    if (partnerSuit === "diamonds" && hand.clubs >= 5 && hand.hcp >= 10) {
+      return {
+        bid: "2♣",
+        category: "New Suit at the 2-Level (11-12, 5+ Clubs)",
+        reasoning: `With ${hand.hcp} HCP and 5 clubs, bid 2♣ (10+, forcing one round) and show your strength next round. A 2NT response would show 13-15.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "10+ pts, 5+ clubs. Forcing one round.",
         expectedResponses: [],
         confidence: "medium",
       };
     }
     return {
-      bid: "2NT",
-      category: "2NT Response (11-12 TP)",
-      reasoning:
-        "With 11-12 TP balanced and no 4-card major, bid 2NT as invitational.",
+      bid: "1NT",
+      category: "1NT Response (Top of Range, 11-12)",
+      reasoning: `With ${hand.hcp} HCP balanced and no 4-card major, SAYC has no exact call (2NT shows 13-15 and forces to game). Respond 1NT — the top of its range — and bid again if partner shows extras.`,
       handAnalysis: analysis,
-      whatYourBidTellsPartner: "11-12 TP balanced.",
-      expectedResponses: [
-        { partnerBid: "Pass", meaning: "13-15 TP minimum" },
-        { partnerBid: "3NT", meaning: "16+ TP — game" },
-      ],
+      whatYourBidTellsPartner: "No 4-card major, no fit — a maximum 1NT.",
+      expectedResponses: [],
       confidence: "medium",
     };
   }
@@ -1869,6 +1979,47 @@ export function getResponseToPreempt(
   const bidAbovePartner = (bid: string) =>
     BID_ORDER.indexOf(bid) > partnerFloorIdx;
 
+  const partnerMinorPreempt =
+    partnerSuit === "clubs" || partnerSuit === "diamonds";
+  // Partner's 4-level MINOR preempt: with 15+ raise to the minor game.
+  if (
+    partnerMinorPreempt &&
+    preemptLevel === 4 &&
+    hcp >= 15 &&
+    !interferenceBid
+  ) {
+    const g = `5${suitSymbol(partnerSuit)}`;
+    return {
+      bid: g,
+      category: "Raise the 4-Level Minor Preempt to Game",
+      reasoning: `Partner's 4${suitSymbol(partnerSuit)} shows a long ${partnerSuit} suit (7-8 cards) and a weak hand. With ${hcp} HCP — your aces and kings fill the gaps — raise to ${g}.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: "Enough to make game opposite your preempt.",
+      expectedResponses: [],
+      confidence: "medium",
+    };
+  }
+  // Very strong hand (16+ HCP) opposite a 3-level MINOR preempt without a
+  // 6-card major: 3NT — partner's long minor supplies the tricks.
+  if (
+    hcp >= 16 &&
+    partnerMinorPreempt &&
+    preemptLevel === 3 &&
+    hand.spades < 6 &&
+    hand.hearts < 6 &&
+    bidAbovePartner("3NT") &&
+    !interferenceBid
+  ) {
+    return {
+      bid: "3NT",
+      category: "3NT Over Partner's Minor Preempt (16+)",
+      reasoning: `With ${hcp} HCP opposite partner's 3${suitSymbol(partnerSuit)} preempt, bid 3NT: partner's long ${partnerSuit} should run once you have stoppers in the other suits — 9 tricks are far easier than 11 in 5${suitSymbol(partnerSuit)}.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: "To play — stoppers in the other suits.",
+      expectedResponses: [],
+      confidence: "medium",
+    };
+  }
   // Very strong hand (16+ HCP): game over pre-empt
   if (hcp >= 16) {
     // If we have a long major, bid it (new suit = game-forcing over preempt)
@@ -1916,11 +2067,15 @@ export function getResponseToPreempt(
     }
   }
 
-  // Good hand (10-15 HCP): bid a 5-card major as a new forcing suit
-  if (hcp >= 10) {
+  // Good hand (14-15 HCP): bid a 5-card major as a new FORCING suit. With
+  // less, a misfit opposite a preempt is best left alone.
+  if (hcp >= 14) {
     const longMajor =
       hand.spades >= 5 ? "spades" : hand.hearts >= 5 ? "hearts" : null;
-    if (longMajor && longMajor !== partnerSuit) {
+    // Over interference the cheap forcing new suit is gone (and the
+    // opponents' own suit is never natural) — handled further below.
+    const interfered = !!interferenceBid && isRealBid(interferenceBid);
+    if (longMajor && longMajor !== partnerSuit && !interfered) {
       const bid = `${preemptLevel}${suitSymbol(longMajor)}`;
       if (bidAbovePartner(bid)) {
         return {
@@ -2008,5 +2163,75 @@ export function getResponseToPreempt(
       : "No support or game interest.",
     expectedResponses: [],
     confidence: "high",
+  };
+}
+
+/**
+ * Partner opened a strong 2♣ and the opponent overcalled. Pass is the
+ * "waiting" call (0-7 HCP); with a positive (8+) show a natural 5+ suit at
+ * the cheapest level, notrump with their suit stopped, else double to show
+ * values.
+ */
+export function getResponseToTwoClubInterference(
+  hand: Hand,
+  interference: string,
+): BidRecommendation {
+  const analysis = analyzeHand(hand);
+  const { hcp } = hand;
+  const floorIdx = BID_ORDER.indexOf(interference);
+  const oppSym = interference.endsWith("NT") ? "" : interference.slice(1);
+  const cheapest = (sym: string) =>
+    BID_ORDER.find((b, i) => i > floorIdx && b.endsWith(sym));
+  if (hcp < 8) {
+    return {
+      bid: "Pass",
+      category: "Waiting Pass After Interference (0-7 HCP)",
+      reasoning: `Partner's 2♣ is still game-forcing, but the opponents' ${interference} took away 2♦. With ${hcp} HCP, PASS is your waiting call — it says "no positive response". Partner will describe their hand next and the auction will not die below game.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: "0-7 HCP — no positive response; waiting.",
+      expectedResponses: [],
+      confidence: "high",
+    };
+  }
+  const best = longestSuitInfo(hand);
+  if (best.length >= 5 && suitSymbol(best.name) !== oppSym) {
+    const bid = cheapest(suitSymbol(best.name));
+    if (bid && Number(bid[0]) <= 3) {
+      return {
+        bid,
+        category: "Positive Response Over Interference",
+        reasoning: `With ${hcp} HCP and ${best.length} ${best.name}, make a natural positive response at the cheapest level over their ${interference}: ${bid}. Game-forcing.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `8+ HCP, natural 5+ ${best.name}. Game-forcing.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+  }
+  const nt = cheapest("NT");
+  if (
+    analysis.isBalanced &&
+    hand.hasStopperInOpponentSuit === true &&
+    nt &&
+    Number(nt[0]) <= 3
+  ) {
+    return {
+      bid: nt,
+      category: "Positive Notrump Over Interference",
+      reasoning: `With ${hcp} HCP, a balanced hand and their ${interference} stopped, bid ${nt} — a positive response. Game-forcing.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: `8+ HCP balanced with their suit stopped.`,
+      expectedResponses: [],
+      confidence: "medium",
+    };
+  }
+  return {
+    bid: "Double",
+    category: "Double — Positive Values Over Interference",
+    reasoning: `With ${hcp} HCP but no 5-card suit to show and no notrump bid available, double the opponents' ${interference} to show positive values (8+). Partner may pass for penalty or describe their hand.`,
+    handAnalysis: analysis,
+    whatYourBidTellsPartner: "8+ HCP, no clear suit — values.",
+    expectedResponses: [],
+    confidence: "medium",
   };
 }

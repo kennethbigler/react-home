@@ -21,6 +21,26 @@ export function getStaymanFollowUp(
   const analysis = analyzeHand(hand);
   const { hcp } = hand;
 
+  // ── "Garbage" (escape) Stayman over 1NT: a weak hand (0-7) with short
+  // clubs used 2♣ to find a safer partscore — PASS whatever partner answers.
+  // Any further bid would show invitational values.
+  if (
+    !over2NT &&
+    hcp <= 7 &&
+    !partnerContinuation &&
+    ["2♦", "2♥", "2♠"].includes(partnerReply)
+  ) {
+    return {
+      bid: "Pass",
+      category: "Pass — Escape (Garbage) Stayman",
+      reasoning: `With only ${hcp} HCP your Stayman was an ESCAPE: you planned to pass whatever partner answered, landing in a safer suit partscore than 1NT. Partner's ${partnerReply} is that spot — pass. Any other bid here would show 8+ and invite game.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: "Weak hand — content to play here.",
+      expectedResponses: [],
+      confidence: "high",
+    };
+  }
+
   // ── Partner never ANSWERED Stayman (an overcall intervened and partner
   // passed): systems are dead.  Act on values + stoppers, honestly.
   const validReplies = over2NT
@@ -460,8 +480,33 @@ export function getTransferFollowUp(
     }
   }
 
+  // Game values with a SECOND 5-card suit: show it at the 3-level —
+  // natural and game-forcing — so partner can choose the best game.
+  {
+    const second = (["hearts", "spades", "diamonds", "clubs"] as const).find(
+      (n) => n !== suit && hand[n] >= 5,
+    );
+    if (suitLen === 5 && second && hcp >= 10) {
+      const bid = `3${suitSymbol(second)}`;
+      if (BID_ORDER.indexOf(bid) > BID_ORDER.indexOf(completedSuitBid)) {
+        return {
+          bid,
+          category: `Transfer, Then Show a Second Suit (Game Force)`,
+          reasoning: `With 5 ${suit}, 5 ${second} and ${hcp} HCP you have game values and two suits. Bid ${bid} — natural and FORCING to game — so partner can choose between ${suit}, ${second} and 3NT.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `5 ${suit} + 5 ${second}, game-forcing.`,
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
+    }
+  }
+  // A 6-card major with 8-9 HCP and a singleton/void plays for game.
+  const shortTR = [hand.spades, hand.hearts, hand.diamonds, hand.clubs].some(
+    (n) => n <= 1,
+  );
   // Game with 6+ cards in major
-  if (suitLen >= 6 && hcp >= 10) {
+  if (suitLen >= 6 && (hcp >= 10 || (hcp >= 8 && shortTR))) {
     return {
       bid: `4${suitSymbol(suit)}`,
       category: "Transfer: Game with 6+ Card Major",
@@ -1258,5 +1303,24 @@ export function getGrandSlamForceResponse(
     expectedResponses: [],
     confidence: "medium",
     note: "Grand Slam Force (5NT jump without prior 4NT) asks specifically for 2 of 3 top trump honors (A, K, Q). This is different from Blackwood.",
+  };
+}
+
+/**
+ * Answer partner's Gerber 5♣ king ask (SAYC steps): 5♦ = 0 or 4 kings,
+ * 5♥ = 1, 5♠ = 2, 5NT = 3.
+ */
+export function getGerberKingsResponse(hand: Hand): BidRecommendation {
+  const analysis = analyzeHand(hand);
+  const kings = hand.kings ?? 0;
+  const bid = ["5♦", "5♥", "5♠", "5NT", "5♦"][Math.min(kings, 4)];
+  return {
+    bid,
+    category: `Gerber King Response (${kings} King${kings === 1 ? "" : "s"})`,
+    reasoning: `Partner's 5♣ continues Gerber, asking for KINGS. Answer in steps: 5♦ = 0 or 4, 5♥ = 1, 5♠ = 2, 5NT = 3. With ${kings} king${kings === 1 ? "" : "s"}, bid ${bid}. Partner, the captain, places the contract.`,
+    handAnalysis: analysis,
+    whatYourBidTellsPartner: `${kings === 0 || kings === 4 ? "0 or 4" : kings} king${kings === 1 ? "" : "s"}.`,
+    expectedResponses: [],
+    confidence: "high",
   };
 }

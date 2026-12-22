@@ -121,12 +121,19 @@ export function getBidMeaning(
       : `${bid} from opponent: naming their real suit over their partner's Cappelletti relay (2♦) — their earlier 2♣ was a concealed one-suiter. Says nothing about extra strength.`;
   }
 
-  // ── Escapes after a DOUBLE of partner's NT: systems are OFF ────────────────
+  // ── Escapes after a DOUBLE of partner's NT. SAYC booklet: over a doubled
+  // 1NT/2NT OPENING "all conventions are on" (Stayman and transfers still
+  // apply), so only other suit bids — or doubled NT overcalls — are escapes.
+  const conventionsStayOn =
+    auctionOpeningBid === prevHighBid &&
+    ((prevHighBid === "1NT" && /^2[♣♦♥]$/.test(bid)) ||
+      (prevHighBid === "2NT" && /^3[♣♦♥]$/.test(bid)));
   if (
     oppDoubledJustBefore &&
     prevHighBid?.endsWith("NT") &&
     bidderPartnerPreviousBid === prevHighBid &&
-    /^[23][♠♥♦♣]$/.test(bid)
+    /^[23][♠♥♦♣]$/.test(bid) &&
+    !conventionsStayOn
   ) {
     const escSuitName = bid.includes("♠")
       ? "spades"
@@ -136,7 +143,7 @@ export function getBidMeaning(
           ? "diamonds"
           : "clubs";
     return isPartner
-      ? `${bid} after the opponents' DOUBLE of your ${prevHighBid}: a natural ESCAPE — Stayman and transfers are OFF once the NT bid is doubled. It shows a weak hand with a 5+ card ${escSuitName} suit, removing the double. Normally pass.`
+      ? `${bid} after the opponents' DOUBLE of your ${prevHighBid}: a natural ESCAPE (the conventional calls stay on, so this bid is natural). It shows a weak hand with a 5+ card ${escSuitName} suit, removing the double. Normally pass.`
       : `${bid} from opponent after the double of their partner's ${prevHighBid}: a natural escape (systems off) — weak with 5+ ${escSuitName}.`;
   }
 
@@ -663,9 +670,11 @@ export function getBidMeaning(
           ? "1NT ADVANCE of your overcall: natural — about 8-12 pts, balanced, with a stopper in the opener's suit. (Stronger than the 6-10 response to an opening.)"
           : "1NT from opponent advancing their partner's overcall: about 8-12 pts with a stopper.";
       }
+      const overMajor = /^1[♥♠]$/.test(bidderPartnerPreviousBid ?? "");
+      const range = overMajor ? "6-9" : "6-10";
       return isPartner
-        ? "1NT RESPONSE to partner's suit opening: 6-10 pts, no fit and no 4-card major to show at the 1-level. Not the 15-17 opening."
-        : "1NT response from opponent: 6-10 pts, balanced-ish, no fit for their partner's suit.";
+        ? `1NT RESPONSE to your ${bidderPartnerPreviousBid} opening: ${range} pts, no fit and no 4-card major to show at the 1-level. NOT forcing — pass with a balanced minimum.`
+        : `1NT response from opponent: ${range} pts, balanced-ish, no fit for their partner's suit. Not forcing.`;
     }
     if (bid === "2NT" || bid === "3NT") {
       const partnerOpenedIt2 =

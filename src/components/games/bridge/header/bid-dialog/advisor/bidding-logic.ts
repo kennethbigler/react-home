@@ -37,6 +37,11 @@ export { getValidBidsAfter } from "./bidding/bid-order";
 export { getRelatives } from "./bidding/positions";
 export { getRecommendation } from "./bidding/router";
 export { getBidMeaning } from "./bidding/bid-meaning";
+export { getAlternatives, type AlternativeBid } from "./bidding/alternatives";
+export {
+  describeKnowledge,
+  inferAuctionKnowledge,
+} from "./bidding/auction-knowledge";
 export {
   deriveSituation,
   getFinalContractDeclarerSeat,
