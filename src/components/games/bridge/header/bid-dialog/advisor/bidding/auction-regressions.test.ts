@@ -31,6 +31,18 @@ const recFor = (hand: string, history: string) => {
   return getRecommendation(h, context);
 };
 
+const bidVul = (hand: string, history: string, vul: string) => {
+  const { hand: h, context } = caseToInputs({
+    id: "",
+    group: "",
+    hand,
+    expected: "P",
+    history,
+    vul,
+  });
+  return getRecommendation(h, context).bid;
+};
+
 describe("bidding | CodeRabbit round 4", () => {
   it("answers the Grand Slam Force from the trump honors, not suit quality", () => {
     // QJT32: a good suit, but only one of the top three honors
@@ -293,6 +305,456 @@ describe("bidding | saycbridge oracle round 2 (seeds 110001-110500)", () => {
     ],
   ])("%s", (_name, hand, history, expected) => {
     expect(bid(hand, history)).toBe(expected);
+  });
+});
+
+describe("bidding | saycbridge oracle round 2, remaining fixes", () => {
+  it.each([
+    [
+      "oracle #22: Compete to the 4-Level With a Long Suit",
+      "Q2.Q9.7.A9876542",
+      "1D 1S 2H 2S 3H",
+      "4♠",
+    ],
+    [
+      "oracle #23: Compete to the 4-Level With a Long Suit",
+      "Q2.Q9.7.A9876542",
+      "1D 1S 2H 2S 3H 3S 4H P P",
+      "4♠",
+    ],
+    [
+      "oracle #25: 10 HCP, 3-card minor over their double: redouble",
+      "Q85.J85.A654.K43",
+      "P 1D X",
+      "Redouble",
+    ],
+    [
+      "oracle #37: Show the 5-Card Major Over the 2NT Rebid",
+      "K9854..A83.QT543",
+      "P 1D P 1S P 2N P",
+      "3♠",
+    ],
+    [
+      "oracle #45: Bid Game After Partner's Super-Accept",
+      "9832.QJT3.AK872.",
+      "P P 1N P 2D X 3H P",
+      "4♥",
+    ],
+    [
+      "oracle #55: Positive Response (Balanced) to 2♣",
+      "QT763.QT52.K4.AQ",
+      "P 2C P",
+      "2NT",
+    ],
+    [
+      "oracle #63: Game in Partner's Rebid Major",
+      "A.KQ42.KQJ852.76",
+      "P 1H P 1S P 2D P 3C P 3H P 3S P",
+      "4♠",
+    ],
+    [
+      "oracle #69: Balancing 3-Level Overcall (15 HCP, 5-Card Diamonds)",
+      "AJT6.QT973.K2.AJ",
+      "1S P 2S P P",
+      "3♦",
+    ],
+    [
+      "oracle #77: Reopening Double (Short in Their Suit)",
+      "A85.KQJ5.4.JT975",
+      "P 1S 2H P P",
+      "Double",
+    ],
+    [
+      "oracle #115: Pass Opener's Decline (3 of Your Major)",
+      "K72.K974.Q9864.4",
+      "1N P 2D P 2H P 2N P 3H P",
+      "Pass",
+    ],
+    ["oracle #137: Competitive Raise", "J862.J6.KJ82.K75", "P P 1C 1H", "2♣"],
+    [
+      "oracle #172: Show Second Suit Over Interference (2♥)",
+      "Q632..AJT7.AJ983",
+      "1S P 1N 2D",
+      "2♥",
+    ],
+    [
+      "oracle #182: New Suit Before Raising the Minor",
+      "6542.AQ874.82.98",
+      "P 1C P",
+      "1♦",
+    ],
+    [
+      "oracle #186: Pass Partner's Diamond Sign-Off",
+      "AT4.75.AK96.A843",
+      "P P 1N P 2S P 3C P 3D P",
+      "Pass",
+    ],
+    [
+      "oracle #219: Decline the Invite After Your Double Answer (Minimum)",
+      "KJ.A762.J97.AT84",
+      "1D 1H X P 1S P 2S P",
+      "Pass",
+    ],
+    [
+      "oracle #242: Quantitative 4NT (Slam Only If Partner Is Maximum)",
+      "A9432.T.Q832.K84",
+      "P 2C P 3C P 3N P",
+      "4NT",
+    ],
+    [
+      "oracle #255: Accept the Doubler's 2NT Invitation",
+      "654.QJ64.AQ9.J43",
+      "P 1H X P 1N P 2N P",
+      "3NT",
+    ],
+    [
+      "oracle #274: Raise Partner's 2-Over-1 Over Their Bid",
+      "2.Q75.AKJ98.AQ54",
+      "1H P 2D 3C",
+      "3♦",
+    ],
+    [
+      "oracle #283: Reopening Double (Short in Their Suit)",
+      "KQ653.A83.9.K832",
+      "1C 2H P P",
+      "Double",
+    ],
+    [
+      "oracle #284: Show the 4-Card Major Over the Double",
+      "T32.AQ.9865.T985",
+      "P P 1C X",
+      "1♥",
+    ],
+    [
+      "oracle #332: Rebid Your Suit to Show Extras",
+      "AQ852.9.KQJ85.AJ",
+      "P P 1H 2D X P 3C 3D P P",
+      "3♥",
+    ],
+    [
+      "oracle #344: Balancing 3-Level Overcall (14 HCP, 5-Card Diamonds)",
+      "K754.K9543.AJT.K",
+      "1H P 2H P P",
+      "3♦",
+    ],
+    [
+      "oracle #369: Balancing Double Over Their Fit",
+      "J9862.4.Q852.KQ4",
+      "1D P 2D P P",
+      "Double",
+    ],
+    [
+      "oracle #383: Pass (Hand Already Described)",
+      "AQ7.AQ.T73.AKT98",
+      "1D X P 1H 2D 2N P 3N P",
+      "Pass",
+    ],
+    ["oracle #408: Competitive Raise", "JT96.QJ9632.QT.6", "P P 1C 1S", "2♣"],
+    [
+      "oracle #424: Double of Their Michaels Cuebid (10+ HCP)",
+      "J76.K653.Q63.A96",
+      "P 1C 2C",
+      "Double",
+    ],
+    [
+      "oracle #430: Quantitative 4NT After a Positive Response",
+      "K3.AK8632.A.AKQ3",
+      "2C P 2N P 3D P 3N P",
+      "4NT",
+    ],
+    [
+      "oracle #437: Negative Double (Sputnik)",
+      "T43.AQJ84.AJ98.3",
+      "P 1D 2S",
+      "Double",
+    ],
+    [
+      "oracle #438: 19 balanced, their suits stopped: 2NT",
+      "A5.AQT4.AK54.Q72",
+      "P 1D 1H P 1S",
+      "2NT",
+    ],
+    [
+      "oracle #440: Show Your Second 5-Card Suit After Partner's Double",
+      "K5.9.AK953.AT764",
+      "1S X XX 2D",
+      "2♥",
+    ],
+    [
+      "oracle #446: Game in Partner's Major (No Stopper for 3NT)",
+      "6.AQ98762.QT.AKT",
+      "P 1H 3C 3D P 3H P",
+      "4♥",
+    ],
+  ])("%s", (_name, hand, history, expected) => {
+    expect(bid(hand, history)).toBe(expected);
+  });
+});
+
+describe("bidding | saycbridge oracle round 3 (seeds 140001-140500)", () => {
+  it.each([
+    [
+      "oracle round 3 #36: Show the Unbid 4-Card Major First",
+      "AJ.AQJ8.A43.7543",
+      "1C P 1D P 1H P",
+      "E-W",
+      "1♠",
+    ],
+    [
+      "oracle round 3 #52: Invitational Jump Rebid (6-Card Suit, 10-12)",
+      "AQ.85.QJ98732.82",
+      "P 1D P 1H P 1S P",
+      "Both",
+      "3♥",
+    ],
+    [
+      "oracle round 3 #58: Rebid Your Six-Card Suit (Not Forcing Auction)",
+      "92.AJT2.2.KQT874",
+      "P 1S 1N 2H P",
+      "None",
+      "2♠",
+    ],
+    [
+      "oracle round 3 #65: 2-Over-1 in Your Longest Suit",
+      "K8.K72.QJT98652.",
+      "P 1S P",
+      "E-W",
+      "2♥",
+    ],
+    [
+      "oracle round 3 #77: Pass (Minimum Response, Contract Playable)",
+      "T83.Q8742.AT7.J2",
+      "1S X 2D P 2H P",
+      "Both",
+      "Pass",
+    ],
+    [
+      "oracle round 3 #104: Rebid Your Long Minor (Below 3NT)",
+      "AKT965.K754.K4.Q",
+      "1C 2D 2S P",
+      "Both",
+      "3♣",
+    ],
+    [
+      "oracle round 3 #144: Pass Partner's 3NT",
+      "AQ62.JT876.AT.AQ",
+      "P P P 1D P 1S P 2C P 2D P 3D P 3N P",
+      "None",
+      "Pass",
+    ],
+    [
+      "oracle round 3 #152: 2-Over-1 in Your Longest Suit",
+      "5.AK7653.QT963.J",
+      "1S P",
+      "Both",
+      "2♦",
+    ],
+    [
+      "oracle round 3 #159: Transfer over 2NT: 3NT (Partner Chooses)",
+      "T93.T8.QJ872.K92",
+      "P 2C P 2D P 2N P 3D P 3H P",
+      "Both",
+      "3NT",
+    ],
+    [
+      "oracle round 3 #182: Rebid Your Long Suit",
+      "J76.93.KQ98763.A",
+      "P 1D P 1H P 3C P",
+      "E-W",
+      "3♥",
+    ],
+    [
+      "oracle round 3 #190: Pass (Too Weak for Negative Double)",
+      "97653.Q652.7.T84",
+      "P 1C 1H",
+      "E-W",
+      "Pass",
+    ],
+    [
+      "oracle round 3 #197: Place the Game After the Feature",
+      "AQ74.96.AJ7.KT94",
+      "2D P 2N P 3C P",
+      "None",
+      "3NT",
+    ],
+    [
+      "oracle round 3 #201: New Suit Before Raising the Minor",
+      "T762.J854.Q8.A85",
+      "P 1C P",
+      "None",
+      "1♦",
+    ],
+    [
+      "oracle round 3 #206: Rebid Your Long Minor (Below 3NT)",
+      "AQJ732.QJ.J2.K74",
+      "P 1C 1S 2H P",
+      "E-W",
+      "3♣",
+    ],
+    [
+      "oracle round 3 #219: Pass Partner's 3NT",
+      "8.KQT3.AJ65.AQJ2",
+      "P P P 1D P 2C P 2D P 2N P 3H P 3N P",
+      "None",
+      "Pass",
+    ],
+    [
+      "oracle round 3 #226: Free Bid in Your Long Suit (10+)",
+      "JT75432.KJ8.7.KQ",
+      "P 1H 2D",
+      "E-W",
+      "3♣",
+    ],
+    [
+      "oracle round 3 #233: Accept Jordan 2NT (16+ TP)",
+      "6.Q98.AK7.KJ9754",
+      "P P 1S X 2N P",
+      "E-W",
+      "4♠",
+    ],
+    [
+      "oracle round 3 #242: Raise Partner's Major Over the Overcall",
+      "9.AQ863.AT9.JT96",
+      "P 1S 2S",
+      "N-S",
+      "3♠",
+    ],
+    [
+      "oracle round 3 #247: Show the Unbid 4-Card Major First",
+      "JT.KQJ9.J75.KQT5",
+      "P 1C P 1D P 1H P",
+      "N-S",
+      "1♠",
+    ],
+    [
+      "oracle round 3 #319: Pass the Passed Hand's New Suit",
+      "Q82.832.AJ.KJ964",
+      "P P P 1S P 2C P",
+      "None",
+      "Pass",
+    ],
+    [
+      "oracle round 3 #322: Raise Partner's Suit (4-Card Fit)",
+      "K6.Q5.QT73.A7642",
+      "1C 1S 2C 2H 3C",
+      "N-S",
+      "3♥",
+    ],
+    [
+      "oracle round 3 #325: Response Matched to the Point Range",
+      "KT83.AQ82.J95.KT",
+      "P 1S P",
+      "N-S",
+      "2♣",
+    ],
+    [
+      "oracle round 3 #326: Correct 3NT to Your Long Major",
+      "6.KJ9.87.AQ97532",
+      "P 1S P 3N P",
+      "N-S",
+      "4♠",
+    ],
+    [
+      "oracle round 3 #327: Raise Partner's 2♥ (5-Card Suit) With 3-Card Support",
+      "9.J87.A73.AKQ543",
+      "P 1S P 2H P",
+      "Both",
+      "4♥",
+    ],
+    [
+      "oracle round 3 #341: Answer Opener's Forcing New Suit",
+      "Q65.9.AK643.JT74",
+      "1D 1S 2H P 3C P",
+      "Both",
+      "3NT",
+    ],
+    [
+      "oracle round 3 #346: Pass the Passed Hand's New Suit",
+      "Q53.KJ9.T4.AJT62",
+      "P P P 1S P 2C P",
+      "E-W",
+      "Pass",
+    ],
+    [
+      "oracle round 3 #354: Pass (Too Weak for Negative Double)",
+      "JT85.7.T864.T963",
+      "1S 2D",
+      "Both",
+      "Pass",
+    ],
+    [
+      "oracle round 3 #360: Game Values After Their Interference",
+      "K963.J.AJT83.K72",
+      "1N P 2D 2S P P",
+      "Both",
+      "3NT",
+    ],
+    [
+      "oracle round 3 #364: Simple Raise After Opponent's Double (4-card support)",
+      "T754.J975.Q74.Q6",
+      "P P 1D X",
+      "Both",
+      "2♦",
+    ],
+    [
+      "oracle round 3 #372: Response Matched to the Point Range",
+      "K75.AJT87.T2.A84",
+      "1D P",
+      "Both",
+      "3♦",
+    ],
+    [
+      "oracle round 3 #391: Response Matched to the Point Range",
+      "K842.T9762.J.KT3",
+      "1C P",
+      "E-W",
+      "1♦",
+    ],
+    ["oracle round 3 #399: Opening 1♠", "J8.KJ6.AQ.AKQT82", "", "None", "1♠"],
+    [
+      "oracle round 3 #408: Place the Game After the Feature",
+      "AT.KJ74.K953.KT9",
+      "P 2S P 2N P 3D P",
+      "E-W",
+      "4♠",
+    ],
+    [
+      "oracle round 3 #416: Raise Partner's Major Over the Overcall",
+      "86.KQJT8542.876.",
+      "1H 2H",
+      "None",
+      "3♥",
+    ],
+    [
+      "oracle round 3 #421: Reopening Double (Extras, Short in Their Suit)",
+      "Q.KT762.AKT6.AK9",
+      "P 1D 2C P 3C",
+      "Both",
+      "Double",
+    ],
+    [
+      "oracle round 3 #436: Bid the Majors Up the Line (1♥)",
+      "AK852..AK72.QT82",
+      "1C P 1D P",
+      "None",
+      "1♥",
+    ],
+    [
+      "oracle round 3 #437: Rebid Your Long Suit",
+      "J7.AQT8752.83.75",
+      "1C P 1D P 1S P",
+      "None",
+      "2♦",
+    ],
+    [
+      "oracle round 3 #445: Correct to the Major With Six",
+      "J2.KQ7.63.KQJ764",
+      "P 1N P 3S P 3N P",
+      "N-S",
+      "4♠",
+    ],
+  ])("%s", (_name, hand, history, vul, expected) => {
+    expect(bidVul(hand, history, vul)).toBe(expected);
   });
 });
 

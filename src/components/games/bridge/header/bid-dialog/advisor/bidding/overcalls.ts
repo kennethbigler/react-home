@@ -1804,7 +1804,7 @@ export function getOvercall(
 // ─── Negative Double ─────────────────────────────────────────────────────────
 
 function negativeDoubleFitRaise(
-  _hand: Hand,
+  hand: Hand,
   analysis: ReturnType<typeof analyzeHand>,
   openerBid: string,
   overcall: string,
@@ -1825,6 +1825,17 @@ function negativeDoubleFitRaise(
   ) {
     return null;
   }
+  const minorFit = !(
+    partnerSuitNameND === "hearts" || partnerSuitNameND === "spades"
+  );
+  // With a minor fit, an unbid 4-card major comes first (negative double).
+  const unbidMajor4 = (["hearts", "spades"] as const).some(
+    (n) =>
+      hand[n] >= 4 &&
+      !openerBid.endsWith(suitSymbol(n)) &&
+      !overcall.endsWith(suitSymbol(n)),
+  );
+  if (minorFit && unbidMajor4) return null;
 
   const overcallIdxR = BID_ORDER.indexOf(overcall);
   const sym = suitSymbol(partnerSuitNameND);
@@ -1856,7 +1867,13 @@ function negativeDoubleFitRaise(
       confidence: "high",
     };
   }
-  if (pointTotal >= 10 && minRaise && parseInt(minRaise[0]) <= 3) {
+  // (a minor raise counts real HCP: shortness doesn't make 10)
+  if (
+    pointTotal >= 10 &&
+    (!minorFit || hand.hcp >= 10) &&
+    minRaise &&
+    parseInt(minRaise[0]) <= 3
+  ) {
     const cueBidND = BID_ORDER.find(
       (b, i) =>
         i > BID_ORDER.indexOf(overcall) && b.endsWith(overcall.slice(1)),
@@ -1879,18 +1896,20 @@ function negativeDoubleFitRaise(
       };
     }
   }
+  // (minor raises count real HCP for limit values)
+  const limitVals = pointTotal >= 10 && (!minorFit || hand.hcp >= 10);
   if (minRaise && parseInt(minRaise[0]) <= 3) {
     return {
       bid: minRaise,
       category:
-        pointTotal >= 13
+        limitVals && pointTotal >= 13
           ? "Raise (Game-Going Hand — Will Bid Again)"
-          : pointTotal >= 10
+          : limitVals
             ? "Raise (Limit Values, Cue Unavailable)"
             : "Competitive Raise",
-      reasoning: `Partner opened ${openerBid} and you hold ${partnerFitND}-card support — raising describes this hand better than a negative double. ${pointTotal >= 13 ? `With ${pointTotal} TP the hand is game-going: the preempt removed the forcing cuebid, so raise now and bid again over partner's sign-off.` : pointTotal >= 10 ? `With ${pointTotal} TP, make a limit raise.` : "With under 10 points, raise once competitively."}`,
+      reasoning: `Partner opened ${openerBid} and you hold ${partnerFitND}-card support — raising describes this hand better than a negative double. ${limitVals && pointTotal >= 13 ? `With ${pointTotal} TP the hand is game-going: the preempt removed the forcing cuebid, so raise now and bid again over partner's sign-off.` : limitVals ? `With ${pointTotal} TP, make a limit raise.` : "With under 10 points, raise once competitively."}`,
       handAnalysis: analysis,
-      whatYourBidTellsPartner: `${partnerFitND}-card ${partnerSuitNameND} support, ${pointTotal >= 13 ? "13+ pts — I will bid again over a sign-off" : pointTotal >= 10 ? "10-12 pts (limit raise)" : "6-9 pts (competitive)"}.`,
+      whatYourBidTellsPartner: `${partnerFitND}-card ${partnerSuitNameND} support, ${limitVals && pointTotal >= 13 ? "13+ pts — I will bid again over a sign-off" : limitVals ? "10-12 pts (limit raise)" : "6-9 pts (competitive)"}.`,
       expectedResponses: [
         { partnerBid: "Pass", meaning: "Minimum opener" },
         { partnerBid: "Game", meaning: "Extra values" },
@@ -1951,7 +1970,12 @@ export function getNegativeDouble(
       const bid = `${target}${suitSymbol(openSuitNameND)}`;
       return BID_ORDER.indexOf(bid) > oIdx ? bid : undefined;
     })();
-    if (fitLenND >= (openIsMajorND ? 4 : 5) && shortestND <= 1 && jumpRaiseND) {
+    if (
+      fitLenND >= (openIsMajorND ? 4 : 5) &&
+      shortestND <= 1 &&
+      jumpRaiseND &&
+      hcp >= 4 // a raise needs some values
+    ) {
       return {
         bid: jumpRaiseND,
         category:
@@ -2076,6 +2100,17 @@ export function getNegativeDouble(
   // makes no sense (the "overcall" shows two other suits).  Defend naturally.
   const openerSuitChar = openerBid.slice(1);
   if (!overcall.endsWith("NT") && overcall.slice(1) === openerSuitChar) {
+    // 10+ HCP: double shows the values (ready to penalize their landing spot)
+    if (hcp >= 10)
+      return {
+        bid: "Double",
+        category: "Double of Their Michaels Cuebid (10+ HCP)",
+        reasoning: `RHO's ${overcall} is Michaels (a two-suiter). With ${hcp} HCP double: it shows values and lets your side double their landing spot.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "10+ HCP — our hand.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
     return {
       bid: "Pass",
       category: "Pass Over Opponent's Cuebid (Michaels)",

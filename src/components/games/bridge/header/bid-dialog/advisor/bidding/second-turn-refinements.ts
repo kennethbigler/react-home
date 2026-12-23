@@ -203,24 +203,37 @@ export function refineResponderRebid(
       .filter((b): b is string => isRealBid(b) && /[♣♦♥♠]$/.test(b))
       .map((b) => b[1])
       .find((sym) => sym !== pFirst[1] && sym !== myFirst[1]);
+    const cue = oppSym ? above(oppSym) : undefined;
+    // (a stopper ask above 3NT makes no sense: settle for partner's major)
+    const cueOk = !!cue && BID_ORDER.indexOf(cue) < BID_ORDER.indexOf("3NT");
+    const pMajorNow =
+      pSuit && (pSuit === "hearts" || pSuit === "spades") && hand[pSuit] >= 2
+        ? `4${suitSymbol(pSuit)}`
+        : undefined;
     const bid = longMajor
       ? `4${suitSymbol(longMajor)}`
-      : oppSym
-        ? above(oppSym)
-        : undefined;
+      : cueOk
+        ? cue
+        : pMajorNow;
     if (bid && BID_ORDER.indexOf(bid) > floor)
       return rec(
         hand,
         bid,
         longMajor
           ? "Bid Your Major Game (No Stopper for 3NT)"
-          : "Cue-Bid Their Suit: Asking for a Stopper",
+          : bid === cue
+            ? "Cue-Bid Their Suit: Asking for a Stopper"
+            : "Game in Partner's Major (No Stopper for 3NT)",
         longMajor
           ? `Game values, but no stopper in the opponents' suit for 3NT. With ${hand[longMajor]} ${longMajor}, bid game in it: ${bid}.`
-          : `Game values, but no stopper in the opponents' suit for 3NT. Cue-bid their suit (${bid}) — forcing — asking partner to bid 3NT with a stopper.`,
+          : bid === cue
+            ? `Game values, but no stopper in the opponents' suit for 3NT. Cue-bid their suit (${bid}) — forcing — asking partner to bid 3NT with a stopper.`
+            : `Game values, but no stopper in their suit and no room to ask for one below 3NT. Partner rebid ${pBid}: play game there, ${bid}.`,
         longMajor
           ? `${hand[longMajor]}+ ${longMajor} — game.`
-          : "Game-forcing — do you have a stopper?",
+          : bid === cue
+            ? "Game-forcing — do you have a stopper?"
+            : "Game in your major.",
       );
   }
 
@@ -551,6 +564,9 @@ export function refineAdvancerRebid(
   const pFirstSuit = suitFromBid(pFirst);
   if (
     myPrev === "2NT" &&
+    // (only over partner's weak jump overcall — not a 1-level answer to my
+    // takeout double, whose 3NT places the game)
+    /^2[♥♠]$/.test(pFirst) &&
     pFirstSuit &&
     (pFirstSuit === "hearts" || pFirstSuit === "spades") &&
     hand[pFirstSuit] >= 2 &&

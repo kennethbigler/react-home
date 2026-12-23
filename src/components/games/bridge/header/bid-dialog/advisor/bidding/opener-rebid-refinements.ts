@@ -274,7 +274,10 @@ export function refineOpenerRebid(
     const shortOR = [hand.spades, hand.diamonds, hand.clubs].some(
       (n) => n <= 1,
     );
-    const bid = hcp >= 15 || (hand.hearts >= 4 && shortOR) ? "4♥" : "3♥";
+    const bid =
+      hcp >= 15 || calcTPWithFit(hand) >= 16 || (hand.hearts >= 4 && shortOR)
+        ? "4♥"
+        : "3♥";
     return rec(
       hand,
       bid,
