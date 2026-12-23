@@ -500,7 +500,9 @@ export function negativeDoubleInContext(
     fourMajor &&
     oneLevelMajor?.[0] === "1" &&
     unbidMajors.length === 2 &&
-    hand[unbidMajors.find((m) => m !== fourMajor)!] < 4
+    hand[unbidMajors.find((m) => m !== fourMajor)!] < 4 &&
+    // a 1-level response still needs response values (6+, or 5 with 5)
+    (hand.hcp >= 6 || (hand.hcp === 5 && hand[fourMajor] >= 5))
   ) {
     return rec(
       hand,
@@ -715,6 +717,259 @@ export function notrumpOpenerOverride(
 }
 
 /**
+ * I opened one of a suit and rebid 1NT (12-14); partner's next call.
+ * Uncontested, the other minor is NEW MINOR FORCING. Sign-offs are passed
+ * (or corrected to partner's longer first suit), invitational jumps are
+ * accepted with a maximum. Reverses and 3-level new suits are forcing —
+ * left to the game-force guard.
+ */
+export function oneNTRebidContinuation(
+  hand: Hand,
+  context: AuctionContext,
+): BidRecommendation | undefined {
+  const open = context.myFirstBid ?? "";
+  const pFirst = context.partnerFirstBid ?? "";
+  const pBid = context.partnerBid ?? "";
+  // After my 2NT JUMP rebid (18-19): partner's 3-level suit is forcing —
+  // show 3-card support for partner's major, else 3NT.
+  if (
+    /^1[♣♦♥♠]$/.test(open) &&
+    context.myPreviousBid === "2NT" &&
+    /^1[♥♠]$/.test(pFirst) &&
+    /^3[♣♦♥♠]$/.test(pBid) &&
+    context.lastCall === pBid
+  ) {
+    const major = suitFromBid(pFirst)!;
+    const rebidMajor = pBid[1] === pFirst[1];
+    const sup = hand[major];
+    const bid =
+      sup >= 3
+        ? rebidMajor
+          ? `4${pFirst[1]}`
+          : cheapestBidAbove(pBid, pFirst[1])!
+        : "3NT";
+    return rec(
+      hand,
+      bid,
+      sup >= 3 ? "Show Support for Partner's Major (After 2NT)" : "3NT After 2NT Rebid",
+      `Your 2NT showed 18-19 balanced; partner's ${pBid} is forcing. ${sup >= 3 ? `With ${sup}-card ${major} support, ${rebidMajor ? `raise to game: ${bid}` : `show it now: ${bid}`}.` : `Without 3-card ${major} support, bid 3NT.`}`,
+      sup >= 3 ? `${sup}-card ${major} support.` : "Game in notrump.",
+    );
+  }
+  if (
+    !/^1[♣♦♥♠]$/.test(open) ||
+    context.myPreviousBid !== "1NT" ||
+    !/^1[♦♥♠]$/.test(pFirst) ||
+    !/^([23][♣♦♥♠]|2NT)$/.test(pBid) ||
+    context.lastCall !== pBid
+  )
+    return undefined;
+  const openSuit = suitFromBid(open)!;
+  const pSuit = suitFromBid(pBid)!;
+  const pFirstSuit = suitFromBid(pFirst)!;
+  const contested = [context.lhoBid, context.rhoBid].some(
+    (b) => !!b && b !== "Pass",
+  );
+  const max = hand.hcp >= 14;
+  if (pBid === "2NT") {
+    const longest = Math.max(
+      hand.spades,
+      hand.hearts,
+      hand.diamonds,
+      hand.clubs,
+    );
+    const accept = hand.hcp >= 14 || (hand.hcp === 13 && longest >= 5);
+    return rec(
+      hand,
+      accept ? "3NT" : "Pass",
+      accept
+        ? "Accept Partner's 2NT Invitation (1NT Rebid)"
+        : "Decline Partner's 2NT Invitation (1NT Rebid)",
+      `Partner's 2NT after your 1NT rebid invites game with about 11-12. Your rebid showed 12-14; with ${hand.hcp} HCP${hand.hcp === 13 && accept ? " and a 5-card suit for tricks" : ""} ${accept ? "accept: 3NT" : "you are minimum — pass"}.`,
+      accept ? "Top of the 12-14 range — accepting." : "Minimum — declining.",
+    );
+  }
+  const range = `${hand.hcp} HCP (${max ? "a maximum" : hand.hcp === 13 ? "the middle" : "a minimum"} of the 12-14 you showed)`;
+
+  // New minor forcing: 1♣–1M–1NT–2♦ / 1♦–1M–1NT–2♣.
+  if (
+    !contested &&
+    /^1[♣♦]$/.test(open) &&
+    isMajor(pFirstSuit) &&
+    pBid === (open === "1♣" ? "2♦" : "2♣")
+  ) {
+    const lvl = max ? "3" : "2";
+    const answer =
+      hand[pFirstSuit] >= 3
+        ? `${lvl}${pFirst[1]}`
+        : pFirstSuit === "spades" && hand.hearts >= 4
+          ? `${lvl}♥`
+          : max
+            ? "3NT"
+            : "2NT";
+    const shows =
+      hand[pFirstSuit] >= 3
+        ? `3-card ${pFirstSuit} support`
+        : answer.endsWith("♥")
+          ? "4 hearts (no 3-card spade support)"
+          : `no 3-card ${pFirstSuit} support and no 4-card other major`;
+    return rec(
+      hand,
+      answer,
+      "Answer New Minor Forcing",
+      `Partner's ${pBid} after your 1NT rebid is NEW MINOR FORCING — artificial, asking for 3-card ${pFirstSuit} support or a 4-card other major. With ${shows} and ${range}, bid ${answer}${max ? " (a jump shows the maximum)" : ""}.`,
+      `${shows[0].toUpperCase()}${shows.slice(1)}; ${max ? "maximum" : "minimum"} 1NT rebid.`,
+    );
+  }
+
+  const lvl = pBid[0];
+  const jump = isJumpOver(pBid, ["1NT", context.lhoBid, context.rhoBid]);
+  if (lvl === "2" || !jump) {
+    // A sign-off in partner's own suit or a preference to mine.
+    if (pSuit === pFirstSuit || pSuit === openSuit)
+      return rec(
+        hand,
+        "Pass",
+        "Pass Partner's Sign-Off After Your 1NT Rebid",
+        `Partner's ${pBid} after your 1NT rebid is ${pSuit === pFirstSuit ? `a sign-off with long ${pSuit}` : "a weak preference to your suit"} — not forcing. Your 1NT already limited you to 12-14; pass.`,
+        "Nothing extra — accepting the sign-off.",
+      );
+    // A lower-ranking second suit (5-4, not forcing): pass or give preference.
+    if ((SUIT_RANK[pBid[1]] ?? 0) < (SUIT_RANK[pFirst[1]] ?? 0)) {
+      const back = hand[pFirstSuit] >= hand[pSuit];
+      const backBid = cheapestBidAbove(pBid, pFirst[1])!;
+      return rec(
+        hand,
+        back ? backBid : "Pass",
+        back
+          ? "Preference to Partner's First Suit"
+          : "Pass Partner's Second Suit",
+        `Partner's ${pBid} shows a second suit — usually 5 ${pFirstSuit} and 4 ${pSuit} — and is not forcing. ${back ? `With ${hand[pFirstSuit]} ${pFirstSuit} and ${hand[pSuit]} ${pSuit}, the 5-card suit is the better fit: give preference with ${backBid}.` : `With ${hand[pSuit]} ${pSuit}, play there: pass.`}`,
+        back
+          ? `Preference — ${hand[pFirstSuit]} ${pFirstSuit}.`
+          : `${hand[pSuit]}+ ${pSuit}.`,
+      );
+    }
+    return undefined; // a reverse or a forcing new suit
+  }
+  // A forcing 3-level new suit (5-5 or a second suit): show 3-card support
+  // for partner's first-bid major before settling for 3NT.
+  if (
+    pSuit !== pFirstSuit &&
+    pSuit !== openSuit &&
+    isMajor(pFirstSuit) &&
+    hand[pFirstSuit] >= 3
+  ) {
+    const sup = cheapestBidAbove(pBid, pFirst[1])!;
+    return rec(
+      hand,
+      sup,
+      "Show Support for Partner's Major (Forcing Auction)",
+      `Partner's ${pBid} after your 1NT rebid is a forcing new suit, so partner's ${pFirstSuit} are probably five long. With ${hand[pFirstSuit]}-card support, show it: ${sup}${sup[0] === "4" ? "" : " — still forcing; partner places the game"}.`,
+      `${hand[pFirstSuit]}-card ${pFirstSuit} support.`,
+    );
+  }
+  // Invitational jumps: own suit (6+, 10-12) or a jump preference to mine.
+  if (pSuit === pFirstSuit || pSuit === openSuit) {
+    const fit = pSuit === pFirstSuit ? hand[pSuit] >= 2 : true;
+    const accept = fit && (max || (hand.hcp >= 13 && hand[pSuit] >= 3));
+    const game = isMajor(pSuit) ? `4${pBid[1]}` : "3NT";
+    return rec(
+      hand,
+      accept ? game : "Pass",
+      accept ? "Accept Partner's Invitation" : "Decline Partner's Invitation",
+      `Partner's jump to ${pBid} after your 1NT rebid is INVITATIONAL (about 10-12 ${pSuit === pFirstSuit ? `with 6+ ${pSuit}` : `with support for your ${pSuit}`}). With ${range}${accept ? `, accept: ${game}` : ", decline: pass"}.`,
+      accept ? "Accepting the invitation." : "Minimum — declining.",
+    );
+  }
+  return undefined;
+}
+
+/**
+ * My 2NT asked about partner's weak two (game interest, 13+). Partner's
+ * answer: a 3-level rebid of the suit = minimum, a new suit = a feature with
+ * a maximum, 3NT = a maximum with a top-honor suit. If the opponents bid
+ * after my ask, a penalty double, game with a fit, or 3NT with a stopper.
+ */
+export function weakTwoAskFollowUp(
+  hand: Hand,
+  context: AuctionContext,
+): BidRecommendation | undefined {
+  const weak = context.partnerFirstBid ?? "";
+  if (
+    !/^2[♦♥♠]$/.test(weak) ||
+    context.auctionOpeningBid !== weak ||
+    context.myPreviousBid !== "2NT"
+  )
+    return undefined;
+  const sym = weak[1];
+  const suit = suitFromBid(weak)!;
+  const fit = hand[suit];
+  const game = isMajor(suit) ? `4${sym}` : "3NT";
+  const pBid = context.partnerBid ?? "";
+  const last = context.lastCall ?? "";
+  const above = (b: string) => BID_ORDER.indexOf(b) > BID_ORDER.indexOf(last);
+  // The opponents bid after my ask.
+  if (isRealBid(last) && last !== pBid) {
+    const theirSuit = suitFromBid(last);
+    const majorGame = isMajor(suit) && fit >= 3 && above(game);
+    const bid = majorGame
+      ? game
+      : hand.hasStopperInOpponentSuit === true && above("3NT")
+        ? "3NT"
+        : theirSuit && hand[theirSuit] >= 3 && hand.hcp >= 13
+          ? "Double"
+          : "Pass";
+    return rec(
+      hand,
+      bid,
+      bid === "Double"
+        ? "Penalty Double After Interference Over Your 2NT Ask"
+        : bid === "Pass"
+          ? "Pass — Interference Over Your 2NT Ask"
+          : "Bid Game After Interference Over Your 2NT Ask",
+      `Your 2NT asked about partner's weak ${weak}, and the opponents' ${last} came in. ${
+        bid === game && majorGame
+          ? `With ${fit}-card support you have a known fit and game interest: bid ${game}.`
+          : bid === "3NT"
+            ? `With their suit stopped and game interest, bid 3NT.`
+            : bid === "Double"
+              ? `Partner's weak two is limited, so the hand is yours to judge: with ${hand[theirSuit!]} ${theirSuit} and ${hand.hcp} HCP, double for penalty.`
+              : `Without a fit, a stopper or length in their suit, there is no safe action — pass.`
+      }`,
+      bid === "Double"
+        ? `Penalty — length in ${theirSuit}.`
+        : bid === "Pass"
+          ? "Nothing safe to add."
+          : "Game.",
+    );
+  }
+  if (last !== pBid || !isRealBid(pBid)) return undefined;
+  if (isGameOrMore(pBid)) {
+    return rec(
+      hand,
+      "Pass",
+      "Pass Partner's Game",
+      `Partner answered your 2NT ask with ${pBid} — to play. Pass.`,
+      "Accepting the game.",
+    );
+  }
+  const minimum = pBid === `3${sym}`;
+  const accept = !minimum || (fit >= 2 && hand.hcp >= 16 && isMajor(suit));
+  return rec(
+    hand,
+    accept ? game : "Pass",
+    accept
+      ? "Bid Game After Partner's Weak-Two Answer"
+      : "Pass Partner's Minimum Weak-Two Answer",
+    minimum
+      ? `Partner's ${pBid} answered your 2NT ask: a MINIMUM weak two (about 5-8 HCP). ${accept ? `With ${fit}-card support and ${hand.hcp} HCP, game is still there: ${game}.` : `With ${hand.hcp} HCP and ${fit}-card support, game is unlikely — pass.`}`
+      : `Partner's ${pBid} answered your 2NT ask: a MAXIMUM weak two with a feature (an ace or king) in ${suitFromBid(pBid) ?? "that suit"}. Bid game: ${game}.`,
+    accept ? "Game." : "Partscore — no game.",
+  );
+}
+
+/**
  * After my Cappelletti 2♦ (both majors), partner's JUMP to 3♥/3♠ invites
  * game (10+ with a fit): accept with about 14+.
  */
@@ -857,8 +1112,12 @@ export function keepGameForce(
   )
     return base;
   const above = (b: string) => BID_ORDER.indexOf(b) > BID_ORDER.indexOf(pBid);
-  const pSuit = suitFromBid(pBid);
-  const pFirstSuit = suitFromBid(context.partnerFirstBid);
+  // A cue-bid names the opponents' suit, never a trump suit for us.
+  const cueSym = /cue-bid \d([♣♦♥♠])/.exec(context.gameForcingCall)?.[1];
+  const ours = (s: SuitName | undefined) =>
+    s && suitSymbol(s) !== cueSym ? s : undefined;
+  const pSuit = ours(suitFromBid(pBid));
+  const pFirstSuit = ours(suitFromBid(context.partnerFirstBid));
   const fitMajor = [pSuit, pFirstSuit].find(
     (s): s is SuitName => !!s && isMajor(s) && hand[s] >= 3,
   );

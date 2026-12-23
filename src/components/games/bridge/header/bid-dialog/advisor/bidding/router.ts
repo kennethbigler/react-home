@@ -84,6 +84,8 @@ import {
   leadDirectingAdvance,
   negativeDoubleInContext,
   notrumpOpenerOverride,
+  oneNTRebidContinuation,
+  weakTwoAskFollowUp,
   raiseFirstInCompetition,
   competeWithValues,
   respondToSuitOpening,
@@ -224,8 +226,29 @@ function getRecommendationRaw(
     case "opening":
       return getOpeningBid(hand, vul, context.openingSeat);
 
-    case "responding-1nt":
+    case "responding-1nt": {
+      // A later turn after my double of their interference over partner's
+      // 1NT: they have found their spot. Double again only with length in
+      // their (now known) suit; otherwise leave it to partner.
+      if (context.myPreviousBid === "Double") {
+        const theirs = highestBid([context.lhoBid, context.rhoBid]);
+        const theirSuit = suitFromBid(theirs);
+        const penalty =
+          !!theirSuit && hand[theirSuit] >= 4 && hand.hcp >= 8;
+        return rec(
+          hand,
+          penalty ? "Double" : "Pass",
+          penalty
+            ? "Penalty Double (Length in Their Suit)"
+            : "Pass — Already Showed Values With the Double",
+          penalty
+            ? `Your earlier double showed values; now their ${theirs} names a real suit and you hold ${hand[theirSuit!]} of them — double for penalty.`
+            : `Your earlier double already showed your values. Their ${theirs ?? "call"} is where they want to play and you hold only ${theirSuit ? `${hand[theirSuit]} ${theirSuit}` : "no length there"} — pass and let partner, who heard your double, decide.`,
+          penalty ? `Penalty — ${hand[theirSuit!]}+ ${theirSuit}.` : "Nothing new to show.",
+        );
+      }
       return getResponseToOneNT(hand, context.rhoBid);
+    }
 
     case "responding-2nt": {
       const r2 = getResponseToTwoNT(hand, context.after2COpening ?? false);
@@ -581,9 +604,30 @@ function getRecommendationRaw(
       );
 
     case "rebid-after-nt": {
-      const ntOverride = notrumpOpenerOverride(hand, context);
+      const ntOverride =
+        notrumpOpenerOverride(hand, context) ??
+        oneNTRebidContinuation(hand, context);
       if (ntOverride) return ntOverride;
       const ntInterference = highestBid([context.lhoBid, context.rhoBid]);
+      // Partner doubled their interference, but they have since run to a
+      // new contract: partner's double is no longer standing.
+      if (
+        context.partnerBid === "Double" &&
+        isRealBid(context.lastCall) &&
+        context.lastCall === ntInterference
+      ) {
+        const runSuit = suitFromBid(ntInterference);
+        const dbl = !!runSuit && hand[runSuit] >= 4;
+        return rec(
+          hand,
+          dbl ? "Double" : "Pass",
+          dbl
+            ? "Penalty Double of Their Runout"
+            : "Pass — They Bid On Over Partner's Double",
+          `Partner's penalty double showed values, but the opponents bid on to ${ntInterference}. ${dbl ? `With ${hand[runSuit!]} ${runSuit} behind them, double this too.` : `Your notrump bid already described your hand and you have no length in ${runSuit ?? "their suit"} — pass; partner, who has the values, can double again.`}`,
+          dbl ? `Penalty — ${hand[runSuit!]}+ ${runSuit}.` : "Nothing beyond my notrump bid.",
+        );
+      }
       return getRebidAfterNT(
         hand,
         context.partnerBid ?? "Pass",
@@ -600,7 +644,9 @@ function getRecommendationRaw(
       );
     }
 
-    case "responder-nt-rebid":
+    case "responder-nt-rebid": {
+      const weakAsk = weakTwoAskFollowUp(hand, context);
+      if (weakAsk) return weakAsk;
       // My 2NT over their DOUBLE of partner's major was JORDAN (a limit
       // raise or better), not Jacoby: pass opener's 3M sign-off with a limit
       // raise (10-12); with more, or after a game try, bid game.
@@ -633,6 +679,7 @@ function getRecommendationRaw(
           context.rhoBid,
         ),
       );
+    }
 
     case "rebid-after-suit": {
       // The binding interference floor is the opponents' HIGHEST bid (so a
@@ -754,6 +801,25 @@ function getRecommendationRaw(
       );
 
     case "overcaller-rebid":
+      // My 1NT overcall (15-18) and partner's 2NT invitation: accept with
+      // the top of the range.
+      if (
+        context.myPreviousBid === "1NT" &&
+        context.partnerBid === "2NT" &&
+        context.lastCall === "2NT" &&
+        !context.myNTWasBalancing
+      ) {
+        const acceptOC = hand.hcp >= 17;
+        return rec(
+          hand,
+          acceptOC ? "3NT" : "Pass",
+          acceptOC
+            ? "Accept Partner's 2NT Invitation (1NT Overcall)"
+            : "Decline Partner's 2NT Invitation (1NT Overcall)",
+          `Your 1NT overcall showed 15-18; partner's 2NT invites game. With ${hand.hcp} HCP ${acceptOC ? "— the top of the range — accept: 3NT" : "you are at the bottom of the range — pass"}.`,
+          acceptOC ? "Maximum overcall — game." : "Minimum overcall.",
+        );
+      }
       // After my 1NT overcall systems are ON: partner's 2-level answer is
       // Stayman or a transfer — answer it like a 1NT opener.
       if (
@@ -808,6 +874,8 @@ function getRecommendationRaw(
         context.partnerBid ?? "Pass",
         context.partnerWasOvercaller ?? false,
         context.partnerOpened ?? false,
+        !!context.myFirstBid &&
+          context.myFirstBid === context.auctionOpeningBid,
       );
 
     case "rebid-after-negative-double": {

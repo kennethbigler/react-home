@@ -267,6 +267,9 @@ export interface AuctionContext {
   partnerDoubleWasBalancing?: boolean;
   /** The call that made our auction game-forcing, if any. */
   gameForcingCall?: string;
+  /** Suit symbols my side has bid (natural or not) — e.g. to tell an unbid
+   *  suit from one partner already showed. */
+  ourSuitsShown?: string[];
   /** My 2NT came directly over their double of partner's major (Jordan). */
   myTwoNTWasJordan?: boolean;
   /** My latest bid was fourth-suit forcing (game-forcing). */

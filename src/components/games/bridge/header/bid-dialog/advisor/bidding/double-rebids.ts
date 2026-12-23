@@ -1,4 +1,9 @@
-import { BID_ORDER, isJumpOver, isRealBid } from "./bid-order";
+import {
+  BID_ORDER,
+  cheapestBidAbove,
+  isJumpOver,
+  isRealBid,
+} from "./bid-order";
 import {
   isMajor,
   analyzeHand,
@@ -79,6 +84,37 @@ export function getRebidAfterNegativeDouble(
       expectedResponses: [],
       confidence: "high",
     };
+  }
+
+  // ── A very long, strong suit of my own (7+): rebid it rather than answer
+  // the double with a 3-card side suit. Eight cards in a major: game.
+  {
+    const openSym = myOpeningBid.slice(1);
+    const openSuitLD = suitFromBid(myOpeningBid);
+    const lenLD = openSuitLD ? hand[openSuitLD] : 0;
+    const firstAnswer =
+      !myPreviousBid || myPreviousBid === myOpeningBid;
+    if (openSuitLD && lenLD >= 7 && firstAnswer && /^1[♣♦♥♠]$/.test(myOpeningBid)) {
+      const floorLD = currentFloorBid ?? overcall;
+      const cheapLD = cheapestBidAbove(floorLD, openSym);
+      const majorLD = openSym === "♥" || openSym === "♠";
+      const bidLD =
+        majorLD && lenLD >= 8 && BID_ORDER.indexOf(`4${openSym}`) > BID_ORDER.indexOf(floorLD)
+          ? `4${openSym}`
+          : cheapLD && parseInt(cheapLD[0]) <= 3
+            ? cheapLD
+            : undefined;
+      if (bidLD)
+        return {
+          bid: bidLD,
+          category: `Rebid Your ${lenLD}-Card Suit After the Negative Double`,
+          reasoning: `Partner's negative double asks about the unbid suits, but with ${lenLD} ${openSuitLD} your own suit is the trump suit: ${bidLD === `4${openSym}` ? `bid game in it — ${bidLD}` : `rebid it — ${bidLD}`}.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `A long ${openSuitLD} suit (${lenLD}+).`,
+          expectedResponses: [],
+          confidence: "medium",
+        };
+    }
   }
 
   // ── I ALREADY answered the double and partner has added nothing new (only
@@ -913,6 +949,8 @@ export function getAfterOwnDouble(
     hcp >= 15 &&
     hcp <= 18 &&
     hand.hasStopperInOpponentSuit !== false &&
+    // with a 5-card suit of 17+, the double was a strong one-suiter: show it
+    !(hcp >= 17 && Math.max(hand.spades, hand.hearts, hand.diamonds, hand.clubs) >= 5) &&
     partnerBid &&
     isRealBid(partnerBid)
   ) {
@@ -1408,19 +1446,44 @@ export function getAfterOwnDouble(
         : myDoubleWasNegative
           ? " Partner (the opener) has passed since — a minimum opener with no clear second bid."
           : " Partner has not been able to show values.";
+  // Partner's own new bid stands as OUR contract (it is the highest bid) —
+  // "content to defend" would be false.  A jump there is invitational.
+  const partnerOwnsContract =
+    partnerResponded && partnerBid !== partnerOpeningBid && !oppBidLast;
+  const partnerJumpInvite = partnerOwnsContract && partnerJumped;
+  // A 19+ takeout double planned a notrump (or strong suit) rebid — the
+  // pass must not call it a minimum.
+  const strongDouble = !myDoubleWasNegative && !iOpened && hcp >= 19;
+  const passWhy = partnerJumpInvite
+    ? ` Partner's ${partnerBid} is a JUMP — an invitation. With ${supportTP} support pts you are at the low end of what your double showed, so decline: pass.`
+    : strongDouble
+      ? ` With ${hcp} HCP your double was the STRONG kind (19+), but there is no sound rebid now: ${hand.hasStopperInOpponentSuit === false ? "without a stopper in their suit notrump is out, and " : ""}you have no good suit of your own to show. Pass rather than guess at a higher level.`
+      : " Pass — bidding again would promise significant extra values you do not have.";
   return {
     bid: "Pass",
-    category: partnerResponded
-      ? "Pass After Own Double (Partner Responded)"
-      : "Pass After Own Double (Minimum)",
-    reasoning: `You already doubled — ${doubleDescription}. With ${hcp} HCP (${supportTP} support pts), that double has described your hand.${partnerNote}${opponentNote} Pass — bidding again would promise significant extra values you do not have.`,
+    category: strongDouble
+      ? "Pass After Own Double (Strong, No Safe Rebid)"
+      : partnerResponded
+        ? "Pass After Own Double (Partner Responded)"
+        : "Pass After Own Double (Minimum)",
+    reasoning: `You already doubled — ${doubleDescription}.${strongDouble ? "" : ` With ${hcp} HCP (${supportTP} support pts), that double has described your hand.`}${partnerNote}${opponentNote}${passWhy}`,
     handAnalysis: analysis,
-    whatYourBidTellsPartner: myDoubleWasNegative
-      ? "Nothing beyond the negative double — no extra values, content to defend."
-      : "I have a minimum double (12–18 TP) — I am satisfied to defend or play here.",
+    whatYourBidTellsPartner: partnerJumpInvite
+      ? `Declining your invitation — nothing beyond the ${myDoubleWasNegative ? "negative double" : "double"}. Happy to play ${partnerBid}.`
+      : partnerOwnsContract
+        ? `Nothing beyond the ${myDoubleWasNegative ? "negative double" : "double"} — happy to play ${partnerBid}.`
+        : strongDouble
+          ? "A strong double, but no safe rebid — content to defend."
+          : myDoubleWasNegative
+            ? "Nothing beyond the negative double — no extra values, content to defend."
+            : "I have a minimum double (12–18 TP) — I am satisfied to defend or play here.",
     expectedResponses: [],
-    confidence: "high",
-    note: "To bid again after doubling, you typically need significant extras (19+ TP for a takeout double).  Bidding again with fewer values is a sign-off error.",
+    confidence: strongDouble ? "medium" : "high",
+    note: myDoubleWasNegative
+      ? "Your negative double already showed 6+ points and the unbid suit(s); act again only with clear extras or a fit worth showing."
+      : strongDouble
+        ? "A 19+ double normally rebids notrump (with a stopper) or bids a good suit; with neither available, pass is the least-bad call."
+        : "To bid again after a takeout double you need extras: about 17+ with a good suit of your own, or 19+ balanced for notrump.",
   };
 }
 

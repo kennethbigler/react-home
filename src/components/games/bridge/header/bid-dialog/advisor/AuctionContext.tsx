@@ -134,10 +134,16 @@ function lastActionBySeat(
  *    (over a doubled NT the systems are off, so partner's suit bid is a
  *    natural escape, not a transfer);
  *  - `inBalancingSeat` / `partnerBalanced` — this call, or partner's latest
- *    real bid, sits in the pass-out seat (a balancing 1NT is 11-14). */
+ *    real bid, sits in the pass-out seat (a balancing 1NT is 11-14);
+ *  - `partnerCuedOpponents` / `opponentSuits` — cue-bids of the opponents'
+ *    suits (a cuebid raise, not a natural suit). */
 type SeatFlags = Pick<
   BidMeaningContext,
-  "oppDoubledJustBefore" | "inBalancingSeat" | "partnerBalanced"
+  | "oppDoubledJustBefore"
+  | "inBalancingSeat"
+  | "partnerBalanced"
+  | "partnerCuedOpponents"
+  | "opponentSuits"
 >;
 
 function seatFlags(
@@ -152,9 +158,20 @@ function seatFlags(
       if (b !== undefined) flat.push({ seat: p, call: b });
     }
   }
-  const { oppDoubledJustBefore, inBalancingSeat, partnerBalanced } =
-    bidMeaningContext(flat, pos);
-  return { oppDoubledJustBefore, inBalancingSeat, partnerBalanced };
+  const {
+    oppDoubledJustBefore,
+    inBalancingSeat,
+    partnerBalanced,
+    partnerCuedOpponents,
+    opponentSuits,
+  } = bidMeaningContext(flat, pos);
+  return {
+    oppDoubledJustBefore,
+    inBalancingSeat,
+    partnerBalanced,
+    partnerCuedOpponents,
+    opponentSuits,
+  };
 }
 
 /** The slice of a round containing only the seats that bid BEFORE `pos`.

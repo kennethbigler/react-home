@@ -151,7 +151,7 @@ export function getResponseToOneNT(
       return {
         bid: suitBid,
         category: `Natural ${suitBid} Over Interference (5+ suit)`,
-        reasoning: `Opponent overcalled ${opponentBid} over partner's 1NT — Stayman and transfers are OFF. With ${longestCount} ${longestName} and ${hcp} HCP, bid your suit naturally (not forcing). Partner can raise or pass.`,
+        reasoning: `The opponents bid ${opponentBid} over partner's 1NT — Stayman and transfers are OFF. With ${longestCount} ${longestName} and ${hcp} HCP, bid your suit naturally (not forcing). Partner can raise or pass.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `Natural ${longestCount}-card ${longestName} suit. Not forcing.`,
         expectedResponses: [],
@@ -1058,7 +1058,6 @@ export function getResponseToSuit(
   if (
     isPartnerMajor &&
     mySupport >= 5 &&
-    hand.hcp >= 4 &&
     hand.hcp <= 9 &&
     hasShortness(hand)
   ) {
@@ -1904,17 +1903,17 @@ export function getResponseToWeak2(
     return {
       bid: "2NT",
       category: "2NT Inquiry over Weak 2",
-      reasoning: `With ${hcp} HCP, bid 2NT as a forcing inquiry. This asks partner to describe their hand: rebid the suit with a minimum (5-7 HCP), or show a side feature (A or K) with a maximum (8-10 HCP).`,
+      reasoning: `With ${hcp} HCP, bid 2NT as a forcing inquiry. This asks partner to describe their hand: rebid the suit with a minimum (5-8 HCP), or show a side feature (A or K) with a maximum (9+ HCP).`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: "13+ HCP — game interest. Describe your hand.",
       expectedResponses: [
         {
           partnerBid: `3${partnerSuitSym}`,
-          meaning: "Minimum (5-7 HCP) — rebids own suit",
+          meaning: "Minimum (5-8 HCP) — rebids own suit",
         },
         {
           partnerBid: "New suit with A/K",
-          meaning: "Maximum (8-10 HCP) — shows a side suit feature",
+          meaning: "Maximum (9+ HCP) — shows a side suit feature",
         },
         { partnerBid: "3NT", meaning: "Maximum with 2 of top 3 trump honors" },
       ],
@@ -2082,6 +2081,31 @@ export function getResponseToPreempt(
           note: "Be cautious about 3NT — opener will have very few side entries.",
         };
       }
+    }
+  }
+
+  // A fit for partner's MAJOR preempt with real values: bid game (a 6-7
+  // card suit opposite 3+ trumps and 10+, or a doubleton and 14+).
+  {
+    const gameM = `4${partnerBid.slice(-1)}`;
+    if (
+      isMajor(partnerSuit) &&
+      preemptLevel <= 3 &&
+      ((mySupport >= 3 && hcp >= 10) || (mySupport >= 2 && hcp >= 14)) &&
+      bidAbovePartner(gameM) &&
+      (!interferenceBid ||
+        !isRealBid(interferenceBid) ||
+        BID_ORDER.indexOf(gameM) > BID_ORDER.indexOf(interferenceBid))
+    ) {
+      return {
+        bid: gameM,
+        category: "Raise Partner's Pre-empt to Game (Fit + Values)",
+        reasoning: `Partner's ${partnerBid} shows a long ${partnerSuit} suit (6-7 cards). With ${mySupport}-card support and ${hcp} HCP — real tricks for partner — bid game: ${gameM}.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `${partnerSuit} support with values — to play.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
     }
   }
 

@@ -8,6 +8,7 @@ import {
   isMajor,
   analyzeHand,
   calcTPWithFit,
+  hasShortness,
   hasVoid,
   SUIT_NAMES,
   SUIT_RANK,
@@ -33,6 +34,9 @@ export function getRespondToPartnerInvitation(
   /** True when PARTNER was the auction's OPENER: their jump rebid is the
    *  16-18 TP opener invite, and I am the RESPONDER — accept with 9+ HCP. */
   partnerWasOpener = false,
+  /** True when I OPENED: partner's re-raise of the suit I raised for them
+   *  (1♦–1♠–2♠–3♠) is the responder's 10-12 invitation, not a 16-18 try. */
+  iAmOpener = false,
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { tp, hcp } = analysis;
@@ -127,6 +131,22 @@ export function getRespondToPartnerInvitation(
     !!myLastBid &&
     /^[1-7][♠♥♦♣]$/.test(myLastBid) &&
     myLastBid.slice(1) === partnerInviteBid.slice(1);
+  if (inviteIsOpenersGameTry && iAmOpener) {
+    const acceptRR = fitTP >= 15;
+    return {
+      bid: acceptRR ? gameBid : "Pass",
+      category: acceptRR
+        ? `Accept Responder's Invitation (${fitTP} support pts)`
+        : "Decline Responder's Invitation (Minimum Opener)",
+      reasoning: `Partner's ${partnerInviteBid} re-raise after your raise invites game — responder's 10-12. Your raise showed a 12-15 opener; with ${fitTP} support points you are ${acceptRR ? `at the top: accept with ${gameBid}` : "at the bottom: pass"}.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: acceptRR
+        ? "Maximum raise — accepting."
+        : "Minimum raise — declining.",
+      expectedResponses: [],
+      confidence: "high",
+    };
+  }
   if (inviteIsOpenersGameTry) {
     if (fitTP >= 8) {
       return {
@@ -549,7 +569,11 @@ export function getOvercallerRebid(
       oppStandingOCR &&
       BID_ORDER.indexOf(oppStandingOCR) > BID_ORDER.indexOf(partnerLatest)
     ) {
-      const impliedSupport = raiseLevel >= 4 ? 5 : raiseLevel === 3 ? 4 : 3;
+      // A single raise shows 3 trumps; each level of jump adds one.
+      const raiseJump = myOcBid
+        ? raiseLevel - (parseInt(myOcBid[0]) || raiseLevel)
+        : 1;
+      const impliedSupport = raiseJump >= 3 ? 5 : raiseJump === 2 ? 4 : 3;
       const totalTrumpsOCR = myOcLen + impliedSupport;
       const lottLvlOCR = Math.min(totalTrumpsOCR - 6, suitIsMajor ? 4 : 5);
       const nextInSuit = BID_ORDER.find(
@@ -1378,18 +1402,21 @@ export function getResponderRebid(
   const partnerBidOnlyNT =
     (!pFirstSuit || partnerFirst?.endsWith("NT") || partnerFirst === "2♣") &&
     (!pLatestSuit || partnerLatest?.endsWith("NT"));
+  // Notrump slams count high cards only.
+  const ntRangeText =
+    partnerFirst === "1NT" ? "15-17" : partnerFirst === "2NT" ? "20-21" : "25-27";
   if (
     ntOpenMax !== undefined &&
     partnerBidOnlyNT &&
-    combined < 33 &&
-    myValue + ntOpenMax >= 33
+    hand.hcp + ntOpenMax - 2 < 33 &&
+    hand.hcp + ntOpenMax >= 33
   ) {
     return {
       bid: "4NT",
       category: "Quantitative 4NT (Slam Only If Partner Is Maximum)",
-      reasoning: `Partner's ${partnerFirst} opening shows ${partnerFirst === "1NT" ? "15-17" : "20-21"} HCP. With your ${myValue} points the combined total is ${combined}-${myValue + ntOpenMax} — slam (33+) only if partner is MAXIMUM. Bid a QUANTITATIVE 4NT: partner passes with a minimum, bids 6NT with a maximum. (This is not Blackwood — no suit is agreed.)`,
+      reasoning: `Partner's ${partnerFirst === "2♣" ? "2♣ opening and 3NT rebid show" : `${partnerFirst} opening shows`} ${ntRangeText} HCP. With your ${hand.hcp} HCP the combined total is ${hand.hcp + ntOpenMax - 2}-${hand.hcp + ntOpenMax} — slam (33+) only if partner is MAXIMUM. Bid a QUANTITATIVE 4NT: partner passes with a minimum, bids 6NT with a maximum. (This is not Blackwood — no suit is agreed.)`,
       handAnalysis: analysis,
-      whatYourBidTellsPartner: `Inviting 6NT — pass with a minimum ${partnerFirst}, bid slam with a maximum.`,
+      whatYourBidTellsPartner: `Inviting 6NT — pass with a minimum, bid slam with a maximum.`,
       expectedResponses: [
         { partnerBid: "Pass", meaning: "Minimum — 4NT is high enough" },
         { partnerBid: "6NT", meaning: "Maximum — accepting the slam invite" },
@@ -1740,6 +1767,10 @@ export function getResponderRebid(
       const shown = new Set<string>(
         [mySuit, pFirstSuit, pLatestSuit].filter((x): x is SuitName => !!x),
       );
+      for (const sym of context.ourSuitsShown ?? []) {
+        const n = suitFromBid(`1${sym}`);
+        if (n) shown.add(n);
+      }
       const unbid = SUIT_NAMES.filter((n) => !shown.has(n));
       const shortUnbid = unbid.some((n) => hand[n] <= 1);
       const shortInPartner =
@@ -1936,6 +1967,27 @@ export function getResponderRebid(
           confidence: "medium",
         };
       }
+      // Opener REBID their minor (6+): raise it with a fit — 4+ cards, or 3
+      // with an unbalanced hand — instead of a no-fit 2NT.
+      const rebidMinorRaise =
+        pLatestSuit &&
+        pLatestSuit === pFirstSuit &&
+        !isMajor(pLatestSuit) &&
+        (hand[pLatestSuit] >= 4 ||
+          (hand[pLatestSuit] >= 3 && !analysis.isBalanced))
+          ? cheapestIn(suitSymbol(pLatestSuit))
+          : undefined;
+      if (rebidMinorRaise && pLatestSuit && rebidMinorRaise[0] === "3") {
+        return {
+          bid: rebidMinorRaise,
+          category: "Invitational Raise of Opener's Rebid Minor",
+          reasoning: `Partner's rebid of ${pLatestSuit} shows 6+ cards; with ${hand[pLatestSuit]} of them you have a real fit. With ${hand.hcp} HCP raise to ${rebidMinorRaise} — invitational (10-12). Partner bids 3NT or game with extras, passes with a minimum.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `${pLatestSuit} support, 10-12 pts. Invitational.`,
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
       const second =
         pLatestSuit &&
         pLatestSuit !== pFirstSuit &&
@@ -1972,6 +2024,53 @@ export function getResponderRebid(
       const oppBidSuitInv = [context.lhoBid, context.rhoBid].some(
         (b) => !!b && isRealBid(b) && !b.endsWith("NT"),
       );
+      // 2NT is a BALANCED invite (11-12 HCP). A singleton or void gives
+      // preference to opener's first suit instead (a jump with 3+ cards);
+      // a balanced 10 counts HCP only — 1NT, not 2NT.
+      const pFirstSym = pFirstSuit ? suitSymbol(pFirstSuit) : undefined;
+      if (hasShortness(hand) && pFirstSuit && pFirstSym) {
+        const prefCheap = cheapestIn(pFirstSym);
+        const jumpPref =
+          hand[pFirstSuit] >= 3 && prefCheap?.[0] === "2"
+            ? `3${pFirstSym}`
+            : undefined;
+        const prefBid =
+          jumpPref ??
+          (hand[pFirstSuit] >= 2 && prefCheap && prefCheap[0] <= "3"
+            ? prefCheap
+            : undefined);
+        if (prefBid) {
+          return {
+            bid: prefBid,
+            category: jumpPref
+              ? "Invitational Jump Preference (Unbalanced)"
+              : "Preference to Opener's First Suit (Unbalanced)",
+            reasoning: `With ${hand.hcp} HCP and a singleton or void, 2NT (a balanced invitation) would misdescribe the hand. ${jumpPref ? `With ${hand[pFirstSuit]} ${pFirstSuit}, jump to ${jumpPref} — invitational, about 10-12.` : `Give preference to partner's first suit: ${prefBid}.`}`,
+            handAnalysis: analysis,
+            whatYourBidTellsPartner: jumpPref
+              ? `${pFirstSuit} support, 10-12 pts — invitational.`
+              : `Preference for ${pFirstSuit}.`,
+            expectedResponses: [],
+            confidence: "medium",
+          };
+        }
+      }
+      if (
+        analysis.isBalanced &&
+        hand.hcp <= 10 &&
+        cheapNTInv === "1NT" &&
+        (!oppBidSuitInv || hand.hasStopperInOpponentSuit !== false)
+      ) {
+        return {
+          bid: "1NT",
+          category: "1NT After Opener's Rebid (Balanced, 6-10)",
+          reasoning: `A balanced hand counts high cards only: ${hand.hcp} HCP is not enough to invite with 2NT (11-12). Bid 1NT — natural, about 6-10.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: "Balanced, about 6-10.",
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
       if (
         (cheapNTInv === "1NT" || cheapNTInv === "2NT") &&
         (!oppBidSuitInv || hand.hasStopperInOpponentSuit !== false)
@@ -2318,7 +2417,14 @@ export function getAdvancerRebid(
     partnerFirstBid.slice(1) === auctionOpeningBid.slice(1) &&
     partnerFirstBid !== auctionOpeningBid;
 
-  const sFirst = firstWasCuebid ? undefined : suitFromBid(partnerFirstBid);
+  // Cappelletti 2♣ (one-suiter) and 2♦ (both majors) over their 1NT are
+  // artificial too: clubs/diamonds were never shown.
+  const firstWasCappelletti =
+    auctionOpeningBid === "1NT" && /^2[♣♦]$/.test(partnerFirstBid ?? "");
+  const sFirst =
+    firstWasCuebid || firstWasCappelletti
+      ? undefined
+      : suitFromBid(partnerFirstBid);
   const sLatest = suitFromBid(partnerLatestBid);
 
   // Partner's Michaels cue → later real-suit bid AT GAME: they have placed

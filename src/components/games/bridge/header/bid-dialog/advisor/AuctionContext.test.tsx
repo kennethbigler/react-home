@@ -518,7 +518,7 @@ describe("games | bridge | AuctionContext", () => {
     renderAuctionContext(state);
     fireEvent.click(screen.getAllByText(byTextContent("Partner (3rd): 4♥"))[0]);
     expect(
-      screen.getByText(/RAISE of their partner's 2♥/i),
+      screen.getByText(/RAISE of your 2♥/i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/second suit/i)).not.toBeInTheDocument();
   });
