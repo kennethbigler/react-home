@@ -1,5 +1,7 @@
-import { BID_ORDER, isRealBid } from "./bid-order";
+import { BID_ORDER, isRealBid, isTwoOverOne } from "./bid-order";
 import {
+  SUIT_RANK,
+  isMajor,
   analyzeHand,
   calcTPWithFit,
   hasVoid,
@@ -418,8 +420,8 @@ export function getRebidAfterSuit(
       iShowedSecondSuitRB &&
       !iJumpShiftedRB &&
       /^2[♠♥♦♣]$/.test(myLatestBid) &&
-      "♣♦♥♠".indexOf(myLatestBid.slice(1)) >
-        "♣♦♥♠".indexOf(myOpeningBid.slice(1));
+      (SUIT_RANK[myLatestBid.slice(1)] ?? 0) >
+        (SUIT_RANK[myOpeningBid.slice(1)] ?? 0);
     const partnerReboundOwnSuit =
       !!partnerFirstBid &&
       !!partnerResponse &&
@@ -438,7 +440,7 @@ export function getRebidAfterSuit(
     if (iReversedRB && partnerReboundOwnSuit) {
       const pSuitNameRB = suitFromBid(partnerResponse) ?? "clubs";
       const myFitRB = hand[pSuitNameRB as keyof Hand] as number;
-      const pIsMajorRB = pSuitNameRB === "hearts" || pSuitNameRB === "spades";
+      const pIsMajorRB = isMajor(pSuitNameRB);
       if (myFitRB >= 3 && supportTP >= 20 && pIsMajorRB) {
         return {
           bid: `4${suitSymbol(pSuitNameRB)}`,
@@ -470,7 +472,7 @@ export function getRebidAfterSuit(
     if (iJumpShiftedRB && partnerReboundOwnSuit) {
       const pSuitNameJS = suitFromBid(partnerResponse) ?? "clubs";
       const myFitJS = hand[pSuitNameJS as keyof Hand] as number;
-      const pIsMajorJS = pSuitNameJS === "hearts" || pSuitNameJS === "spades";
+      const pIsMajorJS = isMajor(pSuitNameJS);
       const jsFloorIdx = Math.max(
         BID_ORDER.indexOf(partnerResponse),
         interferenceBid && isRealBid(interferenceBid)
@@ -581,7 +583,7 @@ export function getRebidAfterSuit(
     ) {
       const pSuitNameSS = suitFromBid(partnerResponse) ?? "spades";
       const myFitSS = hand[pSuitNameSS as keyof Hand] as number;
-      const pIsMajorSS = pSuitNameSS === "hearts" || pSuitNameSS === "spades";
+      const pIsMajorSS = isMajor(pSuitNameSS);
       const supportSS = calcTPWithFit(hand);
       const raiseSS = BID_ORDER.find(
         (b, i) =>
@@ -861,8 +863,7 @@ export function getRebidAfterSuit(
     const isDoubleJumpSpl =
       candidatesSpl.length >= 3 && candidatesSpl[2] === partnerResponse;
     if (isDoubleJumpSpl) {
-      const gameLevelSpl =
-        myOpenSuit === "hearts" || myOpenSuit === "spades" ? 4 : 5;
+      const gameLevelSpl = isMajor(myOpenSuit) ? 4 : 5;
       const gameBidSpl = `${gameLevelSpl}${suitSymbol(myOpenSuit)}`;
       // Slam interest only with real extras opposite the splinter's top range
       // (~14) — otherwise sign off in game; a cuebid explores controls first.
@@ -924,8 +925,8 @@ export function getRebidAfterSuit(
       );
       const nonJumpPS = cheapestPS === myLatestBid;
       const nonReversePS =
-        "♣♦♥♠".indexOf(myLatestBid.slice(1)) <
-        "♣♦♥♠".indexOf(myOpeningBid.slice(1));
+        (SUIT_RANK[myLatestBid.slice(1)] ?? 0) <
+        (SUIT_RANK[myOpeningBid.slice(1)] ?? 0);
       // A reverse-SHAPED rebid from a sub-17 hand was never a genuine
       // reverse (those promise 17+), so the generic treatment still owns it.
       return nonJumpPS && (nonReversePS || tp < 17);
@@ -938,8 +939,7 @@ export function getRebidAfterSuit(
       // the invite avoids — partner accepts with the top of the range.
       const prefInviteBid = `${partnerBidLvl + 1}${suitSymbol(myOpenSuit)}`;
       const prefInviteLvl = parseInt(prefInviteBid[0]);
-      const gameLvlPref =
-        myOpenSuit === "hearts" || myOpenSuit === "spades" ? 4 : 5;
+      const gameLvlPref = isMajor(myOpenSuit) ? 4 : 5;
       if (
         supportTP >= 17 &&
         (hand[myOpenSuit as keyof Hand] as number) >= 5 &&
@@ -995,7 +995,7 @@ export function getRebidAfterSuit(
     const isPreemptiveJumpRaise =
       partnerBidLvl === 3 && contested && !isLimitRaise;
     const isGameJump = partnerBidLvl >= 4;
-    const isMajorSuit = myOpenSuit === "hearts" || myOpenSuit === "spades";
+    const isMajorSuit = isMajor(myOpenSuit);
     const gameLevelBid = isMajorSuit
       ? `4${suitSymbol(myOpenSuit)}`
       : `5${suitSymbol(myOpenSuit)}`;
@@ -1423,7 +1423,7 @@ export function getRebidAfterSuit(
       ].filter((c) => c === 1).length;
       const wildShape = hasVoid(hand) || singletonCount >= 2;
       if (myOpenSuitLen >= 6 && wildShape) {
-        const isMajorOpen = myOpenSuit === "hearts" || myOpenSuit === "spades";
+        const isMajorOpen = isMajor(myOpenSuit);
         const minorGame = `${isMajorOpen ? 4 : 5}${suitSymbol(myOpenSuit)}`;
         return {
           bid: minorGame,
@@ -1459,10 +1459,9 @@ export function getRebidAfterSuit(
       partnerResponse === "2NT" &&
       !myOpeningBid.endsWith("NT")
     ) {
-      const jordanGameBid =
-        myOpenSuit === "hearts" || myOpenSuit === "spades"
-          ? `4${suitSymbol(myOpenSuit)}`
-          : `5${suitSymbol(myOpenSuit)}`;
+      const jordanGameBid = isMajor(myOpenSuit)
+        ? `4${suitSymbol(myOpenSuit)}`
+        : `5${suitSymbol(myOpenSuit)}`;
       const jordanSignoff = `3${suitSymbol(myOpenSuit)}`;
       // (the fit is known: count shortness, per the raising scale)
       if (tp >= 16 || calcTPWithFit(hand) >= 16) {
@@ -1658,7 +1657,7 @@ export function getRebidAfterSuit(
           )
         : twoLevelRebid;
       const twoLevelBlocked = cheapestLegalRebid !== twoLevelRebid;
-      const openIsMajor = myOpenSuit === "hearts" || myOpenSuit === "spades";
+      const openIsMajor = isMajor(myOpenSuit);
       if (twoLevelBlocked && tp < 19) {
         return {
           bid: cheapestLegalRebid ?? twoLevelRebid,
@@ -1882,7 +1881,7 @@ export function getRebidAfterSuit(
   if (partnerSuit && partnerSuit !== myOpenSuit) {
     const partnerBidLevel = parseInt(partnerResponse[0]) || 1;
     // If partner is already at game or above, just accept and pass
-    const isMajorFit = partnerSuit === "hearts" || partnerSuit === "spades";
+    const isMajorFit = isMajor(partnerSuit);
     const gameLvl = isMajorFit ? 4 : 5;
     const raiseLvl = Math.min(partnerBidLevel + 1, 7); // never above 7
     const raiseBid = `${raiseLvl}${suitSymbol(partnerSuit)}`;
@@ -2466,8 +2465,7 @@ export function getRebidAfterSuit(
       tp >= 19 &&
       // A MINOR game needs 11 tricks: length points alone must not drive a
       // 17-18 HCP hand there — make the 16-18 jump rebid instead.
-      (myOpenSuit === "hearts" ||
-        myOpenSuit === "spades" ||
+      (isMajor(myOpenSuit) ||
         hand.hcp >= 19 ||
         // …except a strong running minor with no shortness: 3NT (below).
         ([hand.spades, hand.hearts, hand.diamonds, hand.clubs].every(
@@ -2475,7 +2473,7 @@ export function getRebidAfterSuit(
         ) &&
           hand.goodSuitQuality !== false))
     ) {
-      const isMajorSuit = myOpenSuit === "hearts" || myOpenSuit === "spades";
+      const isMajorSuit = isMajor(myOpenSuit);
       const gameLevelOwn = isMajorSuit ? 4 : 5;
       const gameBidOwn = `${Math.max(gameLevelOwn, jumpLevel)}${suitSymbol(myOpenSuit)}`;
       // After partner's 2-over-1 (10+, will bid again) the 3-level jump is
@@ -2604,18 +2602,13 @@ export function getRebidAfterSuit(
       myOpenSuitLen >= 6 &&
       ((tp >= 16 && tp <= 18) ||
         // a minor with 16-18 HCP whose TP is inflated by length/shortness
-        (myOpenSuit !== "hearts" &&
-          myOpenSuit !== "spades" &&
-          hand.hcp >= 16 &&
-          hand.hcp <= 18))
+        (!isMajor(myOpenSuit) && hand.hcp >= 16 && hand.hcp <= 18))
     ) {
       const jumpRebidBid = `${jumpLevel}${suitSymbol(myOpenSuit)}`;
       // Partner's response level may have pushed the "jump" all the way to
       // game (e.g. 1♠-3♦-4♠) — then it is a GAME bid based on the combined
       // values, not an invitation partner could pass.
-      const jumpIsGame =
-        jumpLevel >=
-        (myOpenSuit === "hearts" || myOpenSuit === "spades" ? 4 : 5);
+      const jumpIsGame = jumpLevel >= (isMajor(myOpenSuit) ? 4 : 5);
       // Opposite a 1-level response (6+) the jump only reaches game because
       // the opponents' bid raised the floor — 16-18 is not enough to bid
       // game there, so compete at the cheapest level instead.
@@ -2655,9 +2648,7 @@ export function getRebidAfterSuit(
       const after2over1 =
         !interferenceBid &&
         !oppDoubledMyOpening &&
-        /^2[♣♦♥]$/.test(partnerResponse) &&
-        /^1[♦♥♠]$/.test(myOpeningBid) &&
-        "♣♦♥♠".indexOf(partnerResponse[1]) < "♣♦♥♠".indexOf(myOpeningBid[1]);
+        isTwoOverOne(myOpeningBid, partnerResponse);
       if (after2over1)
         return {
           bid: jumpRebidBid,
@@ -2780,7 +2771,7 @@ export function getRebidAfterSuit(
           BID_ORDER.indexOf(partnerResponse),
           BID_ORDER.indexOf(suitInterferenceNT),
         );
-        const pIsMajorNT = partnerSuit === "hearts" || partnerSuit === "spades";
+        const pIsMajorNT = isMajor(partnerSuit);
         const raiseOverIntf = BID_ORDER.find(
           (b, i) => i > ntFloorRB && b.endsWith(suitSymbol(partnerSuit)),
         );

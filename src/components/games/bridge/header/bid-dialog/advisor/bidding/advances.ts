@@ -1,5 +1,6 @@
 import { BID_ORDER, isRealBid } from "./bid-order";
 import {
+  isMajor,
   analyzeHand,
   calcTPWithFit,
   hasVoid,
@@ -513,7 +514,7 @@ export function getResponseToJumpOC(
   // Raising the jump overcall establishes a fit — value with short-suit points.
   const supportTP = calcTPWithFit(hand);
 
-  const isMajorJOC = partnerSuit === "hearts" || partnerSuit === "spades";
+  const isMajorJOC = isMajor(partnerSuit);
   const jumpLevelJOC = parseInt(partnerBid[0]) || 2;
   const floorIdxJOC = Math.max(
     BID_ORDER.indexOf(partnerBid),
@@ -649,8 +650,13 @@ export function getResponseToDouble(
     // 12+ opposite a takeout double is game-going: cue-bid the doubled suit
     // (game-forcing, asks the doubler to keep describing).
     // …but with a 6-card major, just bid its game.
+    // (a major genuinely unbid by them — not any suit they have shown)
     const longMajorAdv = (["spades", "hearts"] as const).find(
-      (n) => hand[n] >= 6 && n !== doubledSuitName && n !== advSuitName,
+      (n) =>
+        hand[n] >= 6 &&
+        n !== doubledSuitName &&
+        n !== advSuitName &&
+        !(allOpponentBids ?? []).some((b) => b.endsWith(suitSymbol(n))),
     );
     if (
       !doubleWasPenalty &&
@@ -721,7 +727,7 @@ export function getResponseToDouble(
       !doubleWasPenalty &&
       hcp >= 10 &&
       hcp <= 11 &&
-      (bestFree.name === "spades" || bestFree.name === "hearts") &&
+      isMajor(bestFree.name) &&
       freeLevel <= 2
     ) {
       const jumpFree = `${freeLevel + 1}${suitSymbol(bestFree.name)}`;
@@ -1022,7 +1028,6 @@ export function getResponseToDouble(
       const lenDiff =
         (hand[b as keyof Hand] as number) - (hand[a as keyof Hand] as number);
       if (lenDiff !== 0) return lenDiff;
-      const isMajor = (x: string) => x === "spades" || x === "hearts";
       return (isMajor(b) ? 1 : 0) - (isMajor(a) ? 1 : 0);
     })[0] ?? longestSuitInfo(hand).name;
   const sym = suitSymbol(longestName);
@@ -1055,8 +1060,7 @@ export function getResponseToDouble(
   }
 
   if (hcp >= 9) {
-    const gameLevel =
-      longestName === "hearts" || longestName === "spades" ? 4 : 5;
+    const gameLevel = isMajor(longestName) ? 4 : 5;
     const jumpLevel = minLevel + 1;
     // The invitational jump must leave room: jumping past 3NT into a 4-level
     // MINOR (e.g. 4♦ over a double of 2♠) commits to ten tricks on
@@ -1067,7 +1071,7 @@ export function getResponseToDouble(
       // a forced 3-level advance already shows values — never jump to game
       // on 9-11 (e.g. over a balancing double of 2♠).
       minLevel <= 2 &&
-      (longestName === "hearts" || longestName === "spades" || jumpLevel <= 3);
+      (isMajor(longestName) || jumpLevel <= 3);
     if (jumpIsSane) {
       return {
         bid: `${jumpLevel}${sym}`,

@@ -31,6 +31,11 @@ export function suitDescriptors(
 }
 
 /** Map a bid string to its suit name; undefined for notrump and non-suit calls. */
+/** Hearts or spades. */
+export const isMajor = (
+  suit: string | undefined,
+): suit is "hearts" | "spades" => suit === "hearts" || suit === "spades";
+
 export function suitFromBid(bid: string | undefined): SuitName | undefined {
   if (!bid || bid.endsWith("NT")) return undefined;
   if (bid.includes("♠")) return "spades";

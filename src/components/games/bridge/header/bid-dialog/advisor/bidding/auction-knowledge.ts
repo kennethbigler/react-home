@@ -97,17 +97,27 @@ export function bidMeaningContext(
     opponentSuits: before
       .filter((e) => e.seat !== partner && e.seat !== seat && isSuitBid(e.call))
       .map((e) => e.call[1]),
+    // (only an opponent's NATURAL suit counts — not their own cue-bid of a
+    // suit our side had already bid)
     partnerCuedOpponents:
       !!partnerLast &&
       isSuitBid(partnerLast) &&
       before
         .slice(0, partnerLastReal)
         .some(
-          (e) =>
+          (e, j) =>
             e.seat !== partner &&
             e.seat !== seat &&
             isSuitBid(e.call) &&
-            e.call[1] === partnerLast[1],
+            e.call[1] === partnerLast[1] &&
+            !before
+              .slice(0, j)
+              .some(
+                (o) =>
+                  (o.seat === partner || o.seat === seat) &&
+                  isSuitBid(o.call) &&
+                  o.call[1] === e.call[1],
+              ),
         ),
   };
 }

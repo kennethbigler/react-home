@@ -1,4 +1,9 @@
-import { BID_ORDER, cheapestBidAbove, isRealBid } from "./bid-order";
+import {
+  BID_ORDER,
+  cheapestBidAbove,
+  isRealBid,
+  isTwoOverOne,
+} from "./bid-order";
 import {
   SUIT_NAMES,
   SUIT_RANK,
@@ -50,6 +55,22 @@ function cheapestNTLevel(prevHighBid: string | undefined): number {
  * Pass contextual fields via `context` to unlock context-aware interpretations
  * for conventional bids (e.g. Stayman, Jacoby Transfers).
  */
+/**
+ * A 2-over-1 responder's preference to opener's first suit: forcing only
+ * when opener's new suit came at the 3-level (that made the auction
+ * game-forcing); after a 2-level rebid the one-round force is over.
+ */
+function twoOverOnePreference(
+  bid: string,
+  isPartner: boolean,
+  openerSecond: string | undefined,
+): string {
+  const forcing = openerSecond?.[0] === "3";
+  return isPartner
+    ? `${bid}: a PREFERENCE back to your FIRST suit after their 2-over-1 response (10+) — 2-3+ card support, ${forcing ? "and still FORCING: your 3-level new suit made the auction game-forcing." : "about 10-12 — not forcing; pass with a minimum."}`
+    : `${bid} from opponent: a preference to their partner's first suit after a 2-over-1 response — 10+ pts, ${forcing ? "forcing" : "not forcing"}.`;
+}
+
 export function getBidMeaning(
   bid: string,
   relationship: "partner" | "lho" | "rho",
@@ -90,12 +111,8 @@ export function getBidMeaning(
     cheapestBidAbove(bidderPreviousBid, bidderPartnerPreviousBid.slice(1)) !==
       bidderPartnerPreviousBid;
   const bidderMadeTwoOverOne =
-    !!bidderFirst &&
-    /^2[♣♦♥]$/.test(bidderFirst) &&
-    !!auctionOpeningBid &&
-    /^1[♦♥♠]$/.test(auctionOpeningBid) &&
     auctionOpeningBid === bidderPartnerFirstBid &&
-    "♣♦♥♠".indexOf(bidderFirst[1]) < "♣♦♥♠".indexOf(auctionOpeningBid[1]);
+    isTwoOverOne(auctionOpeningBid, bidderFirst);
 
   // ── Advancing/completing a CAPPELLETTI call over the opponents' 1NT ────────
   // If the bidder's OWN partner's first (or only) real call was Cappelletti
@@ -441,9 +458,7 @@ export function getBidMeaning(
           ? `${bid}: a PREFERENCE back to your FIRST suit after your JUMP SHIFT — 2-3+ card support. Your jump shift forced to game, so this is still FORCING (no extra strength promised).`
           : `${bid} from opponent: a preference after their partner's jump shift — still game-forcing.`;
       if (bidderMadeTwoOverOne)
-        return isPartner
-          ? `${bid}: a PREFERENCE back to your FIRST suit after their 2-over-1 response (10+) — 2-3+ card support, and still FORCING: with game values on both sides, keep describing toward game.`
-          : `${bid} from opponent: a preference to their partner's first suit after a 2-over-1 response — 10+ pts, forcing.`;
+        return twoOverOnePreference(bid, isPartner, bidderPartnerPreviousBid);
       return isPartner
         ? `${bid}: a simple PREFERENCE back to your FIRST suit after you showed two suits — just picking the better of your suits, often with only 2-3 card support. About 6-10 pts; NOT a constructive raise, not forcing.`
         : `${bid} from opponent: a preference back to their partner's first suit after two suits were shown — 2-3 card support is enough, about 6-10 pts, not forcing.`;
@@ -466,9 +481,7 @@ export function getBidMeaning(
           ? `${bid}: a PREFERENCE back to your FIRST suit after your JUMP SHIFT — still FORCING to game (no extra strength promised).`
           : `${bid} from opponent: a preference after their partner's jump shift — still game-forcing.`;
       if (bidderMadeTwoOverOne)
-        return isPartner
-          ? `${bid}: a PREFERENCE back to your FIRST suit after their 2-over-1 response (10+) — 2-3+ card support, and still FORCING toward game.`
-          : `${bid} from opponent: a preference to their partner's first suit after a 2-over-1 response — 10+ pts, forcing.`;
+        return twoOverOnePreference(bid, isPartner, bidderPartnerPreviousBid);
       return isPartner
         ? `${bid}: a simple PREFERENCE back to your FIRST suit at the cheapest level — a minimum, often with only 2-3 card support. The level was forced by your second suit; NOT a jump raise.`
         : `${bid} from opponent: a preference back to their partner's first suit at the cheapest level — a minimum, not a jump raise.`;
@@ -1725,7 +1738,8 @@ export function getBidMeaning(
         !isJumpShiftT &&
         /^2[♠♥♦♣]$/.test(bid) &&
         /^1[♠♥♦♣]$/.test(bidderPreviousBid) &&
-        "♣♦♥♠".indexOf(bidSuitSym) > "♣♦♥♠".indexOf(bidderPreviousBid.slice(1));
+        (SUIT_RANK[bidSuitSym] ?? 0) >
+          (SUIT_RANK[bidderPreviousBid.slice(1)] ?? 0);
       if (bidderIsOpener && isJumpShiftT) {
         return isPartner
           ? `${bid}: a JUMP SHIFT (they skipped a cheaper available bid in this suit after opening ${bidderPreviousBid}) — a natural second suit with 19-21 pts, GAME-FORCING. Neither partner may pass below game.`

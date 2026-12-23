@@ -1,5 +1,6 @@
 import { BID_ORDER, isJumpOver, isRealBid } from "./bid-order";
 import {
+  isMajor,
   analyzeHand,
   calcTPWithFit,
   hasShortness,
@@ -9,7 +10,6 @@ import {
   SUIT_NAMES,
   suitFromBid,
   suitSymbol,
-  type SuitName,
 } from "./hand-evaluation";
 import type { BidRecommendation, Hand } from "./types";
 
@@ -223,7 +223,7 @@ export function getRebidAfterNegativeDouble(
     const myMinorLen = hand[myMinor as keyof Hand] as number;
     if (!ntRebidOK && myOpenLenND2 >= 6) {
       const ownRebidND2 = liftStrain(
-        tp >= 19 && (openSuit === "hearts" || openSuit === "spades") ? 4 : 2,
+        tp >= 19 && isMajor(openSuit) ? 4 : 2,
         suitSymbol(openSuit),
       );
       return {
@@ -381,11 +381,11 @@ export function getRebidAfterNegativeDouble(
         confidence: "medium",
       };
     }
-    // 17-18: jump one level in partner's suit (invitational)
+    // 17-18: jump one level in partner's suit (invitational) — but never
+    // into the 4-level, where a 3-card answer is out (the pass guard below)
+    const jump3 = liftStrain(parseInt(cheapest3[0]) + 1, suitSymbol(shownSuit));
     const threeCardBid =
-      tp >= 17
-        ? liftStrain(parseInt(cheapest3[0]) + 1, suitSymbol(shownSuit))
-        : cheapest3;
+      tp >= 17 && parseInt(jump3[0]) <= 3 ? jump3 : cheapest3;
     // The opponents' raise pushed the answer to the 3-level: with only a
     // 3-card fit (a 4-3 at best) and a minimum, the double is NOT forcing
     // over their bid — pass rather than stretch on 7 trumps.  At the 4-level
@@ -445,10 +445,7 @@ export function getRebidAfterNegativeDouble(
       hand.hcp <= 17 &&
       (hand[openSuit as keyof Hand] as number) <= 6 &&
       // a 6-card MAJOR is rebid instead
-      !(
-        (openSuit === "hearts" || openSuit === "spades") &&
-        (hand[openSuit as keyof Hand] as number) >= 6
-      )
+      !(isMajor(openSuit) && (hand[openSuit as keyof Hand] as number) >= 6)
     ) {
       return {
         bid: secondBidND,
@@ -598,7 +595,6 @@ export function getResponseTo1NTDoubled(
     .sort((a, b) => {
       const lenDiff = hand[b] - hand[a];
       if (lenDiff !== 0) return lenDiff;
-      const isMajor = (x: SuitName) => x === "spades" || x === "hearts";
       return (isMajor(b) ? 1 : 0) - (isMajor(a) ? 1 : 0);
     })[0];
 
@@ -634,7 +630,7 @@ export function getResponseTo1NTDoubled(
     // major via Jacoby (2♦ → hearts, 2♥ → spades), a 6+ minor via 2♠
     // (partner bids 3♣; pass or correct to 3♦). A natural 2♣/2♦ would be
     // read as Stayman / a transfer; a 5-card minor has no escape.
-    const escapeMajor = escapeSuit === "hearts" || escapeSuit === "spades";
+    const escapeMajor = isMajor(escapeSuit);
     const bid = escapeMajor
       ? escapeSuit === "hearts"
         ? "2♦"
@@ -941,7 +937,7 @@ export function getAfterOwnDouble(
     haveFitAOD &&
     supportTP >= 16 &&
     supportTP < 19 &&
-    (partnerSuitName === "hearts" || partnerSuitName === "spades") &&
+    isMajor(partnerSuitName) &&
     partnerLevel !== undefined &&
     partnerLevel < 4
   ) {
@@ -957,8 +953,7 @@ export function getAfterOwnDouble(
     };
   }
   if (supportTP >= 19 && partnerSuitName && partnerLevel && haveFitAOD) {
-    const gameTarget =
-      partnerSuitName === "hearts" || partnerSuitName === "spades" ? 4 : 5;
+    const gameTarget = isMajor(partnerSuitName) ? 4 : 5;
     if (partnerLevel >= gameTarget) {
       return {
         bid: "Pass",
@@ -1102,7 +1097,7 @@ export function getAfterOwnDouble(
       bid = above(oppSymNeg);
       why = `with ${hand[pSuit]}-card ${pSuit} support, ${hcp} HCP and a void, cue-bid their suit (${bid}) — game-forcing with slam interest`;
     } else if (pSuit && answeredMyMajor && cheapAnswer && hand[pSuit] >= 4) {
-      const isMaj = pSuit === "hearts" || pSuit === "spades";
+      const isMaj = isMajor(pSuit);
       if (hcp >= 13) {
         const oppSym = (doubledBid ?? opponentBid)?.match(/[♠♥♦♣]$/)?.[0];
         bid =
@@ -1222,8 +1217,7 @@ export function getAfterOwnDouble(
     partnerSuitName &&
     partnerLevel
   ) {
-    const isMajorAOD =
-      partnerSuitName === "hearts" || partnerSuitName === "spades";
+    const isMajorAOD = isMajor(partnerSuitName);
     const gameLvlAOD = isMajorAOD ? 4 : 5;
     const oppFloorAOD =
       opponentBid && isRealBid(opponentBid)
@@ -1296,8 +1290,7 @@ export function getAfterOwnDouble(
             (b, i) => i > floorAOD && b.endsWith(suitSymbol(longAOD.name)),
           )
         : undefined;
-    const gameLvlAOD2 =
-      longAOD.name === "hearts" || longAOD.name === "spades" ? 4 : 5;
+    const gameLvlAOD2 = isMajor(longAOD.name) ? 4 : 5;
     // With 21+ and a 6-card suit, JUMP — the simple bid is 17-20.
     const jumpStrong =
       strongSuitBidAOD && hcp >= 21 && longAOD.length >= 6
@@ -1344,7 +1337,7 @@ export function getAfterOwnDouble(
       BID_ORDER.find((b, i) => i > cueIdx && b.endsWith(sym));
     const unbid = SUIT_NAMES.filter((n) => suitSymbol(n) !== doubledSym);
     const major = unbid
-      .filter((n) => (n === "spades" || n === "hearts") && hand[n] >= 4)
+      .filter((n) => isMajor(n) && hand[n] >= 4)
       .sort((a, b) => hand[b] - hand[a])[0];
     const longest = [...unbid].sort((a, b) => hand[b] - hand[a])[0];
     const choice =
@@ -1498,15 +1491,10 @@ export function getRespondingToSuitAfterDouble(
   }
 
   if (
-    mySupport >= (suit === "hearts" || suit === "spades" ? 3 : 4) &&
+    mySupport >= (isMajor(suit) ? 3 : 4) &&
     supportTP >= 10 &&
     // a weak shapely 5+ card raise jumps to game instead (below)
-    !(
-      (suit === "hearts" || suit === "spades") &&
-      mySupport >= 5 &&
-      hand.hcp <= 9 &&
-      hasShortness(hand)
-    )
+    !(isMajor(suit) && mySupport >= 5 && hand.hcp <= 9 && hasShortness(hand))
   ) {
     return {
       bid: "2NT",
@@ -1530,7 +1518,7 @@ export function getRespondingToSuitAfterDouble(
   // obstructive treatment).  For a MINOR, require 4+ trumps (Law of Total Tricks:
   // 3-card support = 8 trumps belongs at the 2-level), so 3-card minor support
   // makes a simple raise instead (below).
-  const suitIsMajor = suit === "hearts" || suit === "spades";
+  const suitIsMajor = isMajor(suit);
   // Weak shapely game raise: 5+ trumps, shortness, under 10 HCP → 4M.
   if (suitIsMajor && mySupport >= 5 && hand.hcp <= 9 && hasShortness(hand)) {
     return {
@@ -1607,7 +1595,6 @@ export function getRespondingToSuitAfterDouble(
     const lenDiff =
       (hand[b as keyof Hand] as number) - (hand[a as keyof Hand] as number);
     if (lenDiff !== 0) return lenDiff;
-    const isMajor = (x: SuitName) => x === "spades" || x === "hearts";
     return (isMajor(b) ? 1 : 0) - (isMajor(a) ? 1 : 0);
   })[0];
   const openerFloorIdx = BID_ORDER.indexOf(`1${suitSymbol(suit)}`);

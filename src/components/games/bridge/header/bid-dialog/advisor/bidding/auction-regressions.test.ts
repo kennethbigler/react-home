@@ -758,6 +758,16 @@ describe("bidding | saycbridge oracle round 3 (seeds 140001-140500)", () => {
   });
 });
 
+describe("bidding | CodeRabbit round 5", () => {
+  it("never doubles a strong 2♣ for takeout, even with 19 HCP", () => {
+    expect(bid("32.AKQ5.AKJ4.Q32", "2C")).not.toBe("Double");
+  });
+
+  it("waits with 2♦ over 2♣ holding a singleton and no good suit", () => {
+    expect(bid("Q8763.QT52.K.AQ4", "P 2C P")).toBe("2♦");
+  });
+});
+
 describe("bidding | auction regressions", () => {
   it("values Stayman follow-ups on the balancing 1NT scale (11-14)", () => {
     // responder: 12 HCP invites, 13 bids game

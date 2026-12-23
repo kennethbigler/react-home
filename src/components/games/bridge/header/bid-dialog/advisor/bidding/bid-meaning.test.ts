@@ -301,6 +301,11 @@ describe("bidding | tooltips from the third fresh audit", () => {
     expect(meaningOf("1♥ X 3♥")).toMatch(/PREEMPTIVE/);
   });
 
+  it("a 2/1 preference is forcing only after opener's 3-level new suit", () => {
+    expect(meaningOf("1♠ P 2♣ P 2♦ P 2♠")).toMatch(/not forcing/);
+    expect(meaningOf("1♠ P 2♥ P 3♦ P 3♠")).toMatch(/FORCING/);
+  });
+
   it("does not call a pull to opener's own suit a transfer correction", () => {
     expect(meaningOf("P 1♥ P 2♣ P 3♥ P 3NT P 4♥")).not.toMatch(/transferred/);
   });

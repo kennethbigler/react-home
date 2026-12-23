@@ -10,8 +10,10 @@ import {
   highestBid,
   isJumpOver,
   isRealBid,
+  isTwoOverOne,
 } from "./bid-order";
 import {
+  isMajor,
   hasShortness,
   calcTPWithFit,
   SUIT_NAMES,
@@ -19,7 +21,7 @@ import {
   suitSymbol,
 } from "./hand-evaluation";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
-import { isGameOrMore, rec } from "./refinement-helpers";
+import { ACCEPT_PARTNERS_GAME, isGameOrMore, rec } from "./refinement-helpers";
 
 export function refineResponderRebid(
   hand: Hand,
@@ -51,7 +53,7 @@ export function refineResponderRebid(
   // Opener JUMPED to game in my 1-level major (19-21): with 13+ slam is
   // likely (33+) — ask for aces.
   if (
-    /^Accept Partner's Game/.test(base.category) &&
+    base.category.startsWith(ACCEPT_PARTNERS_GAME) &&
     uncontested &&
     /^1[♥♠]$/.test(myFirst) &&
     myPrev === myFirst &&
@@ -72,9 +74,7 @@ export function refineResponderRebid(
   if (
     base.bid === "2NT" &&
     uncontested &&
-    /^2[♣♦♥]$/.test(myFirst) &&
-    /^1[♦♥♠]$/.test(pFirst) &&
-    "♣♦♥♠".indexOf(myFirst[1]) < "♣♦♥♠".indexOf(pFirst[1]) &&
+    isTwoOverOne(pFirst, myFirst) &&
     hcp >= 13 &&
     BID_ORDER.indexOf("3NT") > floor
   )
@@ -175,7 +175,7 @@ export function refineResponderRebid(
   if (
     /^Forced Rebid of Own Suit/.test(base.category) &&
     pFirstSuit &&
-    (pFirstSuit === "hearts" || pFirstSuit === "spades") &&
+    isMajor(pFirstSuit) &&
     hand[pFirstSuit] >= 3
   ) {
     const pref = above(suitSymbol(pFirstSuit));
@@ -207,7 +207,7 @@ export function refineResponderRebid(
     // (a stopper ask above 3NT makes no sense: settle for partner's major)
     const cueOk = !!cue && BID_ORDER.indexOf(cue) < BID_ORDER.indexOf("3NT");
     const pMajorNow =
-      pSuit && (pSuit === "hearts" || pSuit === "spades") && hand[pSuit] >= 2
+      pSuit && isMajor(pSuit) && hand[pSuit] >= 2
         ? `4${suitSymbol(pSuit)}`
         : undefined;
     const bid = longMajor
@@ -264,7 +264,7 @@ export function refineResponderRebid(
     pBid.endsWith("NT") &&
     !isGameOrMore(pBid) &&
     mySuit1 &&
-    (mySuit1 === "hearts" || mySuit1 === "spades") &&
+    isMajor(mySuit1) &&
     hand[mySuit1] >= 6 &&
     base.bid === "Pass"
   ) {
@@ -320,11 +320,7 @@ export function refineResponderRebid(
   ) {
     let bid: string | undefined;
     let why = "";
-    if (
-      pSuit &&
-      pSuit === mySuit1 &&
-      (pSuit === "hearts" || pSuit === "spades")
-    ) {
+    if (pSuit && pSuit === mySuit1 && isMajor(pSuit)) {
       // game with real values or a 6-card suit; a minimum raises slowly
       bid = hcp >= 12 || hand[pSuit] >= 6 ? `4${pBid[1]}` : above(pBid[1]);
       why = `partner supported your ${pSuit}: ${bid?.[0] === "4" ? "bid the major game" : "confirm the fit at the 3-level (still forcing)"}`;
@@ -354,7 +350,7 @@ export function refineResponderRebid(
   if (
     mySuit1 &&
     mySuit1 === pFirstSuit &&
-    (mySuit1 === "hearts" || mySuit1 === "spades") &&
+    isMajor(mySuit1) &&
     /^2/.test(myPrev) &&
     pSuit &&
     pSuit !== mySuit1 &&
@@ -416,7 +412,7 @@ export function refineResponderRebid(
     hcp >= 12 &&
     base.bid === "Pass"
   ) {
-    const pMajor = pFirstSuit === "hearts" || pFirstSuit === "spades";
+    const pMajor = isMajor(pFirstSuit);
     const bid =
       pMajor && hand[pFirstSuit] >= 3 ? `4${suitSymbol(pFirstSuit)}` : "3NT";
     return rec(
@@ -431,13 +427,13 @@ export function refineResponderRebid(
   // Partner jumped to 5 of the major I raised — above game, so a SLAM TRY
   // (bid six with good trumps / a maximum), not a contract.
   if (
-    base.category === "Accept Partner's Game" &&
+    base.category === ACCEPT_PARTNERS_GAME &&
     // in competition 5M may be competitive or a control ask
     !isRealBid(context.lhoBid) &&
     !isRealBid(context.rhoBid) &&
     mySuit1 &&
     mySuit1 === pFirstSuit &&
-    (mySuit1 === "hearts" || mySuit1 === "spades") &&
+    isMajor(mySuit1) &&
     pBid === `5${suitSymbol(mySuit1)}`
   ) {
     // top of the raise: 9 for a simple raise, 12 for a limit raise
@@ -455,7 +451,7 @@ export function refineResponderRebid(
   // MAJOR, bid the game.
   if (
     pSuit &&
-    (pSuit === "hearts" || pSuit === "spades") &&
+    isMajor(pSuit) &&
     pBid[0] === "3" &&
     pBid !== pFirst &&
     suitFromBid(pFirst) !== pSuit &&
@@ -527,7 +523,7 @@ export function refineResponderRebid(
   // quality / extras: accept with a sound positive.
   if (
     pSuit &&
-    (pSuit === "hearts" || pSuit === "spades") &&
+    isMajor(pSuit) &&
     pBid[0] === "5" &&
     myPrev === `4${pBid[1]}` &&
     hcp >= 10
@@ -558,6 +554,8 @@ export function refineAdvancerRebid(
   const myPrev = context.myPreviousBid ?? "";
   const { hcp } = hand;
   if (base.bid !== "Pass" || !isRealBid(pBid)) return base;
+  // every new call must clear RHO's bid too, not just partner's
+  const floorA = highestBid([pBid, context.lhoBid, context.rhoBid]) ?? pBid;
 
   // I asked with 2NT over partner's weak jump overcall; partner answered.
   // With a fit and real values, place the major game.
@@ -568,7 +566,7 @@ export function refineAdvancerRebid(
     // takeout double, whose 3NT places the game)
     /^2[♥♠]$/.test(pFirst) &&
     pFirstSuit &&
-    (pFirstSuit === "hearts" || pFirstSuit === "spades") &&
+    isMajor(pFirstSuit) &&
     hand[pFirstSuit] >= 2 &&
     hcp >= 15 &&
     !isGameOrMore(pBid.endsWith("NT") ? "2NT" : pBid)
@@ -589,7 +587,8 @@ export function refineAdvancerRebid(
     !!context.partnerHasDoubled &&
     (pFirst === "" || pFirst === pBid) &&
     // (not partner's reopening double of their own opening)
-    pFirst !== context.auctionOpeningBid;
+    pFirst !== context.auctionOpeningBid &&
+    pBid !== context.auctionOpeningBid;
   const mySuitNow = suitFromBid(myPrev);
   // Every suit an opponent has bid: the doubler bidding one is a CUE-BID.
   const oppSyms = new Set(
@@ -647,10 +646,10 @@ export function refineAdvancerRebid(
       (n) => !oppSyms.has(suitSymbol(n)) && n !== mySuitNow && hand[n] >= 4,
     )[0];
     const bid = four
-      ? cheapestBidAbove(pBid, suitSymbol(four))
+      ? cheapestBidAbove(floorA, suitSymbol(four))
       : hand.hasStopperInOpponentSuit === true || !mySuitNow
-        ? cheapestBidAbove(pBid, "NT")
-        : cheapestBidAbove(pBid, suitSymbol(mySuitNow));
+        ? cheapestBidAbove(floorA, "NT")
+        : cheapestBidAbove(floorA, suitSymbol(mySuitNow));
     if (bid) {
       return rec(
         hand,
@@ -668,7 +667,7 @@ export function refineAdvancerRebid(
     doubledFirst &&
     pSuit &&
     pSuit === mySuitNow &&
-    (pSuit === "hearts" || pSuit === "spades") &&
+    isMajor(pSuit) &&
     !isGameOrMore(pBid)
   ) {
     const jumped = isJumpOver(pBid, [myPrev, context.lhoBid, context.rhoBid]);
@@ -698,11 +697,7 @@ export function refineAdvancerRebid(
     ]
       .filter((b): b is string => !!b && /^[1-3][♣♦♥♠]$/.test(b))
       .map((b) => b[1])[0];
-    if (
-      hand[pSuit] >= 3 &&
-      hcp >= 8 &&
-      (pSuit === "hearts" || pSuit === "spades")
-    ) {
+    if (hand[pSuit] >= 3 && hcp >= 8 && isMajor(pSuit)) {
       return rec(
         hand,
         `4${pBid[1]}`,
@@ -712,7 +707,7 @@ export function refineAdvancerRebid(
       );
     }
     // With 3+ support and a few values, raise one level.
-    const raise = cheapestBidAbove(pBid, pBid[1]);
+    const raise = cheapestBidAbove(floorA, pBid[1]);
     if (
       hand[pSuit] >= 3 &&
       hcp >= 5 &&
@@ -730,7 +725,7 @@ export function refineAdvancerRebid(
     }
     if (hcp >= 11 && oppSuitSym) {
       const cue = BID_ORDER.find(
-        (b, i) => i > BID_ORDER.indexOf(pBid) && b.endsWith(oppSuitSym),
+        (b, i) => i > BID_ORDER.indexOf(floorA) && b.endsWith(oppSuitSym),
       );
       if (cue && parseInt(cue[0]) <= 4) {
         return rec(

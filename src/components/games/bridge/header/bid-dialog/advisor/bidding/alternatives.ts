@@ -1,5 +1,6 @@
 import { getRecommendation } from "./router";
 import { SUIT_NAMES, suitSymbol } from "./hand-evaluation";
+import { isSafetyNetPass } from "./refinement-helpers";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
 
 /** Another call the advisor considered, and what would make it right. */
@@ -94,8 +95,7 @@ export function getAlternatives(
   const alts: AlternativeBid[] = [];
   for (const v of variants(hand)) {
     const other = getRecommendation(v.hand, context);
-    if (seen.has(other.bid) || /Not Available|No Longer/.test(other.category))
-      continue;
+    if (seen.has(other.bid) || isSafetyNetPass(other.category)) continue;
     seen.add(other.bid);
     alts.push({
       bid: other.bid,

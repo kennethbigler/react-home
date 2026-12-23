@@ -106,9 +106,12 @@ listed in `saycbridge-divergences.json` with a verdict:
 
 `npm run saycbridge-oracle -- FIRST LAST` simulates seeds FIRST–LAST with the
 advisor, then asks saycbridge's own z3 bidder what it would call at every
-turn (same 13 cards, same auction). First run clones saycbridge and builds a
-Python 3.10+ venv in `~/.cache/react-home-saycbridge` (outside the repo;
-override with `SAYCBRIDGE_HOME`). Output: agreement rate, the most common
+turn (same 13 cards, same auction). First run fetches a **pinned** saycbridge
+revision and **pinned** Python deps into a Python 3.10+ venv in
+`~/.cache/react-home-saycbridge` (outside the repo; override with
+`SAYCBRIDGE_HOME`). The upstream code runs with your permissions — review it
+before bumping `SAYCBRIDGE_REV` / `PY_DEPS` in
+`scripts/saycbridge-oracle/run.sh`. Output: agreement rate, the most common
 disagreement patterns, and `out/disagreements.json` in that folder.
 
 - saycbridge is **not** ground truth: it misses ~11% of its own SAYC test
@@ -122,8 +125,9 @@ disagreement patterns, and `out/disagreements.json` in that folder.
   (one advisor category → one saycbridge rule), which point at a rule bug.
 - **Check specific hands** (a new regression test, a divergence entry, a
   user's question): `npm run saycbridge-oracle -- --cases FILE.json`, where
-  FILE is `[{"id", "hand": "C.D.H.S", "history": "1C P 1H", "vul": "None",
-  "expected": "1S"}]`. It prints saycbridge's call for each case and where it
+  FILE is `[{"id": "my-case", "hand": "AK3.Q52.K8.QJ974", "history": "1C P
+  1H", "vul": "None", "expected": "1S"}]` (hand = clubs.diamonds.hearts.spades,
+  13 cards). It prints saycbridge's call for each case and where it
   differs from `expected`. Run it over `bidding/auction-regressions.test.ts`
   cases when adding new ones: a disagreement is a prompt to re-check against
   this skill, not an automatic change.

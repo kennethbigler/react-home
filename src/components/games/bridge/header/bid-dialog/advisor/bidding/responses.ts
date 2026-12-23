@@ -1,5 +1,6 @@
 import { BID_ORDER, isRealBid } from "./bid-order";
 import {
+  isMajor,
   analyzeHand,
   calcTPWithFit,
   hasShortness,
@@ -1717,6 +1718,21 @@ export function getResponseToTwoClub(hand: Hand): BidRecommendation {
         confidence: "high",
       };
     }
+    // With a singleton or void and no good suit: wait with 2♦ and show the
+    // values next (2NT needs a balanced or semi-balanced hand).
+    if (SUIT_NAMES.some((n) => hand[n] <= 1))
+      return {
+        bid: "2♦",
+        category: "Waiting Response to 2♣ (Values, No Good Suit)",
+        reasoning: `With ${hcp} HCP you have a positive, but no good 5-card suit to show and shortness (2NT would promise a balanced hand). Bid the 2♦ waiting response and show your values on the next round.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Waiting — more to say next round.",
+        expectedResponses: [
+          { partnerBid: "2♥/2♠/3♣/3♦", meaning: "Opener's real suit" },
+          { partnerBid: "2NT", meaning: "22-24 balanced" },
+        ],
+        confidence: "medium",
+      };
     return {
       bid: "2NT",
       category: "Positive Response (Balanced) to 2♣",
@@ -2140,8 +2156,7 @@ export function getResponseToPreempt(
     };
   }
 
-  const preemptSuitIsMajor =
-    partnerSuit === "hearts" || partnerSuit === "spades";
+  const preemptSuitIsMajor = isMajor(partnerSuit);
   const preemptAtGame = preemptLevel >= (preemptSuitIsMajor ? 4 : 5);
   // The opponents have OUTBID partner's preempt — the story is defend-or-
   // sacrifice, not "let partner play it".

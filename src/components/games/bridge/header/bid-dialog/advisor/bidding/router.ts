@@ -33,6 +33,7 @@ import {
   getResponseTo1NTDoubled,
 } from "./double-rebids";
 import {
+  isMajor,
   analyzeHand,
   SUIT_NAMES,
   suitFromBid,
@@ -68,7 +69,13 @@ import {
 } from "./second-turn-rebids";
 import { auctionFixes } from "./auction-fixes";
 import { contextualFallback } from "./contextual-fallback";
-import { isGameOrMore, rec } from "./refinement-helpers";
+import {
+  DOUBLE_NOT_AVAILABLE,
+  INTENDED_BID_UNAVAILABLE,
+  isGameOrMore,
+  rec,
+  REDOUBLE_NOT_AVAILABLE,
+} from "./refinement-helpers";
 import {
   advanceBalancingOvercall,
   cappellettiDoubledOverride,
@@ -106,9 +113,9 @@ function doubleFirst(
   const unbid = SUIT_NAMES.filter(
     (n) =>
       n !== their &&
-      ![context.lhoBid].some((b) => isRealBid(b) && b.endsWith(suitSymbol(n))),
+      !(isRealBid(context.lhoBid) && context.lhoBid.endsWith(suitSymbol(n))),
   );
-  const majors = unbid.filter((n) => n === "hearts" || n === "spades");
+  const majors = unbid.filter((n) => isMajor(n));
   const isOvercall = /Overcall/.test(base.category) && isRealBid(base.bid);
   const takeoutShape =
     hand[their] <= 1 &&
@@ -377,22 +384,29 @@ function getRecommendationRaw(
           `With ${hand.hcp} HCP and ${hand[longSuit]} ${longSuit}, you are far too strong to pass: overcall ${strongOC}.`,
           `${hand[longSuit]}+ ${longSuit}, a sound overcall.`,
         );
+      const ocFinal = competeWithValues(
+        hand,
+        context,
+        doubleFirst(hand, context, oc),
+      );
       // Over their strong 2♣ a double only asks for a club lead — never
-      // takeout.
+      // takeout (checked after the overrides above).
       if (
-        oc.bid === "Double" &&
+        ocFinal.bid === "Double" &&
         context.rhoBid === "2♣" &&
         context.auctionOpeningBid === "2♣" &&
         hand.clubs < 5
       )
-        return rec(
-          hand,
-          "Pass",
-          "Pass Over Their Strong 2♣",
-          "Their 2♣ is strong and artificial: a double would only ask partner to lead a club, and you have no club suit. With no long suit to show, pass.",
-          "Nothing to show over their strong 2♣.",
-        );
-      return competeWithValues(hand, context, doubleFirst(hand, context, oc));
+        return oc.bid !== "Double"
+          ? oc
+          : rec(
+              hand,
+              "Pass",
+              "Pass Over Their Strong 2♣",
+              "Their 2♣ is strong and artificial: a double would only ask partner to lead a club, and you have no club suit. With no long suit to show, pass.",
+              "Nothing to show over their strong 2♣.",
+            );
+      return ocFinal;
     }
 
     case "negative-double": {
@@ -502,7 +516,12 @@ function getRecommendationRaw(
         context.partnerFirstBid,
         // An opponent's Jacoby transfer after their 1NT shows the NEXT suit,
         // so the named suit is still unbid for the advancer.
-        [context.lhoBid, context.rhoBid].filter(
+        [
+          context.lhoBid,
+          context.rhoBid,
+          // their opening too, when both have bid since
+          context.partnerOpened ? undefined : context.auctionOpeningBid,
+        ].filter(
           (b): b is string =>
             isRealBid(b) &&
             !(context.auctionOpeningBid === "1NT" && /^2[♦♥]$/.test(b)),
@@ -870,6 +889,29 @@ function getRecommendationRaw(
           `Their ${floorT} stopped partner completing your transfer. With ${hand[tMajor]} ${tMajor} and ${hand.hcp} HCP, bid game yourself: ${game}.`,
           `6+ ${tMajor}, game values.`,
         );
+      // …with only five, 10+ HCP still makes game: 3NT with their suit
+      // stopped, else show the major.
+      if (
+        transferRec.bid === "Pass" &&
+        tMajor &&
+        context.auctionOpeningBid === "1NT" &&
+        isRealBid(floorT) &&
+        hand.hcp >= 10 &&
+        hand[tMajor] >= 5
+      ) {
+        const bid5 =
+          hand.hasStopperInOpponentSuit !== false
+            ? "3NT"
+            : cheapestBidAbove(floorT, suitSymbol(tMajor));
+        if (bid5 && BID_ORDER.indexOf(bid5) > BID_ORDER.indexOf(floorT))
+          return rec(
+            hand,
+            bid5,
+            "Game Values After Their Interference",
+            `Their ${floorT} stopped the transfer, but with ${hand.hcp} HCP opposite 15-17 there is a game: ${bid5}.`,
+            "Game values.",
+          );
+      }
       return transferRec;
     }
 
@@ -1012,12 +1054,12 @@ function cleanPass(
  * absurd given the hand).
  */
 function tryEscalateNT(
-  rec: BidRecommendation,
+  raw: BidRecommendation,
   hand: Hand,
   floorIdx: number,
 ): BidRecommendation | undefined {
   // Only escalate if the original concrete bid was a NT bid (1NT/2NT/3NT).
-  const originalBids = extractAllConcreteBids(rec.bid);
+  const originalBids = extractAllConcreteBids(raw.bid);
   const wasNT = originalBids.some((b) => b.endsWith("NT"));
   if (!wasNT) return undefined;
 
@@ -1039,10 +1081,10 @@ function tryEscalateNT(
   if (hand.hcp < (minHcpForLevel[targetLevel] ?? 99)) return undefined;
 
   return {
-    ...rec,
+    ...raw,
     bid: legalNT,
-    reasoning: `${rec.reasoning} The auction has reached ${BID_ORDER[floorIdx]}, so the suggested low-level NT bid is no longer legal — bid ${legalNT} instead, the cheapest legal NT bid that still describes a balanced hand.`,
-    whatYourBidTellsPartner: `${rec.whatYourBidTellsPartner} (Bid one level higher than normal only because the auction forced it — partner should not read extra strength into the raised level.)`,
+    reasoning: `${raw.reasoning} The auction has reached ${BID_ORDER[floorIdx]}, so the suggested low-level NT bid is no longer legal — bid ${legalNT} instead, the cheapest legal NT bid that still describes a balanced hand.`,
+    whatYourBidTellsPartner: `${raw.whatYourBidTellsPartner} (Bid one level higher than normal only because the auction forced it — partner should not read extra strength into the raised level.)`,
     confidence: "medium" as const,
   };
 }
@@ -1063,31 +1105,31 @@ function withSafetyNets(
   hand: Hand,
   context: AuctionContext,
 ): BidRecommendation {
-  const rec = getRecommendationRaw(hand, context);
+  const raw = getRecommendationRaw(hand, context);
 
   // Safety net for Double/Redouble legality: you cannot double when the last
   // significant call was already a Double/Redouble (or when nothing has been
   // bid), and you can only redouble immediately over a Double.
-  if (rec.bid === "Double") {
+  if (raw.bid === "Double") {
     const lc = context.lastCall;
     // (undefined = context built without auction history — cannot verify)
     if (lc === "Double" || lc === "Redouble") {
       return cleanPass(
         hand,
         "A double is not available here — the last significant call was already a double/redouble (or there is nothing to double). Pass instead; your values have either been shown or can be shown later.",
-        "Pass (Double Not Available)",
+        DOUBLE_NOT_AVAILABLE,
       );
     }
   }
   if (
-    rec.bid === "Redouble" &&
+    raw.bid === "Redouble" &&
     context.lastCall !== undefined &&
     context.lastCall !== "Double"
   ) {
     return cleanPass(
       hand,
       "A redouble is only available directly over an opponent's double. Pass instead.",
-      "Pass (Redouble Not Available)",
+      REDOUBLE_NOT_AVAILABLE,
     );
   }
 
@@ -1096,13 +1138,13 @@ function withSafetyNets(
   // the current bid floor — this preserves "2♥ or 3♥" style recommendations
   // where at least one alternative is still valid.
   const floor = getBidFloorFromContext(context);
-  if (!floor) return rec;
+  if (!floor) return raw;
 
   const floorIdx = BID_ORDER.indexOf(floor);
-  const concreteBids = extractAllConcreteBids(rec.bid).filter(
+  const concreteBids = extractAllConcreteBids(raw.bid).filter(
     (b) => b !== "Pass" && b !== "Double" && b !== "Redouble",
   );
-  if (concreteBids.length === 0) return rec; // Pass / Double / Redouble — already legal
+  if (concreteBids.length === 0) return raw; // Pass / Double / Redouble — already legal
 
   const tooLow = concreteBids.filter((b) => {
     const bidIdx = BID_ORDER.indexOf(b);
@@ -1117,16 +1159,16 @@ function withSafetyNets(
       BID_ORDER.indexOf(a) < BID_ORDER.indexOf(b) ? a : b,
     );
     return {
-      ...rec,
+      ...raw,
       bid: bestBid,
-      reasoning: `${rec.reasoning} (The auction has progressed past the original bid; ${bestBid} is the cheapest legal alternative from the same recommendation.)`,
+      reasoning: `${raw.reasoning} (The auction has progressed past the original bid; ${bestBid} is the cheapest legal alternative from the same recommendation.)`,
       confidence: "medium" as const,
     };
   }
 
   // All options too low — try a sensible NT escalation first.
   if (tooLow.length === concreteBids.length) {
-    const escalated = tryEscalateNT(rec, hand, floorIdx);
+    const escalated = tryEscalateNT(raw, hand, floorIdx);
     if (escalated) return escalated;
     const contextual = contextualFallback(hand, context, floor, concreteBids);
     if (contextual) return contextual;
@@ -1137,9 +1179,9 @@ function withSafetyNets(
     return cleanPass(
       hand,
       `The bid this hand wanted to make (${concreteBids.join("/")}) is no longer available — the auction has already reached ${floor}. Bidding on at this level would promise strength or shape you have not shown. With nothing clearly right to say, pass; partner can still act.`,
-      "Pass (Intended Bid No Longer Available)",
+      INTENDED_BID_UNAVAILABLE,
     );
   }
 
-  return rec;
+  return raw;
 }
