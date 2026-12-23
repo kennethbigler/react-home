@@ -754,12 +754,16 @@ function deriveSituationCore(
           }
           return undefined;
         })();
+        const ntPartnerFirst = [...completedRounds, currentRound]
+          .map((r) => r[partner])
+          .find(isRealBid);
         return {
           situation: "rebid-after-nt",
           myPreviousBid: myLastBid,
           partnerBid:
             partnerCallAfterMyNT ??
             (partnerBid === "Double" ? "Pass" : partnerBid),
+          ...(ntPartnerFirst && { partnerFirstBid: ntPartnerFirst }),
           vulnerability: vul,
           systemsOff,
         };
@@ -1529,16 +1533,16 @@ function deriveSituationCore(
       const pBid = flatRAS[partnerIdxRAS].call;
       if (!isRealBid(pBid) || pBid.endsWith("NT")) return false;
       const pSuit = pBid.slice(1);
+      // Whoever bid the suit FIRST owns it: a suit my side named first is
+      // ours, even if an opponent later cue-bid it.
       for (let i = 0; i < partnerIdxRAS; i++) {
         const e = flatRAS[i];
         if (
-          e.seat !== partner &&
-          e.seat !== myPosition &&
           isRealBid(e.call) &&
           !e.call.endsWith("NT") &&
           e.call.slice(1) === pSuit
         )
-          return true;
+          return e.seat !== partner && e.seat !== myPosition;
       }
       return false;
     })();
@@ -1880,13 +1884,19 @@ function deriveSituationCore(
     if (isRealBid(partnerBid) && partnerBid !== partnerOpenBid) {
       return { situation: "responding-suit", partnerBid, vulnerability: vul };
     }
-    if (partnerOpenBid === "1NT")
+    if (partnerOpenBid === "1NT") {
+      // I already doubled their interference earlier: this is a later turn.
+      const iDoubledBefore = [...completedRounds, currentRound].some(
+        (r) => r[myPosition] === "Double",
+      );
       return {
         situation: "responding-1nt",
         partnerBid,
         rhoBid: opponentBid,
         vulnerability: vul,
+        ...(iDoubledBefore && { myPreviousBid: "Double" }),
       };
+    }
     if (partnerOpenBid === "2♣")
       return {
         situation: "responding-2c",
@@ -2489,6 +2499,17 @@ export function deriveSituation(
       partnerDoubleWasBalancing: true,
     }),
     ...(gfCall && { gameForcingCall: gfCall }),
+    ourSuitsShown: [
+      ...new Set(
+        flatSH
+          .filter(
+            (e) =>
+              (e.seat === myPosition || e.seat === partner) &&
+              /^[1-7][♣♦♥♠]$/.test(e.call),
+          )
+          .map((e) => e.call.slice(1)),
+      ),
+    ],
     ...(myTwoNTWasJordan && { myTwoNTWasJordan: true }),
     ...(iBidFourthSuit && { iBidFourthSuit: true }),
     ...(flatSH.some((e) => e.seat === partner && e.call === "Double") && {

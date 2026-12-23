@@ -310,3 +310,106 @@ describe("bidding | tooltips from the third fresh audit", () => {
     expect(meaningOf("P 1♥ P 2♣ P 3♥ P 3NT P 4♥")).not.toMatch(/transferred/);
   });
 });
+
+describe("bid-meaning | tooltips from the fourth audit", () => {
+  it.each([
+    [
+      "opener accepting a 2NT invite is not 18-19",
+      "1♣ P 1♠ P 2♣ P 2NT P 3NT",
+      /ACCEPTING your 2NT invitation/,
+      /shows 18-19/,
+    ],
+    [
+      "responder's jump to game is not the opener's 19-21",
+      "1♣ P 1♠ P 2♣ P 4♠",
+      /RESPONDER's JUMP TO GAME/,
+      /19-21 pts/,
+    ],
+    [
+      "opener's game over a cuebid raise accepts a limit+ raise",
+      "1♠ 2♥ 3♥ P 4♠",
+      /ACCEPTING your CUEBID raise/,
+      /16-21/,
+    ],
+    [
+      "responder's suit rebid is a weak sign-off",
+      "1♣ P 1♥ P 1NT P 2♥",
+      /SIGN-OFF/,
+      /12-15/,
+    ],
+    [
+      "an overcaller's suit rebid stays in the overcall range",
+      "1♣ 1♥ X P 1♠ 2♥",
+      /OVERCALLER.*8-16/,
+      /12-15/,
+    ],
+    [
+      "a weak two's rebid after 2NT is a minimum",
+      "2♥ P 2NT P 3♥",
+      /MINIMUM weak two/,
+      /12-15/,
+    ],
+    [
+      "an overcaller's game over the cuebid is a sound overcall",
+      "1♣ P 1♦ 1♥ 2♣ 3♣ P 4♥",
+      /SOUND overcall/,
+      /forced|NO extra strength/,
+    ],
+    [
+      "a 1NT overcaller's raise is competitive",
+      "1♥ 1NT 2♥ 2♠ P 3♠",
+      /COMPETITIVE/,
+      /TOP of the range/,
+    ],
+    [
+      "a jump raise of an overcall over a negative double is preemptive",
+      "P P 1♦ 1♠ X 3♠",
+      /jump raise of an overcall/,
+      /Jordan/,
+    ],
+    ["a new suit over a takeout double is about 6-9", "1♦ X 1♠", /6-9/, /9-11/],
+    [
+      "a new major at game over a preempt is natural, to play",
+      "1♦ 3♠ 4♥",
+      /TO PLAY/,
+      /fit in hearts/,
+    ],
+    [
+      "raising the Stayman answer to 3 is invitational",
+      "1NT P 2♣ P 2♥ P 3♥",
+      /INVITATIONAL/,
+      /6-9/,
+    ],
+    [
+      "the penalty doubler's later suit shows the strong double",
+      "P 1NT X 2♦ P 2♥ 2♠",
+      /PENALTY double.*15\+/,
+      /OVERCALL/,
+    ],
+    [
+      "the Cappelletti relayer's new suit is natural, not a preference",
+      "1NT 2♣ X 2♦ P 2♠ X 3♣",
+      /natural clubs/,
+      /PREFERENCE back/,
+    ],
+    [
+      "responder's raise of opener's rebid minor is invitational",
+      "1♣ P 1♠ P 2♣ P 3♣",
+      /INVITATIONAL, about 10-12/,
+      /6-9/,
+    ],
+  ])("%s", (_name, auction, expected, notExpected) => {
+    const text = meaningOf(auction);
+    expect(text).toMatch(expected);
+    expect(text).not.toMatch(notExpected);
+    expect(meaningOf(auction, "lho")).not.toMatch(notExpected);
+  });
+
+  it("partner's raise says 'your' suit", () => {
+    expect(meaningOf("1♥ 2♣ 3♥")).toMatch(/RAISE of your 1♥/);
+  });
+
+  it("opener's reverse over interference still shows 17+", () => {
+    expect(meaningOf("1♦ P 1♥ 2♣ 2♠")).toMatch(/REVERSE.*17\+/);
+  });
+});

@@ -258,7 +258,7 @@ function fixAuction(
         hand,
         `1${suitSymbol(major)}`,
         "Show the 4-Card Major Over the Double",
-        `With only 3 ${pMinor} and 4 ${major}, bid 1${suitSymbol(major)} — showing the major beats a thin minor raise.`,
+        `With only 3 ${pMinor} and ${hand[major]} ${major}, bid 1${suitSymbol(major)} — showing the major beats a thin minor raise.`,
         `4+ ${major}, 6+ HCP.`,
       );
   }
@@ -543,7 +543,9 @@ function fixAuction(
     hand[oSuit] >= 6 &&
     pBid === "3NT" &&
     pFirst === "3NT" &&
-    base.bid === "Pass"
+    base.bid === "Pass" &&
+    // (not after a weak-two/preempt opening: partner placed the contract)
+    /^1[♥♠]$/.test(myFirst ?? "")
   )
     return rec(
       hand,
@@ -649,8 +651,8 @@ function fixAuction(
         hand,
         cheap,
         "Rebid Your Long Minor (Below 3NT)",
-        `A jump to ${base.bid} would bypass 3NT. Rebid the long suit at the cheapest level, ${cheap}, and keep 3NT in view.`,
-        `6+ ${oSuit}, extras.`,
+        `A jump to ${base.bid} would bypass 3NT. Rebid the long suit at the cheapest level, ${cheap}, and keep 3NT in view — you can show the extra strength on the next round.`,
+        `6+ ${oSuit}. The cheapest rebid promises no extras — partner reads it as a minimum (about 12-15) until you show more.`,
       );
   }
 
@@ -698,6 +700,46 @@ function fixAuction(
       `Partner's ${pBid} invites game (about 10-12 with a long ${pSuit} suit). With ${hcp} HCP and ${hand[pSuit]} ${pSuit}, accept: 3NT.`,
       "Accepting — game.",
     );
+
+  // "Double, then bid your suit" over their 1NT OPENING: a double of 1NT is
+  // PENALTY, never takeout — the story must not call it a takeout double.
+  if (
+    situation === "after-own-double" &&
+    /After the Strong Double/.test(base.category) &&
+    (context.doubledBid === "1NT" ||
+      (context.auctionOpeningBid === "1NT" &&
+        !context.partnerOpened &&
+        !context.doubleWasLeadDirecting))
+  ) {
+    const strongSuit = suitFromBid(base.bid);
+    if (strongSuit) {
+      const oppNow = highestBid([context.lhoBid, context.rhoBid]);
+      return {
+        ...base,
+        reasoning: `Over their 1NT opening your double was for PENALTY, not takeout — it already showed the strength (${hcp} HCP). ${oppNow ? `The opponents have run to ${oppNow}, so ` : ""}now show your ${hand[strongSuit]}-card ${strongSuit} suit: bid ${base.bid}. Passing would hide the suit partner needs to know about.`,
+        whatYourBidTellsPartner: `A strong hand (my penalty double) with a real ${hand[strongSuit]}-card ${strongSuit} suit. Raise with a fit and any values.`,
+      };
+    }
+  }
+
+  // Responder's pass after LHO's bid was passed round (LHO's bid is the
+  // last non-pass call): this pass ENDS the auction, so "partner gets
+  // another chance" is false — and a double now would be penalty, not
+  // negative.
+  const lhoLast = context.lhoBid;
+  if (
+    situation === "negative-double" &&
+    base.bid === "Pass" &&
+    lhoLast &&
+    isRealBid(lhoLast) &&
+    context.lastCall === lhoLast
+  )
+    return {
+      ...base,
+      category: `Pass — Let Them Play ${lhoLast}`,
+      reasoning: `LHO's ${lhoLast} has been passed around to you, so your pass ENDS the auction — partner gets no further chance. A double now would be for penalty, not negative. ${hcp < 6 ? `With only ${hcp} HCP you have nothing to add` : `With ${hcp} HCP and no suit worth bidding at this level, you have no clearly profitable action`}: defend ${lhoLast}.`,
+      whatYourBidTellsPartner: `Content to defend ${lhoLast} — the auction is over.`,
+    };
 
   return base;
 }

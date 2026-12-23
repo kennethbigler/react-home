@@ -67,11 +67,18 @@ export function getResponseToSimpleOC(
         };
       }
     }
-    if (supportPtsGate >= 10) {
-      // Compute the cue bid: opener's suit at cheapest level above partner's overcall
-      const opponentSuit = opponentBid
-        ? (suitFromBid(opponentBid) ?? "clubs")
-        : "clubs";
+    // With only 3 trumps, shortness is worth little: judge on high cards.
+    const cueValues = mySupport >= 4 ? supportPtsGate : hcp;
+    if (cueValues >= 10) {
+      // The cue bid is the OPENER's suit (not a responder's later suit) at
+      // the cheapest level above the current floor.
+      const openerSuitCue =
+        auctionOpeningBid && /^[1-3][♣♦♥♠]$/.test(auctionOpeningBid)
+          ? suitFromBid(auctionOpeningBid)
+          : undefined;
+      const opponentSuit =
+        openerSuitCue ??
+        (opponentBid ? (suitFromBid(opponentBid) ?? "clubs") : "clubs");
       // The cue must clear the CURRENT floor — partner's overcall AND any
       // raise the opponents made on top of it (e.g. 1♣-(1♠)-2♣ → cue is 3♣,
       // available RIGHT NOW, not a round later).
@@ -338,8 +345,12 @@ export function getResponseToSimpleOC(
     if (opponentBidSuit && hand.hasStopperInOpponentSuit !== true) {
       // No stopper in opponent's suit — cannot bid NT safely.  Bid my longest
       // BIDDABLE suit (never the opponents' suit) at the cheapest legal level;
-      // if there is none, pass.
-      if (noSafeSuitBid) {
+      // if there is none, pass.  A no-fit 4-level new suit with only 9-12
+      // commits to ten tricks: it needs a 6+ card suit.
+      if (
+        noSafeSuitBid ||
+        (cheapestMySuitLevel === 4 && myBiddableLen < 6)
+      ) {
         return {
           bid: "Pass",
           category: "Pass (No Stopper, No Biddable Suit)",

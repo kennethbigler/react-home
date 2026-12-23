@@ -1122,3 +1122,163 @@ describe("bidding | auction regressions", () => {
     });
   });
 });
+
+describe("bidding | fresh audit (seeds 160001-160500, 170001-172000)", () => {
+  it.each([
+    // opener's 1NT REBID (12-14) facing responder's next call
+    [
+      "new minor forcing: show 3-card support",
+      "KT75.AJ32.AJ7.T4",
+      "1D P 1H P 1N P 2C P",
+      "2♥",
+    ],
+    [
+      "new minor forcing over 1♣",
+      "KT75.AJ32.AJ7.T4",
+      "1C P 1H P 1N P 2D P",
+      "2♥",
+    ],
+    [
+      "new minor forcing: no fit, minimum → 2NT",
+      "KT75.AJ32.J7.QT4",
+      "1D P 1H P 1N P 2C P",
+      "2NT",
+    ],
+    [
+      "responder's reverse stays forcing over interference",
+      "KT75.AJ32.AJ7.T4",
+      "1D P 1H P 1N 2C 2S P",
+      "4♥",
+    ],
+    [
+      "sign-off in responder's suit is passed",
+      "KT75.AJ32.AJ7.T4",
+      "1D P 1H P 1N P 2H P",
+      "Pass",
+    ],
+    [
+      "preference to responder's 5-card first suit",
+      "KT75.AJ32.A7.JT4",
+      "1D P 1S P 1N P 2H P",
+      "2♠",
+    ],
+    [
+      "accept an invitational jump with a fit",
+      "KT75.AJ32.AJ7.T4",
+      "1D P 1H P 1N P 3H P",
+      "4♥",
+    ],
+    [
+      "accept the 2NT invite with a maximum 1NT rebid",
+      "KT75.AJ32.AQ7.T4",
+      "1D P 1S P 1N P 2N P",
+      "3NT",
+    ],
+    [
+      "decline the 2NT invite with a minimum 1NT rebid",
+      "KT75.AJ32.J97.T4",
+      "1D P 1S P 1N P 2N P",
+      "Pass",
+    ],
+  ])("%s", (_name, hand, history, expected) => {
+    expect(bid(hand, history)).toBe(expected);
+  });
+
+  it("explains new minor forcing, not interference", () => {
+    const r = recFor("KT75.AJ32.AJ7.T4", "1C P 1H P 1N P 2D P");
+    expect(r.category).toBe("Answer New Minor Forcing");
+    expect(r.reasoning).not.toMatch(/interference/);
+  });
+});
+
+describe("bidding | copy fixes (fresh audit)", () => {
+  it("names a 5-4-2-2 hand 'not balanced', not 'singleton or void'", () => {
+    const r = recFor("KQT62.84.Q763.42", "1D");
+    expect(r.bid).toBe("Pass");
+    expect(r.reasoning).toMatch(/not balanced \(5-4-2-2 shape\)/);
+    expect(r.reasoning).not.toMatch(/singleton or void/);
+  });
+
+  it("over a 1NT overcall talks about the penalty double, not a negative one", () => {
+    const r = recFor("JT7.8.J754.T8542", "1D 1N");
+    expect(r.bid).toBe("Pass");
+    expect(r.reasoning).toMatch(/PENALTY/);
+    expect(r.reasoning).not.toMatch(/need at least 6 pts/);
+  });
+
+  it.each([
+    ["J8754.K52.84.T76", "1D P P 1N P P"],
+    ["Q9.QT762.Q7.J762", "P P 1H 1S P 1N P P"],
+  ])("a pass that ends the auction promises no later chance (%s)", (h, a) => {
+    const r = recFor(h, a);
+    expect(r.bid).toBe("Pass");
+    expect(r.reasoning).toMatch(/ENDS the auction/);
+    expect(r.reasoning).not.toMatch(/another chance/);
+    expect(r.reasoning).not.toMatch(/negative double (here )?promises/);
+  });
+
+  it("keeps 'partner gets another chance' when the auction goes on", () => {
+    expect(recFor("Q9.QT762.Q7.J762", "P P 1H 1S").reasoning).toMatch(
+      /another chance/,
+    );
+  });
+
+  it("calls the 13+ cuebid raise limit-raise-or-better, not game forcing", () => {
+    const r = recFor("A2.T9.8632.AK973", "P 1S 2D");
+    expect(r.bid).toBe("3♦");
+    expect(r.category).toContain("Cuebid Raise");
+    expect(r.category).not.toMatch(/Game Forcing/);
+    expect(r.reasoning).toMatch(/limit raise or better/);
+  });
+
+  it("does not call a 19 HCP double a minimum when it passes", () => {
+    const r = recFor("AKQ9.Q8.A84.A874", "1D X 1H P 2D");
+    expect(r.bid).toBe("Pass");
+    expect(r.reasoning).toMatch(/19\+/);
+    expect(r.whatYourBidTellsPartner).not.toMatch(/minimum/);
+  });
+
+  it("after a negative double, passing partner's invitational jump plays it", () => {
+    const r = recFor("T98.4.Q9732.A632", "1D 1H X 2C 3S P");
+    expect(r.bid).toBe("Pass");
+    expect(r.reasoning).toMatch(/JUMP — an invitation/);
+    expect(r.whatYourBidTellsPartner).toMatch(/play 3♠/);
+    expect(r.whatYourBidTellsPartner).not.toMatch(/defend/);
+    expect(r.note).not.toMatch(/takeout/);
+  });
+
+  it("uses the real major length over the double", () => {
+    const r = recFor("Q92.Q83.AJT8765.", "P 1C X");
+    expect(r.bid).toBe("1♥");
+    expect(r.reasoning).toMatch(/7 hearts/);
+  });
+
+  it("the cheapest long-minor rebid does not promise extras", () => {
+    const r = recFor("T4.AQJT765.AQ7.3", "P P 1D 2C 2S P");
+    expect(r.bid).toBe("3♦");
+    expect(r.whatYourBidTellsPartner).toMatch(/minimum/);
+    expect(r.whatYourBidTellsPartner).not.toMatch(/, extras/);
+  });
+
+  it("a penalty double of 1NT is never called balanced or takeout when it is not", () => {
+    const pd = recFor("KQ7.A84.8.AKJ976", "P 1N");
+    expect(pd.bid).toBe("Double");
+    expect(pd.reasoning).not.toMatch(/\bbalanced/);
+    expect(pd.whatYourBidTellsPartner).not.toMatch(/\bbalanced/);
+    const next = recFor("KQ7.A84.8.AKJ976", "P 1N X 2D P 2H");
+    expect(next.bid).toBe("2♠");
+    expect(next.reasoning).toMatch(/PENALTY/);
+    expect(next.reasoning).not.toMatch(/Your takeout double/);
+  });
+
+  it.each([
+    ["KJT65..J4.KJ8763", "2H P 2N", /6-card spades/],
+    ["32.J2.KQ83.A7432", "1C P 1D P 2N P 3N", /5-card spades/],
+    ["AQJ53.QT4.5.7432", "P 1H P 2N", /5-card clubs/],
+  ])("passing over their NT names the long suit (%s)", (h, a, suit) => {
+    const r = recFor(h, a);
+    expect(r.bid).toBe("Pass");
+    expect(r.reasoning).toMatch(suit);
+    expect(r.reasoning).not.toMatch(/no long suit/);
+  });
+});

@@ -8078,9 +8078,30 @@ describe("bidding | getBidMeaning — 2NT and higher bids coverage", () => {
     expect(m.toLowerCase()).toContain("gerber");
   });
 
-  it("4♦ is Gerber ace-response or natural pre-empt", () => {
-    const m = getBidMeaning("4♦", "partner");
-    expect(m.toLowerCase()).toMatch(/gerber|ace|pre-empt/i);
+  it("4♦ is a Gerber ace-response only after partner's 4♣", () => {
+    expect(getBidMeaning("4♦", "partner")).toMatch(/natural/i);
+    expect(
+      getBidMeaning("4♦", "partner", {
+        prevHighBid: "4♣",
+        bidderPartnerPreviousBid: "4♣",
+      }),
+    ).toMatch(/gerber/i);
+  });
+
+  it("4♣ is Gerber only directly over partner's notrump", () => {
+    expect(
+      getBidMeaning("4♣", "partner", {
+        prevHighBid: "1NT",
+        bidderPartnerPreviousBid: "1NT",
+      }),
+    ).toMatch(/gerber/i);
+    expect(
+      getBidMeaning("4♣", "partner", {
+        prevHighBid: "3♥",
+        bidderPartnerPreviousBid: "3♥",
+        bidderPreviousBid: "Pass",
+      }),
+    ).not.toMatch(/likely gerber|: gerber/i);
   });
 
   it("5NT is Blackwood king ask or Grand Slam Force", () => {
@@ -14225,9 +14246,9 @@ describe("sim audit round 70 regressions", () => {
         rhoBid: "1NT",
       },
     );
-    expect(rec.bid).toBe("2♠");
-    expect(rec.category).toContain("Lifted by Interference");
-    expect(rec.reasoning).not.toMatch(/reverse/i);
+    // 2♠ above the 1♣ opening would be a reverse (17+): with a minimum and
+    // seven clubs, rebid the clubs instead — legal, never a phantom Pass.
+    expect(rec.bid).toBe("3♣");
   });
 
   it("without interference, the same hand still shows the suit at the natural 1-level (no regression)", () => {

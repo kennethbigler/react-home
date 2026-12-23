@@ -3,6 +3,7 @@ import {
   isMajor,
   analyzeHand,
   calcTPWithFit,
+  hasShortness,
   longestSuitInfo,
   SUIT_NAMES,
   suitFromBid,
@@ -736,11 +737,13 @@ export function getOvercall(
           ? "Penalty Double of 1NT"
           : "Strength Double of the 1NT Response (16+)",
         reasoning: ntWasOpeningPD
-          ? "With 16+ HCP balanced over opponent's 1NT, double for penalty. Your combined strength exceeds theirs."
+          ? analysis.isBalanced
+            ? `With ${hcp} HCP balanced over opponent's 1NT, double for penalty. Your combined strength exceeds theirs.`
+            : `With ${hcp} HCP over opponent's 1NT, double for penalty — your strength outweighs their 15-17, and your long ${longestSuitInfo(hand).name} suit gives the defense tricks (or a safe spot if partner is weak). Cappelletti's suit calls are for weaker distributional hands.`
           : `Their 1NT was a RESPONSE (6-10) to the ${auctionOpeningBid} opening, so this is not a penalty position — it is a STRENGTH double: with ${hcp} HCP you are far too strong for a simple overcall, and the double asks partner to bid (or pass for penalty with their suits stacked). Plan to show your strength with a notrump or suit rebid next.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: ntWasOpeningPD
-          ? "16+ HCP balanced. Penalty double — pass unless very unbalanced."
+          ? `${analysis.isBalanced ? "16+ HCP balanced" : "16+ HCP (strong — may hold a long suit)"}. Penalty double — pass unless very unbalanced.`
           : "A very strong hand (16+, often much more) — bid your best suit; I will describe further.",
         expectedResponses: ntWasOpeningPD
           ? [
@@ -982,7 +985,9 @@ export function getOvercall(
           : `The opponents' 1NT was a RESPONSE (their side opened a suit first), so both opponents are still describing their hands. Entering here (the "sandwich" seat) requires a good 5+ card suit and shape — with ${hcp} HCP and ${suitStoryNT}, pass and defend.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner:
-          "No clear action — limited hand, no long suit.",
+          longestOverNT >= 5
+            ? "No clear action — limited hand, no suit good enough to bid."
+            : "No clear action — limited hand, no long suit.",
         expectedResponses: [],
         confidence: "high",
       };
@@ -1014,11 +1019,17 @@ export function getOvercall(
       }
     }
 
-    // Default: Pass over NT with weak hand and no long suit
+    // Default: Pass over NT — say honestly whether the hand has a long suit.
+    const longStoryNT =
+      bestSuit.count < 5
+        ? `With only ${hcp} HCP and no long suit, passing over opponent's ${opponentBid} is safest.`
+        : hand.goodSuitQuality === false
+          ? `Your ${bestSuit.count}-card ${bestSuit.name} suit is too ragged to bid at the ${nextLevel}-level, and with only ${hcp} HCP passing over opponent's ${opponentBid} is safest.`
+          : `Your ${bestSuit.count}-card ${bestSuit.name} suit is not enough to compete at the ${nextLevel}-level with only ${hcp} HCP against their announced strength — pass over opponent's ${opponentBid}.`;
     return {
       bid: "Pass",
       category: `Pass Over Opponent's ${opponentBid}`,
-      reasoning: `With only ${hcp} HCP and no long suit, passing over opponent's ${opponentBid} is safest. Entering the auction at a higher level risks a large penalty.`,
+      reasoning: `${longStoryNT} Entering the auction at a higher level risks a large penalty.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: "No action — limited hand.",
       expectedResponses: [],
@@ -1068,7 +1079,9 @@ export function getOvercall(
     hcp <= 18 &&
     analysis.isBalanced &&
     hand.hasStopperInOpponentSuit !== false &&
-    (parseInt(opponentBid[0]) === 1 || !bothOpponentsBid)
+    (parseInt(opponentBid[0]) === 1 || !bothOpponentsBid) &&
+    // a natural NT overcall tops out at 3NT (4NT would be conventional)
+    BID_ORDER.indexOf(opponentBid) < BID_ORDER.indexOf("3NT")
   ) {
     const opponentIdx = BID_ORDER.indexOf(opponentBid);
     let ntLevel = 1;
@@ -1470,7 +1483,49 @@ export function getOvercall(
       best.count ===
         Math.max(hand.spades, hand.hearts, hand.diamonds, hand.clubs) &&
       hcp <= 15 &&
-      !oneLevelValues;
+      !oneLevelValues &&
+      // a 5-5 two-suiter is worth showing even without top honors
+      fiveCardSuits.length < 2;
+    // DOUBLE FIRST instead of overcalling (SAYC):
+    //  - 17+ with only a 5-card suit: too strong to overcall — double, then
+    //    bid the suit;
+    //  - classic takeout shape (0-1 in their suit, 3+ in every unbid suit)
+    //    with opening values, when the overcall would bury an unbid 4-card
+    //    major, enter at the 3-level, or show a ragged 5-card suit.
+    const unbidOthers = SUIT_NAMES.filter(
+      (n) => !oppShownSuits.has(n) && n !== best.name,
+    );
+    const unbidMajor4 = unbidOthers.some(
+      (n) => isMajor(n) && (hand[n as keyof Hand] as number) >= 4,
+    );
+    const takeoutShape =
+      inOpponentSuit <= 1 &&
+      unbidOthers.every((n) => (hand[n as keyof Hand] as number) >= 3);
+    const strongFive = hcp >= 17 && best.count === 5 && overcallLevel <= 2;
+    const shapeDouble =
+      takeoutShape &&
+      hcp >= 12 &&
+      parseInt(opponentBid[0]) <= 2 &&
+      ((unbidMajor4 && !isMajor(best.name)) ||
+        overcallLevel >= 3 ||
+        (hand.goodSuitQuality === false && best.count === 5));
+    if (strongFive || shapeDouble) {
+      return {
+        bid: "Double",
+        category: strongFive
+          ? "Double First (Too Strong to Overcall)"
+          : "Takeout Double Instead of Overcalling",
+        reasoning: strongFive
+          ? `With ${hcp} HCP you are too strong for a simple overcall (which tops out around 16-17). Double first; then bid your ${best.name} to show this strong one-suiter.`
+          : `With ${hcp} HCP, ${inOpponentSuit === 0 ? "a void" : "a singleton"} in their ${suitOpponent} and support for every unbid suit, a takeout double describes the hand better than ${overcallBid}${unbidMajor4 && !isMajor(best.name) ? " — it keeps your 4-card major in play" : overcallLevel >= 3 ? " at the 3-level" : " on a ragged suit"}. Partner picks the suit.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: strongFive
+          ? `Strong hand (17+) — I will bid ${best.name} next.`
+          : `Opening values, short in ${suitOpponent}, support for the unbid suits.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
     // A 2-level or higher overcall requires at least 10 HCP — with 8–9 fall
     // through to Pass.  A 3-level overcall needs 12+ with a 6-card suit, and a
     // simple overcall NEVER enters at the 4-level (over their game-level
@@ -1534,6 +1589,25 @@ export function getOvercall(
   // is short in their suit (no penalty double) and a partner who has shown
   // nothing, the sound action is to pass.
   const opponentLevel = parseInt(opponentBid[0]) || 0;
+  // Doubling a 4-level PREEMPT OPENING is takeout/optional ("do something
+  // intelligent") with real values — not a pure penalty double.
+  if (
+    opponentLevel === 4 &&
+    opponentBid === auctionOpeningBid &&
+    hcp >= 15 &&
+    inOpponentSuit <= 3
+  ) {
+    return {
+      bid: "Double",
+      category: "Optional Double of Their 4-Level Preempt",
+      reasoning: `Doubling a preempt is for takeout — "optional": it shows a good hand (${hcp} HCP) without a clear suit to bid. Partner bids a long suit, or passes with defensive tricks in ${suitOpponent}.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner:
+        "Good hand, no clear bid — pass to defend or bid a long suit.",
+      expectedResponses: [],
+      confidence: "medium",
+    };
+  }
   // At 4♣/4♦ (below game) a double is still TAKEOUT, but needs real values.
   const theirMinorFour = /^4[♣♦]$/.test(opponentBid);
   if (theirMinorFour && hcp >= 16 && inOpponentSuit <= 1) {
@@ -1677,12 +1751,17 @@ export function getOvercall(
     };
   }
 
-  // Unusual 2NT (5-5 in two lowest unbid suits)
+  // Unusual 2NT (5-5 in the TWO LOWEST unbid suits — over a major that is
+  // both minors; hearts joins only when a minor was opened)
   const lowest2Unbid = [
     { name: "clubs", count: hand.clubs },
     { name: "diamonds", count: hand.diamonds },
     { name: "hearts", count: hand.hearts },
-  ].filter((s) => s.name !== suitOpponent && s.count >= 5);
+    { name: "spades", count: hand.spades },
+  ]
+    .filter((s) => s.name !== suitOpponent)
+    .slice(0, 2)
+    .filter((s) => s.count >= 5);
 
   if (
     lowest2Unbid.length >= 2 &&
@@ -1726,8 +1805,13 @@ export function getOvercall(
         );
       }
       if (!analysis.isBalanced) {
+        const shape = [hand.spades, hand.hearts, hand.diamonds, hand.clubs]
+          .sort((a, b) => b - a)
+          .join("-");
         parts.push(
-          "Your hand is unbalanced (singleton or void), so a 1NT overcall (which requires a balanced hand) is not available.",
+          hasShortness(hand)
+            ? "Your hand is unbalanced (singleton or void), so a 1NT overcall (which requires a balanced hand) is not available."
+            : `Your hand is not balanced (${shape} shape), so a 1NT overcall (which requires a balanced hand) is not available.`,
         );
       }
       if (inOpponentSuit > 2) {
@@ -1810,6 +1894,9 @@ function negativeDoubleFitRaise(
   partnerFitND: number,
   minFitLength: number,
   pointTotal: number,
+  /** False when the hand lacks negative-double shape: then a 4-card major
+   *  no longer outranks the minor raise. */
+  negDoubleAvailable = true,
 ): BidRecommendation | null {
   if (
     partnerFitND < minFitLength ||
@@ -1827,7 +1914,7 @@ function negativeDoubleFitRaise(
       !openerBid.endsWith(suitSymbol(n)) &&
       !overcall.endsWith(suitSymbol(n)),
   );
-  if (minorFit && unbidMajor4) return null;
+  if (minorFit && unbidMajor4 && negDoubleAvailable) return null;
 
   const overcallIdxR = BID_ORDER.indexOf(overcall);
   const sym = suitSymbol(partnerSuitNameND);
@@ -1875,11 +1962,11 @@ function negativeDoubleFitRaise(
         bid: cueBidND,
         category:
           pointTotal >= 13
-            ? "Cuebid Raise (13+, Game Forcing)"
+            ? "Cuebid Raise (13+, Limit Raise or Better — Game Values)"
             : "Cuebid Raise (10-12, Limit Raise or Better)",
-        reasoning: `Partner opened ${openerBid} and you hold ${partnerFitND}-card support with ${pointTotal} TP. The cuebid of the overcalled suit (${cueBidND}) shows ${pointTotal >= 13 ? "a game-forcing raise" : "a limit raise with only 3 trumps (with 4, jump raise)"}.${pointTotal >= 13 ? " With game-going values you will insist on game." : " With 10-12, pass partner's minimum signoff."}`,
+        reasoning: `Partner opened ${openerBid} and you hold ${partnerFitND}-card support with ${pointTotal} TP. The cuebid of the overcalled suit (${cueBidND}) shows ${pointTotal >= 13 ? "a limit raise or better (10+) — it does not by itself force to game" : "a limit raise with only 3 trumps (with 4, jump raise)"}.${pointTotal >= 13 ? " With game-going values you will bid game even if partner signs off with a minimum." : " With 10-12, pass partner's minimum signoff."}`,
         handAnalysis: analysis,
-        whatYourBidTellsPartner: `${partnerFitND}-card ${partnerSuitNameND} support, ${pointTotal >= 13 ? "13+ pts — game-forcing" : "10-12 pts — limit raise"}.`,
+        whatYourBidTellsPartner: `${partnerFitND}-card ${partnerSuitNameND} support, ${pointTotal >= 13 ? "limit raise or better (this hand has 13+ and will reach game)" : "10-12 pts — limit raise"}.`,
         expectedResponses: [
           { partnerBid: "Return to the suit", meaning: "Minimum opener" },
           { partnerBid: "Game", meaning: "Accepting with extras" },
@@ -1984,11 +2071,22 @@ export function getNegativeDouble(
         confidence: "medium",
       };
     }
+    // Over a notrump overcall there is no negative double: a double of a
+    // natural 1NT is PENALTY, and 2NT over a 1-level opening is the Unusual
+    // Notrump (two suits).
+    const unusual2NT = overcall === "2NT" && /^1[♣♦♥♠]$/.test(openerBid);
     return {
       bid: "Pass",
-      category: "Pass (Too Weak for Negative Double)",
-      reasoning:
-        "With fewer than 6 HCP, pass. You need at least 6 pts for a negative double.",
+      category: overcall.endsWith("NT")
+        ? unusual2NT
+          ? "Pass Over the Unusual 2NT"
+          : `Pass Over the ${overcall} Overcall`
+        : "Pass (Too Weak for Negative Double)",
+      reasoning: !overcall.endsWith("NT")
+        ? "With fewer than 6 HCP, pass. You need at least 6 pts for a negative double."
+        : unusual2NT
+          ? `RHO's 2NT is the Unusual Notrump (two suits), not natural. With only ${hcp} HCP and no big fit to raise, pass — partner can still act.`
+          : `RHO overcalled ${overcall}. There is no negative double over a notrump overcall — a double would be PENALTY (about 10+ HCP). With only ${hcp} HCP, pass.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: "Too weak to act.",
       expectedResponses: [],
@@ -2059,6 +2157,26 @@ export function getNegativeDouble(
           { partnerBid: "Pass", meaning: "Accepting the penalty" },
         ],
         confidence: "high",
+      };
+    }
+    // Raise partner's MAJOR first: 3+ trumps, a competitive 2-level raise.
+    const openMajorNT = suitFromBid(openerBid);
+    if (
+      /^1[♥♠]$/.test(openerBid) &&
+      openMajorNT &&
+      overcall === "1NT" &&
+      (hand[openMajorNT as keyof Hand] as number) >= 3 &&
+      hcp >= 5
+    ) {
+      const raiseNT = `2${openerBid[1]}`;
+      return {
+        bid: raiseNT,
+        category: "Raise Partner's Major Over the 1NT Overcall",
+        reasoning: `RHO overcalled 1NT. With ${hand[openMajorNT as keyof Hand] as number}-card ${openMajorNT} support and ${hcp} HCP, raise to ${raiseNT} — the fit comes first; a double would be penalty (10+).`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `3+ ${openMajorNT}, about 5-9 — competing.`,
+        expectedResponses: [],
+        confidence: "medium",
       };
     }
     const ntNatural = SUIT_NAMES.find(
@@ -2269,6 +2387,7 @@ export function getNegativeDouble(
           partnerFitND,
           3,
           calcTPWithFit(hand),
+          false,
         )
       : null;
     if (threePlusRaise) return threePlusRaise;

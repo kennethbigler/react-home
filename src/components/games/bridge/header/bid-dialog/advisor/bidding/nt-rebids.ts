@@ -625,7 +625,10 @@ export function getRebidAfterNT(
 
   // ── Over MY 2NT opening (uncontested), 3♦/3♥ are JACOBY TRANSFERS and 3♣
   // is Stayman — never natural forcing suits.
-  if (!interference && myNTBid === "2NT") {
+  // (Not after a suit opening: a 2NT JUMP REBID has no transfers.)
+  const twoNTSystemsOn =
+    !myOpeningBid || myOpeningBid === "2NT" || myOpeningBid === "2♣";
+  if (!interference && myNTBid === "2NT" && twoNTSystemsOn) {
     if (partnerResponse === "3♦" || partnerResponse === "3♥") {
       const target = partnerResponse === "3♦" ? "hearts" : "spades";
       const targetBid = `3${suitSymbol(target)}`;
