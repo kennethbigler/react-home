@@ -1701,7 +1701,8 @@ export function getResponseToTwoClub(hand: Hand): BidRecommendation {
   // Positive response (8+ HCP)
   if (hcp >= 8) {
     const bestSuit = longestSuitInfo(hand);
-    if (bestSuit.length >= 5) {
+    // (a suit positive needs a good suit: 2 of the top 3 honors)
+    if (bestSuit.length >= 5 && hand.goodSuitQuality !== false) {
       // Majors are shown at the 2-level; minors at the 3-level (2♦ is the
       // artificial waiting bid and 2♣ is partner's own opening!).
       const posLevel =

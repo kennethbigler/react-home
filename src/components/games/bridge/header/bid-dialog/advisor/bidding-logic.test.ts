@@ -10404,13 +10404,13 @@ describe("bidding | audit fixes — branch coverage", () => {
     expect(rec.bid).toBe("2♦");
   });
 
-  it("1♥ response, 14 TP balanced, no fit/major → 3NT (13-16)", () => {
+  it("1♥ response, 14 balanced, no fit/major → a 2-over-1 first (1M–3NT is 15-17)", () => {
     const rec = getRecommendation(
       mkHand(14, 3, 2, 4, 4),
       ctx("responding-suit", { partnerBid: "1♥" }),
     );
-    expect(rec.bid).toBe("3NT");
-    expect(rec.category).toContain("13-16");
+    // 4-4 minors: the cheaper first
+    expect(rec.bid).toBe("2♣");
   });
 
   it("1♦ response, 13 TP unbalanced, no major → forcing 2/1 in longest", () => {
@@ -13777,15 +13777,14 @@ describe("sim audit round 63 regressions", () => {
     expect(rec.category).toContain("Balancing 1NT");
   });
 
-  it("an unbalanced 10-12 support hand with 4-card minor support makes the limit raise, not 2NT", () => {
+  it("9 HCP with 4-card minor support: a simple raise, not 2NT or a 3m jump (3m needs 10+ and 5 trumps)", () => {
     // seed 252 family: a singleton hand must never respond a "balanced" 2NT;
     // with 4-card support and 10-12 support points the minor limit raise fires.
     const rec = getRecommendation(
       { hcp: 9, spades: 1, hearts: 3, diamonds: 4, clubs: 5 },
       ctx("responding-suit", { partnerBid: "1♦" }),
     );
-    expect(rec.bid).toBe("3♦");
-    expect(rec.category).toContain("Limit Raise of the Minor");
+    expect(rec.bid).toBe("2♦");
   });
 
   it("an unbalanced 11-12 hand with a 5-card suit shows the suit instead of 2NT", () => {

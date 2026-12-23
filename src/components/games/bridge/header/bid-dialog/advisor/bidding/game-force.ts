@@ -181,7 +181,9 @@ export function gameForcingCall(
       )
         return `responder's reverse ${call}`;
       // a NEW suit at the 3-level after opener's rebid, or in competition
+      // (not 1NT–2♠–3♣–3♦: the minor transfer's sign-off in diamonds)
       if (
+        !(opening === "1NT" && realBy(responder)[0] === "2♠") &&
         call[0] === "3" &&
         !ourSuits.has(call.slice(1)) &&
         (openerRebidBefore || contested)

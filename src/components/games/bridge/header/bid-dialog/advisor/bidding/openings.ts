@@ -109,7 +109,8 @@ function getOpeningBidAnySeat(
     (!analysis.isBalanced &&
       tp >= 22 &&
       (hand.hcp >= 22 ||
-        (hand.hcp >= 18 && SUIT_NAMES.some((n) => hand[n] >= 6))))
+        (hand.hcp >= 21 && SUIT_NAMES.some((n) => hand[n] >= 6)) ||
+        (hand.hcp >= 18 && SUIT_NAMES.some((n) => hand[n] >= 7))))
   ) {
     return {
       bid: "2♣",

@@ -1498,7 +1498,7 @@ export function getRespondingToSuitAfterDouble(
   }
 
   if (
-    mySupport >= 3 &&
+    mySupport >= (suit === "hearts" || suit === "spades" ? 3 : 4) &&
     supportTP >= 10 &&
     // a weak shapely 5+ card raise jumps to game instead (below)
     !(
@@ -1547,8 +1547,10 @@ export function getRespondingToSuitAfterDouble(
     mySupport >= 4 &&
     supportTP >= 6 &&
     supportTP <= 9 &&
-    // a flat 8-9 makes a simple raise; the jump is weak or shapely
-    (hand.hcp <= 7 || hasShortness(hand))
+    // a flat 8-9 makes a simple raise; the jump is weak or shapely; a minor
+    // jump needs 5 trumps (a 9-card fit)
+    (hand.hcp <= 7 || hasShortness(hand)) &&
+    (suitIsMajor || mySupport >= 5)
   ) {
     return {
       bid: `3${suitSymbol(suit)}`,

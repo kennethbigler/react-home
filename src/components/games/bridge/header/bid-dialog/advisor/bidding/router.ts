@@ -66,6 +66,7 @@ import {
   getRespondToPartnerInvitation,
   getResponderRebid,
 } from "./second-turn-rebids";
+import { auctionFixes } from "./auction-fixes";
 import { contextualFallback } from "./contextual-fallback";
 import { isGameOrMore, rec } from "./refinement-helpers";
 import {
@@ -1051,7 +1052,11 @@ export function getRecommendation(
   context: AuctionContext,
 ): BidRecommendation {
   // Last word: in a game-forcing auction never pass below game.
-  return keepGameForce(hand, context, withSafetyNets(hand, context));
+  return keepGameForce(
+    hand,
+    context,
+    auctionFixes(hand, context, withSafetyNets(hand, context)),
+  );
 }
 
 function withSafetyNets(

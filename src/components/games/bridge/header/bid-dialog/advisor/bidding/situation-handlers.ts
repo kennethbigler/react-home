@@ -95,11 +95,16 @@ export function respondToSuitOpening(
       );
     }
   }
-  const responseRS = getResponseToSuit(hand, pOpen);
+  const responseRS = orderOneLevelResponse(
+    hand,
+    pOpen,
+    getResponseToSuit(hand, pOpen),
+  );
   // A passed hand's new suit is natural but NOT forcing.
   if (
     context.iAmPassedHand &&
-    responseRS.category.startsWith("2-Over-1 New Suit")
+    /^2[♣♦♥]$/.test(responseRS.bid) &&
+    responseRS.bid[1] !== pOpen[1]
   ) {
     return {
       ...responseRS,
@@ -108,7 +113,7 @@ export function respondToSuitOpening(
       whatYourBidTellsPartner: `10-12 HCP and a real ${responseRS.bid.slice(1)} suit — not forcing (passed hand).`,
     };
   }
-  return orderOneLevelResponse(hand, pOpen, responseRS);
+  return responseRS;
 }
 
 /**
@@ -123,10 +128,77 @@ function orderOneLevelResponse(
   base: BidRecommendation,
 ): BidRecommendation {
   if (!/^1[♣♦♥♠]$/.test(pOpen)) return base;
+  const rankOf = (n: SuitName) => "♣♦♥♠".indexOf(suitSymbol(n));
+  const pSuitO = suitFromBid(pOpen)!;
+  // 3NT over a major is 15-17 (booklet); 13-14 starts with a 2-over-1.
+  // 2NT over a minor is 13-15 balanced; 12 bids a suit (or 3m with five).
+  // A 3m limit raise needs 10+ HCP. A 2-over-1 starts with the LONGEST
+  // lower-ranking suit.
+  if (
+    (base.bid === "3NT" &&
+      (pSuitO === "hearts" || pSuitO === "spades") &&
+      hand.hcp < 15) ||
+    (base.bid === "2NT" &&
+      (pSuitO === "clubs" || pSuitO === "diamonds") &&
+      hand.hcp < 13) ||
+    (/^3[♣♦]$/.test(base.bid) && base.bid[1] === pOpen[1] && hand.hcp < 10)
+  ) {
+    const one = SUIT_NAMES.filter(
+      (n) => rankOf(n) > rankOf(pSuitO) && hand[n] >= 4,
+    ).sort((a, b) => hand[b] - hand[a] || rankOf(a) - rankOf(b))[0];
+    const two = SUIT_NAMES.filter(
+      (n) => rankOf(n) < rankOf(pSuitO) && hand[n] >= 4,
+    ).sort(
+      (a, b) =>
+        hand[b] - hand[a] ||
+        // 5-5 the higher, 4-4 the cheaper
+        (hand[a] >= 5 ? rankOf(b) - rankOf(a) : rankOf(a) - rankOf(b)),
+    )[0];
+    const nb =
+      base.bid === "2NT" && hand[pSuitO] >= 5
+        ? `3${pOpen[1]}`
+        : one
+          ? `1${suitSymbol(one)}`
+          : two && hand.hcp >= 10
+            ? `2${suitSymbol(two)}`
+            : /^3/.test(base.bid) && hand[pSuitO] >= 4
+              ? `2${pOpen[1]}`
+              : base.bid === "2NT"
+                ? "1NT"
+                : undefined;
+    if (nb)
+      return rec(
+        hand,
+        nb,
+        "Response Matched to the Point Range",
+        `${base.bid} needs ${base.bid === "3NT" ? "15-17" : base.bid === "2NT" ? "13-15" : "10-12 HCP"}; with ${hand.hcp} HCP bid ${nb} instead.`,
+        `${hand.hcp} HCP.`,
+      );
+  }
+  if (/^2[♣♦♥]$/.test(base.bid) && base.bid[1] !== pOpen[1]) {
+    const longest = SUIT_NAMES.filter(
+      (n) => rankOf(n) < rankOf(pSuitO) && hand[n] >= 4,
+    ).sort((a, b) => hand[b] - hand[a] || rankOf(b) - rankOf(a))[0];
+    if (
+      longest &&
+      suitSymbol(longest) !== base.bid[1] &&
+      hand[longest] > hand[suitFromBid(base.bid)!] &&
+      // 1♠–2♥ promises five hearts
+      !(longest === "hearts" && hand.hearts < 5)
+    )
+      return rec(
+        hand,
+        `2${suitSymbol(longest)}`,
+        "2-Over-1 in Your Longest Suit",
+        `Respond in your longest suit first: ${hand[longest]} ${longest} (2${suitSymbol(longest)}).`,
+        `10+ HCP, ${hand[longest]}+ ${longest} — forcing one round.`,
+      );
+  }
   const newSuitOrNT =
     base.bid === "1NT" ||
     (/^1[♣♦♥♠]$/.test(base.bid) && base.bid[1] !== pOpen[1]) ||
-    (/^3[♣♦]$/.test(base.bid) && base.bid[1] === pOpen[1]);
+    (/^3[♣♦]$/.test(base.bid) && base.bid[1] === pOpen[1]) ||
+    (/^2[♣♦]$/.test(base.bid) && base.bid[1] === pOpen[1]);
   if (!newSuitOrNT) return base;
   if (hand.hcp <= 4 || (hand.hcp === 5 && SUIT_NAMES.every((n) => hand[n] < 5)))
     return rec(
@@ -213,6 +285,17 @@ function orderOneLevelResponse(
         `10+ HCP, ${hand[lowerSuit]}+ ${lowerSuit}.`,
       );
   }
+  // A single minor raise: a 4+ card 1-level suit comes first.
+  if (/^2[♣♦]$/.test(base.bid))
+    return best && hand[best] >= 4
+      ? rec(
+          hand,
+          `1${suitSymbol(best)}`,
+          "New Suit Before Raising the Minor",
+          `Show your ${hand[best]}-card ${best} first (1${suitSymbol(best)}, forcing) — a minor raise can wait.`,
+          `${hand[best]}+ ${best}, 6+ HCP.`,
+        )
+      : base;
   // 1NT denies a 4-card suit you could bid at the 1-level.
   if (!best || suitSymbol(best) === base.bid[1]) return base;
   if (!/^1/.test(base.bid)) return base;
@@ -267,9 +350,12 @@ export function raiseFirstInCompetition(
       ? `4${open[1]}`
       : trumps >= 5 && hand.hcp <= 10 && level <= 4
         ? `4${open[1]}`
-        : trumps >= 4 && hand.hcp >= 5 && hand.hcp <= 10 && level <= 3
+        : trumps >= 4 && hand.hcp >= 5 && hand.hcp <= 12 && level <= 3
           ? raise
-          : trumps === 3 && supportPts >= 6 && hand.hcp <= 10 && level === 2
+          : trumps === 3 &&
+              supportPts >= (level === 2 ? 6 : 8) &&
+              hand.hcp <= 10 &&
+              level <= 3
             ? raise
             : undefined;
   if (!bid || BID_ORDER.indexOf(bid) <= BID_ORDER.indexOf(floor)) return base;

@@ -880,7 +880,11 @@ export function getResponderRebid(
       pNow.slice(1) !== open.slice(1) &&
       pNow.slice(1) !== mine.slice(1) &&
       !isRealBid(context.lhoBid) &&
-      !isRealBid(context.rhoBid)
+      !isRealBid(context.rhoBid) &&
+      // (after their double my 2-level suit was not a 2/1)
+      context.lhoBid !== "Double" &&
+      context.rhoBid !== "Double" &&
+      !context.oppDoubledMyOpeningDirectly
     ) {
       const mySuit = suitFromBid(mine)!;
       const openSuit = suitFromBid(open)!;
@@ -1241,7 +1245,8 @@ export function getResponderRebid(
     if (wasPreemptOpen) return 6;
     // Strong artificial 2♣: the 3NT rebid over the 2♦ waiting response is
     // specifically 25-27 balanced (2NT would be 22-24).
-    if (partnerFirst === "2♣") return partnerLatest === "3NT" ? 25 : 22;
+    if (partnerFirst === "2♣")
+      return partnerLatest === "3NT" && myBid === "2♦" ? 25 : 22;
     // Partner OPENED in notrump: the opening already defined the range
     // (1NT = 15-17, 2NT = 20-21) — later NT rebids (e.g. 3NT over my forcing
     // 3-level response) add NOTHING and must not be read as the 18-19 jump.
@@ -2550,7 +2555,14 @@ export function getProtectiveRebid(
     // competitive rebid of the long suit would understate by a lot.
     if (!iOvercalled && hcp >= 19 && oppHighPR) {
       const majorPR = (["hearts", "spades"] as const).find(
-        (m) => hand[m] >= 4 && m !== oppSuitPR && m !== myOpenSuit,
+        (m) =>
+          hand[m] >= 4 &&
+          m !== oppSuitPR &&
+          m !== myOpenSuit &&
+          // never a suit either opponent has bid
+          ![lhoBid, rhoBid].some(
+            (b) => isRealBid(b) && b.endsWith(suitSymbol(m)),
+          ),
       );
       const cheapPR = majorPR
         ? BID_ORDER.find(

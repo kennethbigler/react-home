@@ -41,6 +41,22 @@ supporting/dummy hand):**
 > to shortness points once a trump fit is found and you are the dummy.
 
 ## 3. When to count length vs shortness
+
+**The ranges in every table (opening 12–14 / 1NT 15–17; opener's rebids
+13–15 / 16–18 / 19–21; responses 6–10 / 10–12 / 13+) are read on ONE scale
+chosen by shape** (No Fear Bridge cheat sheet, "American five-card majors"):
+
+| Hand | Scale |
+|------|-------|
+| **Balanced** — 4-3-3-3, 4-4-3-2, 5-3-3-2 (no void, no singleton, at most one doubleton) | **HCP only** |
+| **Unbalanced** — anything else (5-4-2-2 and 6-3-2-2 count as unbalanced) | **Total points = HCP + length points** |
+| **Raising partner's suit** (a fit is known) | **HCP + shortness points instead of length points** |
+
+So 14 HCP with a 6-card suit (16 TP) is in the 16–18 jump-rebid band, but a
+balanced 14 HCP 5-3-3-2 is a 12–14 notrump rebid. The react-home Bid Advisor
+follows this: `isBalanced` (4333/4432/5332), `calcTP` (HCP + 1 per card beyond
+four), `calcTPWithFit` (HCP + shortness).
+
 - **Opener / no fit yet:** count HCP + length points.
 - **Raising partner's suit (you'll be dummy):** count HCP + shortness points.
 - **Notrump contracts:** count HCP only (+1 for a strong 5-card suit, but

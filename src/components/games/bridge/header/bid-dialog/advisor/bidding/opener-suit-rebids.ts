@@ -1383,7 +1383,13 @@ export function getRebidAfterSuit(
       // The invite is only right when slam (33) is REACHABLE opposite
       // partner's shown MAXIMUM: a 2NT-then-3NT partner showed 11-12 (max
       // 12 → need 21+); a direct 3NT response showed 13-16 (max 16 → 17+).
-      const partnerMax3NT = partnerFirstBid === "2NT" ? 12 : 16;
+      // (a 3NT after other bids — e.g. preference first — tops out ~13)
+      const partnerMax3NT =
+        partnerFirstBid === "2NT"
+          ? 12
+          : !partnerFirstBid || partnerFirstBid === "3NT"
+            ? 16
+            : 13;
       if (hand.hcp >= 33 - partnerMax3NT) {
         return {
           bid: "4NT",
@@ -1458,7 +1464,8 @@ export function getRebidAfterSuit(
           ? `4${suitSymbol(myOpenSuit)}`
           : `5${suitSymbol(myOpenSuit)}`;
       const jordanSignoff = `3${suitSymbol(myOpenSuit)}`;
-      if (tp >= 16) {
+      // (the fit is known: count shortness, per the raising scale)
+      if (tp >= 16 || calcTPWithFit(hand) >= 16) {
         return {
           bid: jordanGameBid,
           category: "Accept Jordan 2NT (16+ TP)",
@@ -1767,6 +1774,35 @@ export function getRebidAfterSuit(
               confidence: "medium",
             };
           }
+          // the second suit may still be biddable at the 2-level over a
+          // cheaper interference (e.g. 2♥ over their 2♦)
+          const cheapSide = SUIT_NAMES.filter(
+            (n) =>
+              n !== myOpenSuit &&
+              hand[n] >= 4 &&
+              !interferenceBid.endsWith(suitSymbol(n)) &&
+              (SUIT_RANK_NT[n] ?? 0) < mySuitRankNT,
+          )
+            .map((n) => ({
+              n,
+              b: BID_ORDER.find(
+                (x, k) =>
+                  k > BID_ORDER.indexOf(interferenceBid) &&
+                  x.endsWith(suitSymbol(n)),
+              ),
+            }))
+            .find((x) => x.b?.[0] === "2");
+          const stillCheap = cheapSide?.b;
+          if (stillCheap && cheapSide)
+            return {
+              bid: stillCheap,
+              category: `Show Second Suit Over Interference (${stillCheap})`,
+              reasoning: `The opponents' ${interferenceBid} still leaves room to show your ${cheapSide.n} at the 2-level: ${stillCheap}.`,
+              handAnalysis: analysis,
+              whatYourBidTellsPartner: `5+ ${myOpenSuit} and 4+ ${cheapSide.n}.`,
+              expectedResponses: [],
+              confidence: "medium",
+            };
           const theirSuitIsMySecond =
             !interferenceBid.endsWith("NT") &&
             interferenceBid.slice(1) === suitSymbol(lowerSideSuit);
@@ -1885,7 +1921,7 @@ export function getRebidAfterSuit(
       // (14+ support), not the 16+ an ordinary undisclosed-maximum needs.
       if (partnerDoubledEarlier && acceptLegal) {
         const inviteGameBid = `${gameLvl}${suitSymbol(partnerSuit)}`;
-        if (supportTP >= 14) {
+        if (supportTP >= 14 && !(analysis.isBalanced && hand.hcp <= 13)) {
           return {
             bid: inviteGameBid,
             category: "Accept the Invite After Your Double Answer (Maximum)",
@@ -2875,6 +2911,24 @@ export function getRebidAfterSuit(
         confidence: "medium",
       };
     }
+    // A second 5-card suit: show it rather than rebid the first.
+    const second5 = SUIT_NAMES.find(
+      (n) =>
+        n !== myOpenSuit &&
+        hand[n] >= 5 &&
+        !(interferenceBid ?? "").endsWith(suitSymbol(n)),
+    );
+    const second5Bid = second5 ? cheapestAbove(suitSymbol(second5)) : undefined;
+    if (myOpenSuitLen === 5 && second5Bid && second5Bid[0] === "2")
+      return {
+        bid: second5Bid,
+        category: "Show Your Second 5-Card Suit After Partner's Double",
+        reasoning: `With 5-5 in ${myOpenSuit} and ${second5}, show the second suit (${second5Bid}) rather than rebid the first — partner can choose.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `5+ ${myOpenSuit} and 5+ ${second5}.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
     if (myOpenSuitLen >= 5) {
       const rebidBid =
         interferenceBid && isRealBid(interferenceBid)
