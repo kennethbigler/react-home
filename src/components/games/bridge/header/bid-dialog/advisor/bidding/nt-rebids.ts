@@ -558,7 +558,7 @@ export function getResponderNTRebid(
       category: `No Fit for Partner's ${suitSymbol(partnerSuit)} — Bid ${ntBid}`,
       reasoning:
         `Partner bid ${partnerNaturalBid} showing ${partnerSuit}, but you hold only ${mySuitLen} card${mySuitLen !== 1 ? "s" : ""} in that suit. ` +
-        `No fit — ${ntBid === "3NT" ? "bid 3NT to play the notrump game" : "pass, as 3NT is already the contract"}.` +
+        `No fit — ${ntBid === "3NT" ? "bid 3NT to play the notrump game" : "pass — partner chose their long suit over notrump"}.` +
         `${hcp >= 14 ? " Combined values are in game range." : ""}`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: `No ${partnerSuit} fit — prefer notrump.`,
@@ -1314,8 +1314,13 @@ export function getStaymanOpenerRebid(
     if (pMajor) {
       const fitLen = hand[pMajor as keyof Hand] as number;
       const hasFit = fitLen >= 3;
-      // 3M (5 cards, game-forcing) must reach game: treat it like a maximum
-      const isMax = hcp >= 16 || partnerContinuation?.[0] === "3";
+      // 3M (5 cards, game-forcing) must reach game even with a minimum
+      const gameForcing = partnerContinuation?.[0] === "3";
+      const isMax = hcp >= 16 || gameForcing;
+      const goGame =
+        hcp >= 16
+          ? `With a maximum (${hcp} HCP)`
+          : `Partner's ${partnerContinuation} is game-forcing, so even with a minimum (${hcp} HCP)`;
       const sym = suitSymbol(pMajor);
       // 2×2 grid (per SAYC / bridgebum / CMU):
       //   fit + max  → 4M (game in major)
@@ -1325,10 +1330,10 @@ export function getStaymanOpenerRebid(
       const bid = hasFit ? (isMax ? `4${sym}` : "Pass") : isMax ? "3NT" : "2NT";
       const reasoning = hasFit
         ? isMax
-          ? `You denied a 4-card major (2♦) but hold ${fitLen}-card ${pMajor} support. With a maximum (${hcp} HCP), raise to game: 4${sym}.`
+          ? `You denied a 4-card major (2♦) but hold ${fitLen}-card ${pMajor} support. ${goGame}, raise to game: 4${sym}.`
           : `You denied a 4-card major (2♦) but hold ${fitLen}-card ${pMajor} support. With a minimum (${hcp} HCP), Pass — partner's invitation is declined, and 2${sym} is a playable partial with your fit.`
         : isMax
-          ? `You denied a 4-card major (2♦) and have only ${fitLen}-card ${pMajor} support (no fit). With a maximum (${hcp} HCP), bid 3NT — game in NT is the right spot.`
+          ? `You denied a 4-card major (2♦) and have only ${fitLen}-card ${pMajor} support (no fit). ${goGame}, bid 3NT — game in NT is the right spot.`
           : `You denied a 4-card major (2♦) and have only ${fitLen}-card ${pMajor} support (no fit). With a minimum (${hcp} HCP), bid 2NT — this declines the game invitation and offers NT as the strain. Do NOT pass: leaving partner in 2${sym} on a 5-2 fit is worse than playing 2NT. Partner will pass 2NT with a minimum or bid 3NT with a maximum.`;
       const whatTellsPartner = hasFit
         ? isMax

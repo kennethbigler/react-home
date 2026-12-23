@@ -17,6 +17,14 @@ describe("bidding | game force detection", () => {
     expect(gf("2♣ P 2♦ P 2♠ P", 3)).toBeDefined();
     expect(gf("2♣ P 2♦ P 2NT P", 3)).toBeUndefined();
     expect(gf("2♣ P 2♦ P 2♠ P 3♣ P", 1)).toBeUndefined();
+    // after a positive response the force stays
+    expect(gf("2♣ P 2♥ P 2NT P", 3)).toBeDefined();
+    expect(gf("2♣ P 2♥ P 2♠ P 3♣ P", 1)).toBeDefined();
+  });
+
+  it("no responder's reverse after Stayman", () => {
+    expect(gf("1NT P 2♣ P 2♦ P 2♥ P", 1)).toBeUndefined();
+    expect(gf("1NT P 2♣ P 2♥ P 2♠ P", 1)).toBeUndefined();
   });
 
   it("Jacoby 2NT and a direct 2NT over a minor", () => {

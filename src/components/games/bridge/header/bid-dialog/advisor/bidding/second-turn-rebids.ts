@@ -1,4 +1,9 @@
-import { BID_ORDER, highestBid, isRealBid } from "./bid-order";
+import {
+  BID_ORDER,
+  cheapestBidAbove,
+  highestBid,
+  isRealBid,
+} from "./bid-order";
 import {
   analyzeHand,
   calcTPWithFit,
@@ -1085,13 +1090,24 @@ export function getResponderRebid(
               (b, i) => i > floorJSIdx && b.endsWith(suitSymbol(mySuitNameJS)),
             )
           : undefined;
-      const fallbackJS = raiseJS ?? rebidJS ?? preferenceJS;
+      // …else preference to opener's FIRST suit with 3+, else 3NT — never
+      // a raise of the jump-shift suit on 1-2 cards.
+      const firstSuitJS = suitFromBid(context.partnerFirstBid);
+      const firstPrefJS =
+        firstSuitJS && hand[firstSuitJS] >= 3
+          ? BID_ORDER.find(
+              (b, i) => i > floorJSIdx && b.endsWith(suitSymbol(firstSuitJS)),
+            )
+          : undefined;
+      const ntJS = BID_ORDER.indexOf("3NT") > floorJSIdx ? "3NT" : undefined;
+      const fallbackJS =
+        raiseJS ?? rebidJS ?? firstPrefJS ?? ntJS ?? preferenceJS;
       if (fallbackJS) {
         return {
           bid: fallbackJS,
           category:
             "Keep the Force Alive After Jump Shift (19-21, Game-Forcing)",
-          reasoning: `Partner's ${pLatestRV} is a JUMP SHIFT — 19-21 TP, a game-forcing two-suiter. Even with only ${tp} TP you must NOT sign off below game: this auction is forced. ${raiseJS ? `With ${myFitJS2}-card support for partner's ${secondSuitNameJS} (they promised 4+), raise to ${fallbackJS} — an 8-card fit is guaranteed.` : rebidJS ? `Rebid your ${myLenJS}-card ${mySuitNameJS} suit (${fallbackJS}) to keep describing your hand.` : `Bid ${fallbackJS} to keep the auction alive while partner continues to describe their hand.`}`,
+          reasoning: `Partner's ${pLatestRV} is a JUMP SHIFT — 19-21 TP, a game-forcing two-suiter. Even with only ${tp} TP you must NOT sign off below game: this auction is forced. ${raiseJS ? `With ${myFitJS2}-card support for partner's ${secondSuitNameJS} (they promised 4+), raise to ${fallbackJS} — an 8-card fit is guaranteed.` : rebidJS ? `Rebid your ${myLenJS}-card ${mySuitNameJS} suit (${fallbackJS}) to keep describing your hand.` : fallbackJS === firstPrefJS ? `Give preference to partner's first suit (${fallbackJS}) with ${firstSuitJS ? hand[firstSuitJS] : 3} cards.` : fallbackJS === "3NT" ? "With no fit for either of partner's suits, bid 3NT." : `Bid ${fallbackJS} to keep the auction alive while partner continues to describe their hand.`}`,
           handAnalysis: analysis,
           whatYourBidTellsPartner:
             "Continuing to describe the hand — the auction is forced to game regardless of my exact strength.",
@@ -1122,6 +1138,24 @@ export function getResponderRebid(
       (!isRealBid(context.partnerBid) ||
         BID_ORDER.indexOf(respFloorRR) > BID_ORDER.indexOf(context.partnerBid))
     ) {
+      // Partner RAISED my major: we have a fit — bid on, don't double.
+      const myMajor = suitFromBid(context.myFirstBid);
+      const fitGame =
+        (myMajor === "hearts" || myMajor === "spades") &&
+        suitFromBid(context.partnerBid) === myMajor
+          ? cheapestBidAbove(respFloorRR, suitSymbol(myMajor))
+          : undefined;
+      if (fitGame && parseInt(fitGame[0]) <= 5) {
+        return {
+          bid: fitGame,
+          category: "Bid On in Our Agreed Major",
+          reasoning: `Partner raised your ${myMajor}, so your side has a fit. With ${tp} TP bid on to ${fitGame} rather than defend.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `${myMajor} fit and values — to play.`,
+          expectedResponses: [{ partnerBid: "Pass", meaning: "To play" }],
+          confidence: "medium",
+        };
+      }
       return {
         bid: "Double",
         category: "Values Double of Their Game-Level Jam",
@@ -1137,6 +1171,24 @@ export function getResponderRebid(
       };
     }
     if (respFloorRR && (parseInt(respFloorRR[0]) || 0) >= 4 && tp < 13) {
+      // …unless partner raised my major and their bid is below our game:
+      // with 10+ HCP bid it.
+      const myMajor4 = suitFromBid(context.myFirstBid);
+      const fit4 =
+        (myMajor4 === "hearts" || myMajor4 === "spades") &&
+        suitFromBid(context.partnerBid) === myMajor4
+          ? cheapestBidAbove(respFloorRR, suitSymbol(myMajor4))
+          : undefined;
+      if (fit4 && fit4[0] === "4" && hand.hcp >= 10)
+        return {
+          bid: fit4,
+          category: "Bid Game in Our Agreed Major",
+          reasoning: `Partner raised your ${myMajor4} and the opponents' ${respFloorRR} is below our game. With ${hand.hcp} HCP and the fit, bid ${fit4}.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `${myMajor4} fit, sound values — to play.`,
+          expectedResponses: [{ partnerBid: "Pass", meaning: "To play" }],
+          confidence: "medium",
+        };
       return {
         bid: "Pass",
         category: isGameOrMore(respFloorRR)
@@ -1702,7 +1754,11 @@ export function getResponderRebid(
           (pLatestSuit !== pFirstSuit &&
             !partnerLatest?.endsWith("NT") &&
             hand[pLatestSuit] <= 1));
-      if (shortUnbid || shortInPartner) {
+      // (not after a strong 2♣: its 2♣/2♦ are artificial, not suits)
+      if (
+        (shortUnbid || shortInPartner) &&
+        context.auctionOpeningBid !== "2♣"
+      ) {
         let bid: string | undefined;
         let why = "";
         if (unbid.length === 1) {

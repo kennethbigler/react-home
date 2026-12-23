@@ -13,6 +13,7 @@ import {
 } from "./bid-order";
 import {
   hasShortness,
+  calcTPWithFit,
   SUIT_NAMES,
   suitFromBid,
   suitSymbol,
@@ -42,6 +43,114 @@ export function refineResponderRebid(
   const pSuit = suitFromBid(pBid);
   const mySuit1 = suitFromBid(myFirst);
   const pFirstSuit = suitFromBid(pFirst);
+
+  const uncontested = ![context.lhoBid, context.rhoBid].some(
+    (b) => isRealBid(b) || b === "Double",
+  );
+
+  // Opener JUMPED to game in my 1-level major (19-21): with 13+ slam is
+  // likely (33+) — ask for aces.
+  if (
+    /^Accept Partner's Game/.test(base.category) &&
+    uncontested &&
+    /^1[♥♠]$/.test(myFirst) &&
+    myPrev === myFirst &&
+    /^1[♣♦♥♠]$/.test(pFirst) &&
+    pBid === `4${myFirst[1]}` &&
+    hcp >= 13
+  ) {
+    return rec(
+      hand,
+      "4NT",
+      "Slam Try Opposite Opener's Game Jump (Blackwood)",
+      `Partner's jump to ${pBid} shows about 19-21. With ${hcp} HCP the partnership has 33+ — slam is likely: ask for aces with 4NT.`,
+      "Slam interest — how many aces?",
+    );
+  }
+
+  // After a 2-over-1, a 2NT rebid is 11-12: with 13+ bid game.
+  if (
+    base.bid === "2NT" &&
+    uncontested &&
+    /^2[♣♦♥]$/.test(myFirst) &&
+    /^1[♦♥♠]$/.test(pFirst) &&
+    "♣♦♥♠".indexOf(myFirst[1]) < "♣♦♥♠".indexOf(pFirst[1]) &&
+    hcp >= 13 &&
+    BID_ORDER.indexOf("3NT") > floor
+  )
+    return rec(
+      hand,
+      "3NT",
+      "3NT After Your 2-Over-1 (13+)",
+      `Your 2-over-1 promised 10+, and 2NT now would show only 11-12. With ${hcp} HCP opposite an opener, bid game: 3NT.`,
+      "Game values — to play.",
+    );
+
+  // Opener re-raised my major (1M–2M–3M asks for the top of the raise):
+  // accept with 9+ HCP or 10+ support points.
+  if (
+    base.bid === "Pass" &&
+    uncontested &&
+    /^1[♥♠]$/.test(pFirst) &&
+    myFirst === `2${pFirst[1]}` &&
+    pBid === `3${pFirst[1]}` &&
+    (hcp >= 9 || calcTPWithFit(hand) >= 10)
+  )
+    return rec(
+      hand,
+      `4${pFirst[1]}`,
+      "Accept Opener's Game Try (Top of the Raise)",
+      `Partner's 3${pFirst[1]} asks whether your raise is a minimum (6-7) or a maximum (8-10). With ${hcp} HCP you are at the top: bid 4${pFirst[1]}.`,
+      "Maximum raise — game.",
+    );
+
+  // Opener rebid their minor at the 2-level: with 4+ support and 10-12,
+  // invite with 3 of it.
+  if (
+    base.bid === "Pass" &&
+    uncontested &&
+    /^1[♣♦]$/.test(pFirst) &&
+    pBid === `2${pFirst[1]}` &&
+    /^1[♦♥♠]$/.test(myFirst) &&
+    pFirstSuit &&
+    hand[pFirstSuit] >= 4 &&
+    hcp >= 10 &&
+    hcp <= 12
+  )
+    return rec(
+      hand,
+      `3${pFirst[1]}`,
+      "Invite With Support for Opener's Minor",
+      `Partner rebid ${pBid}. With ${hand[pFirstSuit]}-card support and ${hcp} HCP, invite: 3${pFirst[1]}.`,
+      `${pFirstSuit} support, 10-12 — invitational.`,
+    );
+
+  // Invitational 2NT is wrong with game values, or with shortness and a
+  // long suit of my own.
+  if (/^Invitational 2NT After Opener's Rebid/.test(base.category)) {
+    const short = SUIT_NAMES.some((n) => hand[n] <= 1);
+    if (short && mySuit1 && hand[mySuit1] >= 6) {
+      const cheap = above(myFirst[1]);
+      const bid =
+        cheap && hcp >= 10 && cheap[0] === "2" ? `3${myFirst[1]}` : cheap;
+      if (bid && parseInt(bid[0]) <= 3)
+        return rec(
+          hand,
+          bid,
+          "Rebid Your Long Suit (Not Balanced)",
+          `2NT promises a balanced hand. With ${hand[mySuit1]} ${mySuit1} and shortness, rebid the suit: ${bid}${bid[0] === "3" && cheap !== bid ? " — the jump invites game" : ""}.`,
+          `${hand[mySuit1]}+ ${mySuit1}, not balanced.`,
+        );
+    }
+    if (hcp >= 13 && BID_ORDER.indexOf("3NT") > floor)
+      return rec(
+        hand,
+        "3NT",
+        "3NT With Game Values (Not an Invitation)",
+        `With ${hcp} HCP opposite an opening bid game is certain — bid 3NT rather than invite with 2NT.`,
+        "Game values — to play.",
+      );
+  }
 
   // 2♣–2♦–2M: with 3+ support, 4M is the weak raise, 3M shows values.
   if (
@@ -83,7 +192,9 @@ export function refineResponderRebid(
   // 3NT without a stopper in the opponents' suit: show my long suit instead.
   if (
     /^Bid 3NT After Opener's Rebid/.test(base.category) &&
-    hand.hasStopperInOpponentSuit === false
+    hand.hasStopperInOpponentSuit === false &&
+    // partner's own notrump over their suit already promised a stopper
+    !pBid.endsWith("NT")
   ) {
     // a 6-card major: just bid its game; otherwise cue-bid their suit to
     // ask partner for a stopper (forcing).
@@ -278,8 +389,9 @@ export function refineResponderRebid(
     );
   }
 
-  // Partner opened a major and raised my 2/1 suit to the 3-level: forcing
-  // (room to find 3NT) — with 3+ in partner's major bid its game, else 3NT.
+  // Partner opened a major and raised my 2/1 suit to the 3-level: limited
+  // (12-15), not forcing — with 12+ go to game: partner's major with 3+,
+  // else 3NT.
   if (
     pFirstSuit &&
     mySuit1 &&
@@ -287,7 +399,8 @@ export function refineResponderRebid(
     /^2[♣♦♥]$/.test(myFirst) &&
     myPrev === myFirst &&
     pBid === `3${myFirst[1]}` &&
-    !context.iAmPassedHand && // a passed hand's 2/1 is not forcing
+    !context.iAmPassedHand &&
+    hcp >= 12 &&
     base.bid === "Pass"
   ) {
     const pMajor = pFirstSuit === "hearts" || pFirstSuit === "spades";
@@ -296,8 +409,8 @@ export function refineResponderRebid(
     return rec(
       hand,
       bid,
-      "Continue Over Opener's Raise of Your 2/1 (Forcing)",
-      `Partner's raise of your ${mySuit1} after your 2-over-1 is forcing. ${bid === "3NT" ? "With no fit for partner's major, bid 3NT." : `With ${hand[pFirstSuit]} ${pFirstSuit}, bid game in partner's major: ${bid}.`}`,
+      "Bid Game Over Opener's Raise of Your 2/1",
+      `Partner's raise of your ${mySuit1} shows a minimum opener with support (12-15). With ${hcp} HCP game is on. ${bid === "3NT" ? "With no fit for partner's major, bid 3NT." : `With ${hand[pFirstSuit]} ${pFirstSuit}, bid game in partner's major: ${bid}.`}`,
       bid === "3NT" ? "Game in notrump." : `${pFirstSuit} support — game.`,
     );
   }
@@ -457,7 +570,10 @@ export function refineAdvancerRebid(
   // that shows a strong hand (17+). Never pass with values.
   const pSuit = suitFromBid(pBid);
   const doubledFirst =
-    !!context.partnerHasDoubled && (pFirst === "" || pFirst === pBid);
+    !!context.partnerHasDoubled &&
+    (pFirst === "" || pFirst === pBid) &&
+    // (not partner's reopening double of their own opening)
+    pFirst !== context.auctionOpeningBid;
   const mySuitNow = suitFromBid(myPrev);
   // Every suit an opponent has bid: the doubler bidding one is a CUE-BID.
   const oppSyms = new Set(

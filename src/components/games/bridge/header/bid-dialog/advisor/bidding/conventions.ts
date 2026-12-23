@@ -5,7 +5,6 @@ import {
   hasShortness,
   hasVoid,
   longestSuitInfo,
-  SUIT_NAMES,
   suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
@@ -1283,13 +1282,10 @@ export function getGrandSlamForceResponse(
   const suitLen = hand[suit];
   const suitSym = suitSymbol(suit);
 
-  // Use the suit-quality answer when it is about the trump suit (the
-  // longest suit); otherwise fall back to an HCP proxy (A+K = 7 HCP).
-  const trumpIsLongest = SUIT_NAMES.every((s) => hand[s] <= suitLen);
+  // The player's answer about the trump honors; without one, an HCP proxy
+  // (A+K = 7 HCP). (A "good suit" answer is not enough: QJT is good.)
   const hasTwoOfTopThree =
-    trumpIsLongest && hand.goodSuitQuality !== undefined
-      ? hand.goodSuitQuality
-      : hand.hcp >= 7 && suitLen >= 5;
+    hand.topTrumpHonors ?? (hand.hcp >= 7 && suitLen >= 5);
 
   return {
     bid: hasTwoOfTopThree ? `7${suitSym}` : `6${suitSym}`,

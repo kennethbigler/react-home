@@ -209,6 +209,37 @@ function isMyBidPassedOut(
  * Derives the AuctionContext (including Situation) from an AuctionState.
  * This replaces the manual Situation dropdown.
  */
+/** The real bid my latest double (or redouble) sat over. */
+function bidMyDoubleHit(
+  completedRounds: readonly BidRound[],
+  currentRound: BidRound,
+  myPosition: BiddingPosition,
+): string | undefined {
+  const flat: { seat: BiddingPosition; call: string }[] = [];
+  for (const r of completedRounds) {
+    for (const p of POSITIONS) {
+      const b = r[p];
+      if (b !== undefined) flat.push({ seat: p, call: b });
+    }
+  }
+  for (const p of POSITIONS) {
+    if (p < myPosition && currentRound[p] !== undefined)
+      flat.push({ seat: p, call: currentRound[p] });
+  }
+  for (let i = flat.length - 1; i >= 0; i--) {
+    if (
+      flat[i].seat === myPosition &&
+      (flat[i].call === "Double" || flat[i].call === "Redouble")
+    ) {
+      for (let j = i - 1; j >= 0; j--) {
+        if (isRealBid(flat[j].call)) return flat[j].call;
+      }
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
 function deriveSituationCore(
   state: AuctionState,
   vulnerability: Vulnerability = "none",
@@ -1794,31 +1825,11 @@ function deriveSituationCore(
         // back to the CURRENT (possibly since-raised) opponent bid and
         // over-counts the jump, e.g. reading a raise after the double as if
         // it were the doubled call itself.
-        const myDoubledBidAOD = (() => {
-          const flatAOD: { seat: BiddingPosition; call: string }[] = [];
-          for (const r of completedRounds) {
-            for (const p of POSITIONS) {
-              const b = r[p];
-              if (b !== undefined) flatAOD.push({ seat: p, call: b });
-            }
-          }
-          for (const p of POSITIONS) {
-            if (p < myPosition && currentRound[p] !== undefined)
-              flatAOD.push({ seat: p, call: currentRound[p] });
-          }
-          for (let i = flatAOD.length - 1; i >= 0; i--) {
-            if (
-              flatAOD[i].seat === myPosition &&
-              (flatAOD[i].call === "Double" || flatAOD[i].call === "Redouble")
-            ) {
-              for (let j = i - 1; j >= 0; j--) {
-                if (isRealBid(flatAOD[j].call)) return flatAOD[j].call;
-              }
-              return undefined;
-            }
-          }
-          return undefined;
-        })();
+        const myDoubledBidAOD = bidMyDoubleHit(
+          completedRounds,
+          currentRound,
+          myPosition,
+        );
         return {
           situation: "after-own-double",
           partnerBid: partnerBid ?? undefined,
@@ -2123,12 +2134,18 @@ function deriveSituationCore(
         myLastNonPassAction === "Redouble") &&
       isRealBid(partnerBid)
     ) {
+      // the bid my double actually hit (e.g. "1NT" for a penalty double)
+      const myDoubleHit = bidMyDoubleHit(
+        completedRounds,
+        currentRound,
+        myPosition,
+      );
       return {
         situation: "after-own-double",
         partnerBid,
         rhoBid: effectiveRhoBid,
         vulnerability: vul,
-        ...(opponentOpenBid === "1NT" && { doubledBid: "1NT" }),
+        ...(myDoubleHit && { doubledBid: myDoubleHit }),
       };
     }
 
@@ -2300,11 +2317,16 @@ function deriveSituationCore(
         vulnerability: vul,
       };
     }
+    // Partner's EARLIER real bid (e.g. a Cappelletti 2♣ before this 3♣).
+    const partnerEarlier = completedRounds
+      .map((r) => r[partner])
+      .find((b) => isRealBid(b) && b !== partnerBid);
     return {
       situation: "responding-to-simple-oc",
       partnerBid,
       rhoBid: effectiveRhoBid,
       vulnerability: vul,
+      ...(partnerEarlier && { partnerFirstBid: partnerEarlier }),
     };
   }
 

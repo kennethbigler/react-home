@@ -974,11 +974,26 @@ export function getRebidAfterSuit(
     // A limit raise (partner bids at EXACTLY the 3-level, e.g. 3♠ over 1♠) shows 10-12 HCP.
     // A game jump (4-level, e.g. 4♠ over 1♠) shows opener had 19+ TP and is forcing game.
     // A simple raise (2-level) shows only 6-9 pts — need 19+ TP to commit to game.
-    // BUT in a CONTESTED auction (an opponent doubled or overcalled), a jump
-    // raise to the 3-level is PREEMPTIVE (weak, ~6-9), not a limit raise — so it
-    // must not be treated as invitational.
-    const isLimitRaise = partnerBidLvl === 3 && !contested;
-    const isPreemptiveJumpRaise = partnerBidLvl === 3 && contested;
+    // After a takeout DOUBLE a jump raise is PREEMPTIVE (weak, ~6-9; Jordan
+    // 2NT is the limit raise). After an OVERCALL it stays a limit raise
+    // (SAYC booklet).
+    // (only a real JUMP: 1♥–(2♠)–3♥ is a plain competitive raise)
+    const cheapestOwnRaise = BID_ORDER.find(
+      (b, i) =>
+        i >
+          BID_ORDER.indexOf(
+            interferenceBid && isRealBid(interferenceBid)
+              ? interferenceBid
+              : myOpeningBid,
+          ) && b.endsWith(suitSymbol(myOpenSuit)),
+    );
+    const raiseWasJump = !contested || cheapestOwnRaise?.[0] === "2";
+    const jumpAfterDouble =
+      partnerBidLvl === 3 && contested && oppDoubledMyOpening;
+    const isLimitRaise =
+      partnerBidLvl === 3 && !jumpAfterDouble && raiseWasJump;
+    const isPreemptiveJumpRaise =
+      partnerBidLvl === 3 && contested && !isLimitRaise;
     const isGameJump = partnerBidLvl >= 4;
     const isMajorSuit = myOpenSuit === "hearts" || myOpenSuit === "spades";
     const gameLevelBid = isMajorSuit
@@ -1077,6 +1092,18 @@ export function getRebidAfterSuit(
     if (isGameJump) {
       const iOpenedPreemptGJ =
         (parseInt(myOpeningBid[0]) || 1) >= 2 && !myOpeningBid.endsWith("NT");
+      // a 4-level MINOR raise in competition is just competing, not a jump
+      const competitiveMinor = !isMajorSuit && contested && partnerBidLvl === 4;
+      if (competitiveMinor && !iOpenedPreemptGJ)
+        return {
+          bid: "Pass",
+          category: "Pass Partner's Competitive Raise",
+          reasoning: `Partner's ${partnerResponse} competes over the opponents' bidding — a raise for the partscore, not a jump or a game try. With nothing extra to show, pass.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `Accepting ${partnerResponse}.`,
+          expectedResponses: [],
+          confidence: "high",
+        };
       return {
         bid: "Pass",
         category: iOpenedPreemptGJ
@@ -1237,7 +1264,8 @@ export function getRebidAfterSuit(
     // Accept limit raise after partner's 3-level limit raise.  Fit established —
     // use short-suit support points.  Limit raise shows 10-12; combined game odds
     // are good once opener has ~14 support points.
-    if (isLimitRaise && supportTP >= 14) {
+    // (a contested MINOR limit raise needs more: eleven tricks)
+    if (isLimitRaise && supportTP >= (contested && !isMajorSuit ? 16 : 14)) {
       return {
         bid: gameLevelBid,
         category: `Accept Limit Raise (${supportTP} support pts)`,
@@ -2215,6 +2243,40 @@ export function getRebidAfterSuit(
       if (reverseSuit && (oneLevelAvailableRV || reverseShapeOk)) {
         const reverseBid = `2${suitSymbol(reverseSuit)}`;
         const oneLevelAvailable = oneLevelAvailableRV;
+        // Balanced 18-19: rebid 2NT — a jump shift shows a two-suiter.
+        if (
+          oneLevelAvailable &&
+          analysis.isBalanced &&
+          hand.hcp >= 18 &&
+          hand.hcp <= 19 &&
+          /^1/.test(partnerResponse)
+        ) {
+          return {
+            bid: "2NT",
+            category: "2NT Rebid (18-19 Balanced)",
+            reasoning: `Balanced with ${hand.hcp} HCP: rebid 2NT (18-19). A jump shift would promise a two-suited hand; partner can still find a ${reverseSuit} fit.`,
+            handAnalysis: analysis,
+            whatYourBidTellsPartner: "18-19 balanced — invitational to game.",
+            expectedResponses: [
+              { partnerBid: "Pass", meaning: "Minimum" },
+              { partnerBid: "3NT", meaning: "Game values" },
+            ],
+            confidence: "high",
+          };
+        }
+        // 19+ with a reverse suit: jump shift (game-forcing) instead.
+        if (!oneLevelAvailable && hand.hcp >= 19) {
+          const jsRev = `3${suitSymbol(reverseSuit)}`;
+          return {
+            bid: jsRev,
+            category: `Jump Shift (${hand.hcp} HCP — Game Forcing)`,
+            reasoning: `With ${hand.hcp} HCP game is certain opposite any response: JUMP SHIFT to ${jsRev} (game-forcing) rather than reverse to ${reverseBid}, which partner could answer with a minimum and stop short.`,
+            handAnalysis: analysis,
+            whatYourBidTellsPartner: `19+, ${myOpenSuit} and ${reverseSuit} — game-forcing.`,
+            expectedResponses: [],
+            confidence: "high",
+          };
+        }
         if (oneLevelAvailable && tp < 19) {
           // Too weak for the jump shift — just bid the suit at the 1-level.
           return {
@@ -2386,6 +2448,7 @@ export function getRebidAfterSuit(
       // the jump rebid.
       const partnerTwoOverOne =
         !interferenceBid &&
+        !oppDoubledMyOpening && // after a double a new suit is not a 2/1
         isRealBid(partnerResponse) &&
         /^2[♣♦♥]$/.test(partnerResponse) &&
         partnerResponse.slice(1) !== myOpeningBid.slice(1) &&
@@ -2552,6 +2615,29 @@ export function getRebidAfterSuit(
           confidence: "high",
         };
       }
+      // After a 2-over-1 (10+) the jump rebid is forcing: game values.
+      const after2over1 =
+        !interferenceBid &&
+        !oppDoubledMyOpening &&
+        /^2[♣♦♥]$/.test(partnerResponse) &&
+        /^1[♦♥♠]$/.test(myOpeningBid) &&
+        "♣♦♥♠".indexOf(partnerResponse[1]) < "♣♦♥♠".indexOf(myOpeningBid[1]);
+      if (after2over1)
+        return {
+          bid: jumpRebidBid,
+          category: "Jump Rebid After a 2-Over-1 (Forcing)",
+          reasoning: `Partner's 2-over-1 promised 10+, so with ${tp} TP and a good ${myOpenSuitLen}-card ${myOpenSuit} suit game is certain. The jump to ${jumpRebidBid} is FORCING: it sets the suit and leaves room for slam.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `Good ${myOpenSuitLen}+ ${myOpenSuit}, extra values — forcing; tell me more.`,
+          expectedResponses: [
+            {
+              partnerBid: `4${suitSymbol(myOpenSuit)}`,
+              meaning: "Minimum — game",
+            },
+            { partnerBid: "New suit / 4NT", meaning: "Slam interest" },
+          ],
+          confidence: "medium",
+        };
       return {
         bid: jumpRebidBid,
         category: `Jump Rebid (${tp} TP — Medium Opener)`,
@@ -2666,7 +2752,10 @@ export function getRebidAfterSuit(
           pIsMajorNT &&
           (hand[partnerSuit as keyof Hand] as number) >= 3 &&
           raiseOverIntf &&
-          parseInt(raiseOverIntf[0]) <= 2
+          // the 3-level needs a 4th trump
+          (parseInt(raiseOverIntf[0]) <= 2 ||
+            ((hand[partnerSuit as keyof Hand] as number) >= 4 &&
+              parseInt(raiseOverIntf[0]) <= 3))
         ) {
           return {
             bid: raiseOverIntf,
@@ -2824,7 +2913,9 @@ export function getRebidAfterSuit(
   if (
     partnerSuit &&
     partnerSuit !== myOpenSuit &&
-    /^[1-2][♠♥♦♣]$/.test(partnerResponse)
+    /^[1-2][♠♥♦♣]$/.test(partnerResponse) &&
+    // (partner REBIDDING their suit is a sign-off, not a new forcing suit)
+    (partnerFirstBid ?? partnerResponse) === partnerResponse
   ) {
     const cheapestOwnIdx = Math.max(
       BID_ORDER.indexOf(partnerResponse),
@@ -2839,9 +2930,12 @@ export function getRebidAfterSuit(
       return {
         bid: cheapestOwn,
         category: "Rebid Opening Suit (Forced — No Better Call)",
-        reasoning: `Partner's ${partnerResponse} is a new suit — forcing for one round, so you may not pass. With no 4-card fit for ${partnerSuit}, no reverse or jump available, and no balanced NT shape, rebid your ${myOpenSuit} (${cheapestOwn}) at the cheapest level — the standard least-distortion escape for an awkward minimum hand.`,
+        reasoning: `Partner's ${partnerResponse} is a new suit — forcing for one round, so you may not pass. With no 4-card fit for ${partnerSuit}, no reverse or jump available, and no balanced NT shape, rebid your ${myOpenSuit} (${cheapestOwn}) at the cheapest level — the standard least-distortion escape for an awkward ${hand.hcp >= 16 ? "hand (your extra values can wait: the auction is still forcing)" : "minimum hand"}.`,
         handAnalysis: analysis,
-        whatYourBidTellsPartner: `Minimum opener with no clear second suit or fit — repeating ${myOpenSuit} as the least-bad option.`,
+        whatYourBidTellsPartner:
+          hand.hcp >= 16
+            ? `No clear second suit or fit — repeating ${myOpenSuit} for now (not a minimum).`
+            : `Minimum opener with no clear second suit or fit — repeating ${myOpenSuit} as the least-bad option.`,
         expectedResponses: [],
         confidence: "low",
       };

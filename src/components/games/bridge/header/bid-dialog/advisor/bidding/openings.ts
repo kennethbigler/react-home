@@ -104,7 +104,12 @@ function getOpeningBidAnySeat(
   // recommends it.
   if (
     (analysis.isBalanced && hand.hcp >= 22) ||
-    (!analysis.isBalanced && tp >= 22)
+    // unbalanced: about nine tricks — 22+ HCP, or 18+ with a 6-card suit
+    // (a 5-4 hand with 21 HCP opens at the 1-level)
+    (!analysis.isBalanced &&
+      tp >= 22 &&
+      (hand.hcp >= 22 ||
+        (hand.hcp >= 18 && SUIT_NAMES.some((n) => hand[n] >= 6))))
   ) {
     return {
       bid: "2♣",
@@ -413,7 +418,8 @@ function getOpeningBidAnySeat(
   }
 
   // Unbalanced opening bids (13-21 TP)
-  if (tp >= 13 && tp <= 21) {
+  // (a 22+ TP hand that is not a 2♣ opener also opens here)
+  if (tp >= 13) {
     // 5+ card major — but SAYC opens the LONGEST suit first: a minor strictly
     // longer than the best major (e.g. 5 spades with 7 clubs) is opened ahead
     // of it; the major is shown on later rounds.

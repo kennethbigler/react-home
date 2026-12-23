@@ -774,12 +774,12 @@ describe("bidding | responding-suit", () => {
     expect(rec.bid).toBe("1NT");
   });
 
-  it("11 balanced, no 4-card major over 1♣ → 1NT, not 2NT (SAYC: 2NT = 13-15 GF)", () => {
+  it("11 balanced, no 4-card major over 1♣ → a new suit (1NT is 6-10, 2NT is 13-15)", () => {
     const rec = getRecommendation(
       mkHand(11, 3, 3, 4, 3),
       ctx("responding-suit", { partnerBid: "1♣" }),
     );
-    expect(rec.bid).toBe("1NT");
+    expect(rec.bid).toBe("1♦");
   });
 
   it("11 TP with 4 spades over 1♣ → 1♠ (show major first)", () => {
@@ -2582,9 +2582,9 @@ describe("bidding | responding-suit-after-double", () => {
     expect(rec.category).toContain("Jordan");
   });
 
-  it("4-card support, 6-9 pts → pre-emptive jump raise; 3-card → simple raise", () => {
+  it("4-card support, weak → pre-emptive jump raise; 3-card → simple raise", () => {
     const rec = getRecommendation(
-      mkHand(8, 3, 4, 3, 3),
+      mkHand(7, 3, 4, 3, 3),
       ctx("responding-suit-after-double", { partnerBid: "1♥" }),
     );
     expect(rec.bid).toBe("3♥");
@@ -5973,19 +5973,17 @@ describe("bidding | clean game M — competitive hand, overcall, game try", () =
     expect(rec.bid).toBe("2♠");
   });
 
-  it("P1 after partner's PREEMPTIVE jump raise in competition, 15 TP → Pass", () => {
-    // 1♥-(1♠)-3♥: an opponent overcalled, so partner's jump raise is PREEMPTIVE
-    // (weak, ~6-9 with extra trumps) in SAYC — the cuebid would show a real
-    // limit-raise-or-better.  With a routine 15-TP opener there is no game
-    // opposite a weak raise, so Pass (not 4♥).  (Previously the engine read this
-    // as an invitational limit raise and overbid to game.)
+  it("P1 after partner's jump raise over an overcall (a LIMIT raise), 15 TP → 4♥", () => {
+    // 1♥-(1♠)-3♥: after an OVERCALL the jump raise stays a limit raise
+    // (10-12, 4+ trumps), as in the SAYC booklet (product decision). With 15
+    // support points accept: 4♥. (After a takeout double it is preemptive.)
     const state: AuctionState = {
       myPosition: 1,
       completedRounds: [{ 1: "1♥", 2: "1♠", 3: "3♥", 4: "Pass" }],
       currentRound: {},
     };
     const rec = getRecommendation(p1Hand, deriveSituation(state, "none"));
-    expect(rec.bid).toBe("Pass");
+    expect(rec.bid).toBe("4♥");
   });
 });
 
@@ -8970,19 +8968,26 @@ describe("bidding | overcalling — over opponent's 1NT", () => {
 // ── 10. Negative double — cuebid overcall (Michaels) (lines ~2906-2917) ───────
 
 describe("bidding | negative-double — cuebid overcall (Michaels)", () => {
-  it("partner opened 1♠, RHO bids 2♠ (Michaels cuebid) → Pass", () => {
+  it("partner opened 1♠, RHO bids 2♠ (Michaels cuebid): raise with 4 trumps", () => {
     const rec = getRecommendation(
       mkHand(8, 4, 4, 3, 2),
       ctx("negative-double", { myPreviousBid: "1♠", rhoBid: "2♠" }),
     );
-    expect(rec.bid).toBe("Pass");
-    expect(rec.category).toContain("Cuebid");
+    expect(rec.bid).toBe("3♠");
   });
 
-  it("partner opened 1♥, RHO bids 2♥ (Michaels) → Pass", () => {
+  it("partner opened 1♥, RHO bids 2♥ (Michaels): raise with 4 trumps", () => {
     const rec = getRecommendation(
       mkHand(9, 4, 4, 3, 2),
       ctx("negative-double", { myPreviousBid: "1♥", rhoBid: "2♥" }),
+    );
+    expect(rec.bid).toBe("3♥");
+  });
+
+  it("partner opened 1♠, RHO bids 2♠ (Michaels) without a fit → Pass", () => {
+    const rec = getRecommendation(
+      mkHand(8, 2, 4, 4, 3),
+      ctx("negative-double", { myPreviousBid: "1♠", rhoBid: "2♠" }),
     );
     expect(rec.bid).toBe("Pass");
     expect(rec.category).toContain("Cuebid");
@@ -9567,11 +9572,19 @@ describe("bidding | negative-double — 4+ card support for opener's major", () 
     expect(rec.category).toContain("Cuebid Raise");
   });
 
-  it("partner 1♥, RHO 2♣, I have 4♥ + 10 TP → cuebid limit raise (round 31)", () => {
-    // Limit-or-better raises go through the cue of the overcalled suit;
-    // direct raises stay weak/competitive.
+  it("partner 1♥, RHO 2♣, I have 4♥ + 10 TP → jump raise (limit)", () => {
+    // After an overcall the jump raise is a limit raise (SAYC booklet).
     const rec = getRecommendation(
       mkHand(10, 3, 4, 3, 3),
+      ctx("negative-double", { myPreviousBid: "1♥", rhoBid: "2♣" }),
+    );
+    expect(rec.bid).toBe("3♥");
+    expect(rec.category).toContain("Limit Raise");
+  });
+
+  it("partner 1♥, RHO 2♣, 3♥ + 10 TP → cuebid limit raise", () => {
+    const rec = getRecommendation(
+      mkHand(10, 3, 3, 4, 3),
       ctx("negative-double", { myPreviousBid: "1♥", rhoBid: "2♣" }),
     );
     expect(rec.bid).toBe("3♣");
@@ -13383,8 +13396,9 @@ describe("sim audit round 54 regressions", () => {
 });
 
 describe("sim audit round 55 regressions", () => {
-  it("a bust with a huge fit jump-raises preemptively instead of passing", () => {
-    // seed 228: 5 HCP, 6 clubs, diamond void over the 1♥ overcall → 3♣.
+  it("a bust with a huge fit raises instead of passing (no limit jump)", () => {
+    // seed 228: 5 HCP, 6 clubs, diamond void over the 1♥ overcall → 2♣
+    // (a jump to 3♣ would now show a limit raise).
     const rec = getRecommendation(
       { hcp: 5, spades: 4, hearts: 3, diamonds: 0, clubs: 6 },
       {
@@ -13393,8 +13407,8 @@ describe("sim audit round 55 regressions", () => {
         rhoBid: "1♥",
       },
     );
-    expect(rec.bid).toBe("3♣");
-    expect(rec.category).toContain("Preemptive Jump Raise");
+    expect(rec.bid).toBe("2♣");
+    expect(rec.category).toContain("Competitive Raise");
   });
 
   it("a flat bust still passes under 6 HCP", () => {

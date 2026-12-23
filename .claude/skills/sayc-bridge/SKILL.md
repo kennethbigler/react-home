@@ -50,7 +50,7 @@ as authoritative for this domain.
 
 | File | Use it for |
 |------|-----------|
-| `references/app-audit.md` | Auditing/fixing react-home Bid Advisor: sim-audit, seat-by-seat loop, explanation panels, i-icon meanings, pass criteria |
+| `references/app-audit.md` | Auditing/fixing react-home Bid Advisor: sim-audit, **saycbridge oracle (automatic second opinion — use it every audit)**, seat-by-seat loop, explanation panels, i-icon meanings, pass criteria |
 | `references/hand-evaluation.md` | HCP, distribution points, Rule of 20/15/22, quick tricks, losing-trick count, re-evaluation after a fit |
 | `references/opening-bids.md` | All opening bids: 1-of-a-suit, 1NT/2NT/3NT, strong 2♣, weak 2s, preempts, 3rd/4th seat openings, choosing between suits |
 | `references/responses-1level-suit.md` | Responding to 1♣/1♦/1♥/1♠: raises, new suits, NT responses (1M–1NT = 6–9 NF), limit/jump raises, Jacoby 2NT, splinters, Bergen raises |
@@ -101,5 +101,14 @@ If the user asks to audit, simulate, or verify the Bid Advisor / bidding app:
 
 1. Open **`references/app-audit.md`** and follow it (sim-audit first, then
    fogged seat-by-seat review of bid + explanation panels + i-icon text).
-2. Use this skill’s other references as the SAYC source of truth for each call.
-3. Fix engine/copy bugs as found; pass only after **3 consecutive clean deals**.
+2. **Always run the saycbridge oracle** — the automatic second opinion:
+   `npm run saycbridge-oracle -- FIRST LAST` (fresh seeds, e.g. 500 deals),
+   and `npm run saycbridge-oracle -- --cases FILE.json` to check specific
+   hands. It finds far more errors than manual review (first run: 87 clear
+   advisor errors in 500 deals vs ~3% in hand audits). Triage every
+   disagreement — saycbridge is a second opinion, not the truth.
+   Prefer it over ad-hoc manual review rounds; manual review alone does not
+   converge.
+3. Use this skill’s other references as the SAYC source of truth for each call.
+4. Fix engine/copy bugs as found, each with a regression test; pass only
+   after **3 consecutive clean deals** and a triaged oracle run.

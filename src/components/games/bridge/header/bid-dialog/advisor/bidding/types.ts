@@ -31,6 +31,11 @@ export interface Hand {
    * caller that never sets it sees the same advice as before.
    */
   goodSuitQuality?: boolean;
+  /**
+   * Optional: 2 of the top 3 trump honors (A, K, Q)? Asked only to answer
+   * the Grand Slam Force.
+   */
+  topTrumpHonors?: boolean;
 }
 
 export type Vulnerability = "none" | "we-only" | "they-only" | "both";

@@ -116,15 +116,24 @@ export function caseToInputs(c: SaycCase): {
     },
     vul,
   );
-  // Answer the stopper question about the SAME suit the UI asks about, then
-  // re-ask with that answer in place (as the UI does) before filtering.
-  const stopperSuit = getHandQuestions(hand, context).opponentSuit;
-  const answered: Hand = stopperSuit
-    ? {
-        ...hand,
-        hasStopperInOpponentSuit: hasStopper(bySym[suitSymbol(stopperSuit)]),
-      }
-    : hand;
+  // Answer the stopper (and trump-honors) questions about the SAME suit the
+  // UI asks about, then re-ask with those answers in place (as the UI does)
+  // before filtering.
+  const { opponentSuit: stopperSuit, trumpSuit } = getHandQuestions(
+    hand,
+    context,
+  );
+  const answered: Hand = {
+    ...hand,
+    ...(stopperSuit && {
+      hasStopperInOpponentSuit: hasStopper(bySym[suitSymbol(stopperSuit)]),
+    }),
+    ...(trumpSuit && {
+      topTrumpHonors:
+        ["A", "K", "Q"].filter((r) => bySym[suitSymbol(trumpSuit)].includes(r))
+          .length >= 2,
+    }),
+  };
   return {
     hand: answeredHand(answered, getHandQuestions(answered, context)),
     context,

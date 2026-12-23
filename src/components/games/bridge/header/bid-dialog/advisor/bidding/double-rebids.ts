@@ -366,7 +366,26 @@ export function getRebidAfterNegativeDouble(
   // Per SAYC / bridgebum.com: "Bid partner's shown suit with only 3 cards (last resort)."
   // Showing 3-card support is preferred over rebidding a 5-card minor.
   if (myFitLen === 3) {
-    const threeCardBid = liftStrain(tp >= 17 ? 2 : 1, suitSymbol(shownSuit));
+    const cheapest3 = liftStrain(1, suitSymbol(shownSuit));
+    // 19+: cue-bid their suit (game-forcing) rather than a mere answer
+    const theirSym3 = overcall.match(/[♠♥♦♣]$/)?.[0];
+    const cue3 = theirSym3 ? liftStrain(1, theirSym3) : undefined;
+    if (hand.hcp >= 19 && cue3 && parseInt(cue3[0]) <= 3) {
+      return {
+        bid: cue3,
+        category: "Cue-Bid After Negative Double (19+, Game-Forcing)",
+        reasoning: `Partner's negative double showed ${shownSuit} and 6+ points. With ${hand.hcp} HCP game is certain: cue-bid their suit (${cue3}) — game-forcing — then show your 3-card ${shownSuit} support.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "19+ — game-forcing; tell me more.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    }
+    // 17-18: jump one level in partner's suit (invitational)
+    const threeCardBid =
+      tp >= 17
+        ? liftStrain(parseInt(cheapest3[0]) + 1, suitSymbol(shownSuit))
+        : cheapest3;
     // The opponents' raise pushed the answer to the 3-level: with only a
     // 3-card fit (a 4-3 at best) and a minimum, the double is NOT forcing
     // over their bid — pass rather than stretch on 7 trumps.  At the 4-level
@@ -543,15 +562,18 @@ export function getRebidAfterNegativeDouble(
 //   • 2-level suit – Natural escape: weak hand with a 5+ card suit
 export function getResponseTo1NTDoubled(
   hand: Hand,
-  /** Partner answered my redouble relay with a forced 2♣: bid naturally. */
-  afterRelay = false,
+  /**
+   * Partner has left 1NT — a forced 2♣ answer to my redouble relay, or their
+   * own runout: my bids are now natural.
+   */
+  partnerLeft?: { partnerBid: string; relay: boolean },
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { hcp } = hand;
   const { tp } = analysis;
 
   // ── Redouble: 10+ HCP — confident the contract will make (or opponents will suffer) ──
-  if (hcp >= 10) {
+  if (hcp >= 10 && !partnerLeft) {
     return {
       bid: "Redouble",
       category: "Redouble After Opponent's Double of 1NT (10+ HCP)",
@@ -582,14 +604,26 @@ export function getResponseTo1NTDoubled(
 
   if (escapeSuit && tp >= 2) {
     const suitTitle = escapeSuit.charAt(0).toUpperCase() + escapeSuit.slice(1);
-    // After partner's forced 2♣ answer to my redouble relay: natural.
-    if (afterRelay) {
+    // Partner has left 1NT (relay answer or runout): natural.
+    if (partnerLeft) {
+      const { partnerBid: pBid, relay } = partnerLeft;
+      const natural = BID_ORDER.find(
+        (b, i) =>
+          i > BID_ORDER.indexOf(pBid) && b.endsWith(suitSymbol(escapeSuit)),
+      );
       const bid =
-        escapeSuit === "clubs" ? "Pass" : `2${suitSymbol(escapeSuit)}`;
+        pBid.endsWith(suitSymbol(escapeSuit)) || natural?.[0] !== "2"
+          ? "Pass"
+          : (natural ?? "Pass");
+      const why = relay
+        ? "Partner's 2♣ answered your redouble relay"
+        : `Partner ran from 1NT doubled to ${pBid}`;
       return {
         bid,
-        category: `Escape to ${suitTitle} After the Redouble Relay`,
-        reasoning: `Partner's 2♣ answered your redouble relay. With ${hcp} HCP and ${hand[escapeSuit]} ${escapeSuit}, ${bid === "Pass" ? "pass — 2♣ is your suit" : `bid ${bid} naturally — partner will pass`}.`,
+        category: relay
+          ? `Escape to ${suitTitle} After the Redouble Relay`
+          : `Escape to ${suitTitle} After Partner's Runout`,
+        reasoning: `${why}. With ${hcp} HCP and ${hand[escapeSuit]} ${escapeSuit}, ${bid === "Pass" ? (pBid.endsWith(suitSymbol(escapeSuit)) ? `pass — ${pBid} is your suit` : "pass — rescuing again at the 3-level would only cost more") : `bid ${bid} naturally — partner will pass`}.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `Weak hand with long ${escapeSuit} — to play.`,
         expectedResponses: [{ partnerBid: "Pass", meaning: "To play" }],
@@ -936,7 +970,28 @@ export function getAfterOwnDouble(
         confidence: "high",
       };
     }
-    const gameBid = `${Math.min(partnerLevel + 2, gameTarget)}${suitSymbol(partnerSuitName)}`;
+    // Opposite a FORCED non-jump answer (possibly 0 points) a jump to GAME
+    // needs 19+ real HCP, not shape points: otherwise just invite.
+    const jumpLevel = Math.min(partnerLevel + 2, gameTarget);
+    const inviteOnly =
+      jumpLevel === gameTarget &&
+      !partnerJumped &&
+      hand.hcp < 19 &&
+      partnerLevel + 1 < gameTarget;
+    const gameBid = `${inviteOnly ? partnerLevel + 1 : jumpLevel}${suitSymbol(partnerSuitName)}`;
+    if (inviteOnly)
+      return {
+        bid: gameBid,
+        category: "Invite After Own Double (Shape, Not 19 HCP)",
+        reasoning: `You already doubled — ${doubleDescription}. Partner's ${partnerBid} was forced and may be very weak, so with ${hand.hcp} HCP (${supportTP} counting shape) invite with ${gameBid} rather than jump to game.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: "Extra values and a fit — inviting game.",
+        expectedResponses: [
+          { partnerBid: "Pass", meaning: "Minimum" },
+          { partnerBid: "Game", meaning: "Some values" },
+        ],
+        confidence: "medium",
+      };
     return {
       bid: gameBid,
       category: "Raise to Game After Own Double (19+ TP)",
@@ -1488,7 +1543,13 @@ export function getRespondingToSuitAfterDouble(
       confidence: "medium",
     };
   }
-  if (mySupport >= 4 && supportTP >= 6 && supportTP <= 9) {
+  if (
+    mySupport >= 4 &&
+    supportTP >= 6 &&
+    supportTP <= 9 &&
+    // a flat 8-9 makes a simple raise; the jump is weak or shapely
+    (hand.hcp <= 7 || hasShortness(hand))
+  ) {
     return {
       bid: `3${suitSymbol(suit)}`,
       category: "Pre-emptive Raise After Opponent's Double",
@@ -1501,14 +1562,14 @@ export function getRespondingToSuitAfterDouble(
     };
   }
 
-  // 3-card MINOR support, 6-9 pts: a simple (non-jump) competitive raise.
+  // 3-card support (or a flat 4-card hand), 6-9 pts: a simple raise.
   if (mySupport >= 3 && supportTP >= 6 && supportTP <= 9) {
     return {
       bid: `2${suitSymbol(suit)}`,
-      category: "Simple Raise After Opponent's Double (3-card support)",
-      reasoning: `After partner opens 1${suitSymbol(suit)} and an opponent doubles, with ${supportTP} support points and 3-card ${suit} support, make a simple raise to 2${suitSymbol(suit)} — a jump would promise 4+ trumps.`,
+      category: `Simple Raise After Opponent's Double (${mySupport}-card support)`,
+      reasoning: `After partner opens 1${suitSymbol(suit)} and an opponent doubles, with ${supportTP} support points and ${mySupport}-card ${suit} support, make a simple raise to 2${suitSymbol(suit)} — ${mySupport >= 4 ? "the jump is kept for weak or shapely hands" : "a jump would promise 4+ trumps"}.`,
       handAnalysis: analysis,
-      whatYourBidTellsPartner: `3-card ${suit} support, 6-9 pts. Competitive raise.`,
+      whatYourBidTellsPartner: `${mySupport}-card ${suit} support, 6-9 pts. Competitive raise.`,
       expectedResponses: [],
       confidence: "high",
     };

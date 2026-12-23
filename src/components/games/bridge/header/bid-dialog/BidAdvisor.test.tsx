@@ -329,9 +329,10 @@ describe("games | bridge | BidAdvisor", () => {
     render(<BidAdvisor />);
     // Position 4: LHO(1st) bids, no RHO suit bid
     fireEvent.click(screen.getByLabelText("Position 4th"));
-    // 16 HCP balanced → the stopper decides a 1NT overcall vs Pass.
+    // 13 HCP balanced in the balancing seat → the stopper decides a
+    // balancing 1NT (11-14); with 15+ the hand doubles first.
     const hcpInput = screen.getByLabelText("HCP value");
-    fireEvent.change(hcpInput, { target: { value: "16" } });
+    fireEvent.change(hcpInput, { target: { value: "13" } });
     // LHO opens 1♣ (natural suit — no NT opened, so not conventional)
     fireEvent.mouseDown(screen.getByLabelText(/LHO \(1st\)/i));
     const listbox = screen.getByRole("listbox");

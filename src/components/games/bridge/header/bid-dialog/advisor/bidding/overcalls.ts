@@ -390,7 +390,7 @@ export function getCappellettiAdvance(
     return {
       bid: "Pass",
       category: `Pass Cappelletti ${partnerBid}`,
-      reasoning: `Partner's ${partnerBid} is Cappelletti (${majorName} + an unspecified minor). With no ${majorName} fit and no room to ask for the minor, pass and let partner play ${partnerBid}.`,
+      reasoning: `Partner's ${partnerBid} is Cappelletti (${majorName} + an unspecified minor). With no ${majorName} fit and no room to ask for the minor, pass${isRealBid(interferenceBid) ? ` — the opponents' ${interferenceBid} has taken over, so there is nothing more to say` : ` and let partner play ${partnerBid}`}.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: "No fit shown — passing to keep the level low.",
       expectedResponses: [],
@@ -633,7 +633,9 @@ export function getOvercall(
     const hasLong5CardNonClub =
       bestNonClub.count >= 5 &&
       hcp >= (weVul ? 10 : 8) &&
-      hand.goodSuitQuality !== false;
+      // the quality answer is about the LONGEST suit — use it only when
+      // that is this suit
+      (hand.goodSuitQuality !== false || hand.clubs > bestNonClub.count);
 
     if (hasLong5CardNonClub) {
       const sym = suitSymbol(bestNonClub.name);
@@ -1829,6 +1831,31 @@ function negativeDoubleFitRaise(
   const minRaise = BID_ORDER.find(
     (b, i) => i > overcallIdxR && b.endsWith(sym),
   );
+  // After an overcall a single JUMP raise is a LIMIT raise (10-12, 4+
+  // trumps), as in the SAYC booklet; the cuebid covers 3-card limit raises
+  // and game-forcing hands.
+  if (
+    pointTotal >= 10 &&
+    pointTotal <= 12 &&
+    partnerFitND >= 4 &&
+    (partnerSuitNameND === "hearts" || partnerSuitNameND === "spades") &&
+    minRaise &&
+    minRaise[0] === "2"
+  ) {
+    const jump = `3${sym}`;
+    return {
+      bid: jump,
+      category: "Jump Raise in Competition (Limit Raise, 10-12)",
+      reasoning: `Partner opened ${openerBid} and you hold ${partnerFitND}-card support with ${pointTotal} TP. After their overcall a jump raise is still a LIMIT raise (10-12): bid ${jump} — partner bids game with extras.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: `${partnerFitND}+ ${partnerSuitNameND}, 10-12 pts — invitational limit raise.`,
+      expectedResponses: [
+        { partnerBid: "Pass", meaning: "Minimum opener" },
+        { partnerBid: "Game", meaning: "Accepting with extras" },
+      ],
+      confidence: "high",
+    };
+  }
   if (pointTotal >= 10 && minRaise && parseInt(minRaise[0]) <= 3) {
     const cueBidND = BID_ORDER.find(
       (b, i) =>
@@ -1841,7 +1868,7 @@ function negativeDoubleFitRaise(
           pointTotal >= 13
             ? "Cuebid Raise (13+, Game Forcing)"
             : "Cuebid Raise (10-12, Limit Raise or Better)",
-        reasoning: `Partner opened ${openerBid} and you hold ${partnerFitND}-card support with ${pointTotal} TP. In competition, direct raises — even jumps — are WEAK/preemptive, so the cuebid of the overcalled suit (${cueBidND}) carries every raise of limit strength or better.${pointTotal >= 13 ? " With game-going values you will insist on game." : " With 10-12, pass partner's minimum signoff."}`,
+        reasoning: `Partner opened ${openerBid} and you hold ${partnerFitND}-card support with ${pointTotal} TP. The cuebid of the overcalled suit (${cueBidND}) shows ${pointTotal >= 13 ? "a game-forcing raise" : "a limit raise with only 3 trumps (with 4, jump raise)"}.${pointTotal >= 13 ? " With game-going values you will insist on game." : " With 10-12, pass partner's minimum signoff."}`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `${partnerFitND}-card ${partnerSuitNameND} support, ${pointTotal >= 13 ? "13+ pts — game-forcing" : "10-12 pts — limit raise"}.`,
         expectedResponses: [
@@ -1914,19 +1941,24 @@ export function getNegativeDouble(
         (b, i) => i > oIdx && b.endsWith(suitSymbol(openSuitNameND)),
       );
       if (!cheapest) return undefined;
-      const lvl = Math.min(parseInt(cheapest[0]) + 1, 4);
-      // LOTT: bid to the trump total — 9 trumps → 3-level, 10+ → 4-level.
+      // LOTT: bid to the trump total — 10+ trumps jump to game; otherwise
+      // the cheapest raise (a single jump would be a LIMIT raise).
       const trumps = fitLenND + (openIsMajorND ? 5 : 3);
-      const lottLvl = trumps - 6;
-      const target = Math.min(lvl, lottLvl);
+      const target =
+        trumps >= 10 && openIsMajorND
+          ? Math.max(parseInt(cheapest[0]), 4)
+          : parseInt(cheapest[0]);
       const bid = `${target}${suitSymbol(openSuitNameND)}`;
       return BID_ORDER.indexOf(bid) > oIdx ? bid : undefined;
     })();
     if (fitLenND >= (openIsMajorND ? 4 : 5) && shortestND <= 1 && jumpRaiseND) {
       return {
         bid: jumpRaiseND,
-        category: "Preemptive Jump Raise in Competition (Weak, Big Fit)",
-        reasoning: `Too weak for a negative double (${hcp} HCP), but with ${fitLenND}-card support for partner's ${openSuitNameND} and a ${shortestND === 0 ? "void" : "singleton"}, a preemptive ${jumpRaiseND} beats passing: the Law of Total Tricks covers the level, and it takes the opponents' bidding space away. In competition a jump raise is WEAK — strong raises go through a cuebid.`,
+        category:
+          jumpRaiseND[0] === "4"
+            ? "Preemptive Game Raise in Competition (Weak, Big Fit)"
+            : "Competitive Raise (Weak, Big Fit)",
+        reasoning: `Too weak for a negative double (${hcp} HCP), but with ${fitLenND}-card support for partner's ${openSuitNameND} and a ${shortestND === 0 ? "void" : "singleton"}, ${jumpRaiseND} beats passing: the Law of Total Tricks covers the level. (A single jump raise would show a limit raise.)`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `Weak (under 6 HCP) with ${fitLenND}+ card ${openSuitNameND} support and shape — purely obstructive. Do not bid on without a huge hand.`,
         expectedResponses: [
@@ -1944,6 +1976,52 @@ export function getNegativeDouble(
       whatYourBidTellsPartner: "Too weak to act.",
       expectedResponses: [],
       confidence: "high",
+    };
+  }
+
+  // ── RHO's jump to 2NT over a 1-level opening is the UNUSUAL 2NT (the two
+  // lowest unbid suits), not a natural notrump. Double shows values (10+);
+  // a natural 5+ card suit competes at the 3-level.
+  if (overcall === "2NT" && /^1[♣♦♥♠]$/.test(openerBid)) {
+    if (hcp >= 10)
+      return {
+        bid: "Double",
+        category: "Double of the Unusual 2NT (10+ HCP)",
+        reasoning: `RHO's 2NT is the Unusual Notrump — a weak-ish two-suiter in the lowest unbid suits, not natural. With ${hcp} HCP double: it shows values and interest in penalizing whichever suit they pick.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner:
+          "10+ HCP — our hand; ready to double their suit.",
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    // 2NT shows the two LOWEST unbid suits
+    const shown = ["clubs", "diamonds", "hearts"]
+      .filter((s) => !openerBid.includes(suitSymbol(s)))
+      .slice(0, 2);
+    const natural = SUIT_NAMES.find(
+      (s) =>
+        !openerBid.includes(suitSymbol(s)) &&
+        !shown.includes(s) &&
+        hand[s] >= 5,
+    );
+    if (natural && hcp >= 6)
+      return {
+        bid: `3${suitSymbol(natural)}`,
+        category: "Natural Suit Over the Unusual 2NT",
+        reasoning: `RHO's 2NT shows two suits (not natural). With ${hcp} HCP and ${hand[natural]} ${natural}, compete with 3${suitSymbol(natural)} — natural, not forcing.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `5+ ${natural}, about 6-9 — competing.`,
+        expectedResponses: [],
+        confidence: "medium",
+      };
+    return {
+      bid: "Pass",
+      category: "Pass Over the Unusual 2NT",
+      reasoning: `RHO's 2NT is the Unusual Notrump (two suits). With ${hcp} HCP and nothing to show, pass — partner can still act.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: "Nothing to add over their two-suiter.",
+      expectedResponses: [],
+      confidence: "medium",
     };
   }
 

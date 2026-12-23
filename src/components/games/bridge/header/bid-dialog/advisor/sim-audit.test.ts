@@ -12,7 +12,6 @@ import { getBidMeaning } from "./bidding/bid-meaning";
 import { bidMeaningContext } from "./bidding/auction-knowledge";
 import { gameForcingCall } from "./bidding/game-force";
 import { getRecommendation } from "./bidding/router";
-import { getRelatives } from "./bidding/positions";
 import type {
   AuctionState,
   BidRound,
@@ -159,7 +158,33 @@ function isIllegalDoubleRecommendation(
 interface DealResult {
   transcript: string;
   problems: string[];
+  /** Machine-readable deal for the saycbridge oracle (SIM_JSON). */
+  record: DealRecord;
 }
+
+/** One simulated deal in saycbridge notation (dealer North = P1). */
+interface DealRecord {
+  seed: number;
+  vul: "None" | "N-S" | "E-W" | "Both";
+  /** C.D.H.S card strings for P1-P4 */
+  hands: string[];
+  calls: { seat: BiddingPosition; call: string; category: string }[];
+}
+
+/** "1♣" → "1C", "1NT" → "1N", Pass → "P", Double → "X", Redouble → "XX". */
+const toSaycCall = (call: string): string =>
+  call === "Pass"
+    ? "P"
+    : call === "Double"
+      ? "X"
+      : call === "Redouble"
+        ? "XX"
+        : call
+            .replace("NT", "N")
+            .replace("♣", "C")
+            .replace("♦", "D")
+            .replace("♥", "H")
+            .replace("♠", "S");
 
 // ─── Round-trip checks: does partner read each call the way it was meant? ──
 const isGameOrMoreSim = (b: string) =>
@@ -182,6 +207,7 @@ const isForcingRec = (cat: string, tells: string, call: string) =>
     (t) =>
       FORCING_RE.test(t) && !NOT_FORCING_RE.test(t) && !/possible/i.test(t),
   );
+const EXPLICIT_NOT_FORCING_RE = /not forcing|non-?forcing|not a force/i;
 const TO_PLAY_RE =
   /\bto play\b|sign.?off|please pass|not forcing|non-?forcing/i;
 
@@ -230,10 +256,11 @@ function roundTripProblems(
       out.push(
         `ROUND-TRIP ranges disagree for P${current.seat} ${current.call} «${current.category}»: tells ${a.join("-")} vs tooltip ${b.join("-")}`,
       );
+    // ("Not forcing" also matches FORCING_RE, so check the negation first)
     if (
       current.forcing &&
       TO_PLAY_RE.test(tooltip) &&
-      !FORCING_RE.test(tooltip)
+      (!FORCING_RE.test(tooltip) || EXPLICIT_NOT_FORCING_RE.test(tooltip))
     )
       out.push(
         `ROUND-TRIP tooltip says to-play for forcing P${current.seat} ${current.call} «${current.category}»: ${tooltip.slice(0, 90)}`,
@@ -275,6 +302,7 @@ function runDeal(
   const completedRounds: BidRound[] = [];
   let currentRound: BidRound = {};
   const flatCalls: AuctionCall[] = [];
+  const categories: string[] = [];
   const simRecs: SimRec[] = [];
   let done = false;
 
@@ -322,6 +350,13 @@ function runDeal(
         kings: dealt.kings,
         hasStopperInOpponentSuit: stopper,
         goodSuitQuality: goodSuit(dealt.cards[longest]),
+        ...(ctx.agreedSuit &&
+          SYM_TO_SUIT[ctx.agreedSuit.slice(-1)] && {
+            topTrumpHonors:
+              ["A", "K", "Q"].filter((r) =>
+                dealt.cards[SYM_TO_SUIT[ctx.agreedSuit!.slice(-1)]].includes(r),
+              ).length >= 2,
+          }),
       };
 
       const rec = getRecommendation(hand, ctx);
@@ -395,6 +430,7 @@ function runDeal(
 
       currentRound[seat] = call;
       flatCalls.push({ seat, call });
+      categories.push(rec.category);
 
       const trailing = (() => {
         let n = 0;
@@ -444,68 +480,12 @@ function runDeal(
 
   lines.push("");
   lines.push("── Tooltips (getBidMeaning) ──");
-  const allRounds = [...completedRounds, currentRound];
-  const opening = flatCalls.map((e) => e.call).find(isReal);
-  const flat: { seat: BiddingPosition; call: string }[] = [];
-  {
-    let i = 0;
-    outer: for (const r of allRounds) {
-      for (
-        let s = 1 as BiddingPosition;
-        s <= 4;
-        s = (s + 1) as BiddingPosition
-      ) {
-        if (r[s] === undefined) continue;
-        flat.push({ seat: s, call: r[s]! });
-        if (++i >= flatCalls.length) break outer;
-      }
-    }
-  }
-  flat.forEach((entry, idx) => {
+  flatCalls.forEach((entry, idx) => {
     if (entry.call === "Pass") return;
-    const before = flat.slice(0, idx);
-    const prevHigh = [...before]
-      .map((e) => e.call)
-      .reverse()
-      .find(isReal);
-    const bidderPrev = [...before]
-      .filter((e) => e.seat === entry.seat)
-      .map((e) => e.call)
-      .reverse()
-      .find((b) => b !== "Pass");
-    const pSeat = getRelatives(entry.seat).partner;
-    const partnerPrev =
-      [...before]
-        .filter((e) => e.seat === pSeat)
-        .map((e) => e.call)
-        .reverse()
-        .find((b) => b !== "Pass") ?? "none";
-    const partnerFirst = before
-      .filter((e) => e.seat === pSeat)
-      .map((e) => e.call)
-      .find(isReal);
-    const lastNonPass = [...before].reverse().find((e) => e.call !== "Pass");
-    const oppDoubledJustBefore =
-      !!lastNonPass &&
-      lastNonPass.call === "Double" &&
-      lastNonPass.seat !== pSeat &&
-      lastNonPass.seat !== entry.seat;
-    const asPartner = getBidMeaning(entry.call, "partner", {
-      prevHighBid: prevHigh,
-      bidderPreviousBid: bidderPrev,
-      bidderPartnerPreviousBid: partnerPrev,
-      auctionOpeningBid: opening,
-      bidderPartnerFirstBid: partnerFirst,
-      oppDoubledJustBefore,
-    });
-    const asOpp = getBidMeaning(entry.call, "rho", {
-      prevHighBid: prevHigh,
-      bidderPreviousBid: bidderPrev,
-      bidderPartnerPreviousBid: partnerPrev,
-      auctionOpeningBid: opening,
-      bidderPartnerFirstBid: partnerFirst,
-      oppDoubledJustBefore,
-    });
+    // the same context the UI's tooltips use
+    const meaningCtx = bidMeaningContext(flatCalls.slice(0, idx), entry.seat);
+    const asPartner = getBidMeaning(entry.call, "partner", meaningCtx);
+    const asOpp = getBidMeaning(entry.call, "rho", meaningCtx);
     lines.push(`#${idx + 1} P${entry.seat} ${entry.call}`);
     lines.push(`   partner-view: ${asPartner}`);
     lines.push(`   opp-view:     ${asOpp}`);
@@ -519,7 +499,19 @@ function runDeal(
     lines.push("(no auto-flagged problems)");
   }
   lines.push("");
-  return { transcript: lines.join("\n"), problems };
+  const record: DealRecord = {
+    seed,
+    vul: nsVul && ewVul ? "Both" : nsVul ? "N-S" : ewVul ? "E-W" : "None",
+    hands: hands.map((h) =>
+      (["C", "D", "H", "S"] as const).map((s) => h.cards[s].join("")).join("."),
+    ),
+    calls: flatCalls.map((e, i) => ({
+      seat: e.seat,
+      call: toSaycCall(e.call),
+      category: categories[i],
+    })),
+  };
+  return { transcript: lines.join("\n"), problems, record };
 }
 
 // ─── Runner ──────────────────────────────────────────────────────────────────
@@ -533,6 +525,7 @@ const parseSeeds = (raw: string | undefined): number[] => {
 };
 const SEEDS = parseSeeds(process.env.SIM_SEEDS);
 const OUT = process.env.SIM_OUT;
+const JSON_OUT = process.env.SIM_JSON;
 
 describe("bidding | SAYC seeded auction simulation", () => {
   it("flags doubles of a partner's bid as illegal", () => {
@@ -596,9 +589,11 @@ describe("bidding | SAYC seeded auction simulation", () => {
     const transcript = results.map((r) => r.transcript).join("\n\n");
     const problems = results.flatMap((r) => r.problems);
 
-    if (OUT) {
+    if (OUT || JSON_OUT) {
       const { writeFileSync } = await import("node:fs");
-      writeFileSync(OUT, transcript);
+      if (OUT) writeFileSync(OUT, transcript);
+      if (JSON_OUT)
+        writeFileSync(JSON_OUT, JSON.stringify(results.map((r) => r.record)));
     }
     expect(problems).toEqual([]);
   });
