@@ -501,6 +501,26 @@ describe("games | bridge | HandInput", () => {
     expect(screen.getByText(/suit for a preempt/i)).toBeInTheDocument();
   });
 
+  it("asks for the top trump honors and reports the answer", () => {
+    const onChange = vi.fn();
+    render(
+      <HandInput
+        hand={defaultHand}
+        onChange={onChange}
+        showTopHonorsInput={true}
+        trumpSuitLabel="♠ spades"
+      />,
+    );
+    expect(screen.getByText(/asks about your ♠ spades/i)).toBeInTheDocument();
+    expect(
+      screen.getByText("Unknown — please check your trumps"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Two of the top three trump honors"));
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ topTrumpHonors: true }),
+    );
+  });
+
   it("suit-quality checkbox onChange reports goodSuitQuality", () => {
     const onChange = vi.fn();
     render(

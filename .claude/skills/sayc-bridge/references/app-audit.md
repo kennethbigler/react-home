@@ -98,6 +98,38 @@ listed in `saycbridge-divergences.json` with a verdict:
   New hands that fail must be fixed or triaged into the divergences file.
 - Hand strings are `clubs.diamonds.hearts.spades`; dealer is North.
 
+## saycbridge oracle (second opinion on fresh deals) — use it every audit
+
+> ⭐ This is the primary bug finder. Manual review rounds kept finding new
+> bugs at a steady rate and never converged; the oracle surfaced ~3× more
+> clear errors in one run. Start every audit here.
+
+`npm run saycbridge-oracle -- FIRST LAST` simulates seeds FIRST–LAST with the
+advisor, then asks saycbridge's own z3 bidder what it would call at every
+turn (same 13 cards, same auction). First run clones saycbridge and builds a
+Python 3.10+ venv in `~/.cache/react-home-saycbridge` (outside the repo;
+override with `SAYCBRIDGE_HOME`). Output: agreement rate, the most common
+disagreement patterns, and `out/disagreements.json` in that folder.
+
+- saycbridge is **not** ground truth: it misses ~11% of its own SAYC test
+  hands, sees exact cards (the advisor only sees a summary), and reads the
+  advisor's earlier calls with its own meanings. Its `DefaultPass` ("no rule
+  fits") counts as no opinion.
+- Triage each disagreement: `ADVISOR_WRONG` (clear SAYC error from the
+  summary information) / `SAYCBRIDGE_WRONG` / `JUDGMENT`. Fix only
+  `ADVISOR_WRONG`, with a regression in `bidding/auction-regressions.test.ts`.
+- Expect ~78% agreement where saycbridge has an opinion; watch for clusters
+  (one advisor category → one saycbridge rule), which point at a rule bug.
+- **Check specific hands** (a new regression test, a divergence entry, a
+  user's question): `npm run saycbridge-oracle -- --cases FILE.json`, where
+  FILE is `[{"id", "hand": "C.D.H.S", "history": "1C P 1H", "vul": "None",
+  "expected": "1S"}]`. It prints saycbridge's call for each case and where it
+  differs from `expected`. Run it over `bidding/auction-regressions.test.ts`
+  cases when adding new ones: a disagreement is a prompt to re-check against
+  this skill, not an automatic change.
+- Delegate triage of a large disagreement list to SAYC-expert subagents
+  (split ~250 lines each), with the skill files as the source of truth.
+
 ## Manual / UI audit loop (when copy or UI state matters)
 
 Use the Bid Advisor as each seat in turn (or drive the same APIs the UI uses).
@@ -132,6 +164,8 @@ Use the Bid Advisor as each seat in turn (or drive the same APIs the UI uses).
 ## Pass criteria
 
 - Fix every SAYC or copy defect found (engine and/or UI strings).
+- Run the saycbridge oracle on fresh seeds and triage it; every clear
+  `ADVISOR_WRONG` gets a fix and a regression test.
 - Keep running new deals (vary seeds / vulnerability) until you have **3
   consecutive complete auctions** with:
   - no `sim-audit` auto-flags (when using the sim), and

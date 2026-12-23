@@ -91,6 +91,13 @@ Partner doubled (e.g. (1♥) Dbl (Pass) to you):
   their suit, **cue-bid opener's suit** ((1♦) 1♠ (Pass) **2♦**) rather than just
   raising. A plain raise of an overcall is competitive/weak-to-moderate; the cue
   shows the good raise so you don't miss game.
+- **Responder's jump raise after an overcall** (1♥ (2♣) **3♥**) is a
+  **LIMIT raise** (10–12, 4+ trumps), as in the SAYC booklet — the react-home
+  Bid Advisor's adopted meaning. The cue-bid of their suit shows a limit
+  raise with only 3 trumps, or a game-forcing raise.
+- Contrast: after a **takeout double** of the opening, responder's jump
+  raise is **preemptive** (Jordan 2NT / redouble show values), and an
+  **advancer's** jump raise of partner's overcall is **preemptive** too.
 
 ## 9. Michaels cue bids (two-suited overcall)
 - A **direct cue-bid of opener's suit** shows a **5-5 two-suiter**:

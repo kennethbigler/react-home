@@ -37,6 +37,10 @@ interface HandInputProps {
   longSuitLabel?: string;
   /** What the answer decides: a preempt, a 9-card-suit strong 2♣, or other. */
   suitQualityPurpose?: HandQuestions["suitQualityPurpose"];
+  /** Ask for 2 of the top 3 trump honors (answers the Grand Slam Force). */
+  showTopHonorsInput?: boolean;
+  /** The agreed trump suit (e.g. "♠ spades") for labeling that question. */
+  trumpSuitLabel?: string;
 }
 
 const SUIT_LABELS: {
@@ -60,6 +64,8 @@ export default function HandInput({
   showSuitQualityInput = false,
   longSuitLabel = "your long suit",
   suitQualityPurpose = "preempt",
+  showTopHonorsInput = false,
+  trumpSuitLabel = "the trump suit",
 }: HandInputProps) {
   const totalCards = hand.spades + hand.hearts + hand.diamonds + hand.clubs;
   const cardCountError =
@@ -447,6 +453,57 @@ export default function HandInput({
                 : hand.goodSuitQuality
                   ? "Yes, it's a good suit"
                   : "No, it's a ragged suit"
+            }
+          />
+        </Box>
+      ) : null}
+      {/* Trump-honors question (answers partner's Grand Slam Force) */}
+      {showTopHonorsInput ? (
+        <Box
+          sx={{
+            mb: 2,
+            border: "1px solid",
+            borderColor: "warning.main",
+            borderRadius: 1,
+            p: 1.5,
+          }}
+        >
+          <Typography
+            variant="caption"
+            sx={{ color: "warning.main", display: "block", mb: 0.5 }}
+          >
+            Partner&apos;s 5NT asks about your {trumpSuitLabel}: do you hold{" "}
+            <strong>two of the top three</strong> honors?
+          </Typography>
+          <Typography
+            variant="caption"
+            sx={{ color: "text.secondary", display: "block", mb: 1 }}
+          >
+            Two of the <strong>Ace</strong>, <strong>King</strong> and{" "}
+            <strong>Queen</strong> of trumps (AK, AQ or KQ). With them, bid the
+            grand slam.
+          </Typography>
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={hand.topTrumpHonors ?? false}
+                indeterminate={hand.topTrumpHonors === undefined}
+                onChange={(e) =>
+                  onChange({ ...hand, topTrumpHonors: e.target.checked })
+                }
+                slotProps={{
+                  input: {
+                    "aria-label": "Two of the top three trump honors",
+                  },
+                }}
+              />
+            }
+            label={
+              hand.topTrumpHonors === undefined
+                ? "Unknown — please check your trumps"
+                : hand.topTrumpHonors
+                  ? "Yes, two of the top three"
+                  : "No, at most one of them"
             }
           />
         </Box>

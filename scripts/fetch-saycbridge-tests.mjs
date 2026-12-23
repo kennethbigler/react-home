@@ -19,7 +19,7 @@
  *   or:  npm run fetch-saycbridge-tests
  */
 
-import { existsSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
@@ -90,10 +90,15 @@ function parseSaycExpectations(src) {
     if (!group) continue;
     pending += code;
     // An entry never spans more than a few lines: drop runaway text rather
-    // than rescanning it on every line.
-    if (pending.length > MAX_PENDING_CHARS) pending = code;
+    // than rescanning it on every line, but keep the latest entry start.
+    if (pending.length > MAX_PENDING_CHARS) {
+      pending = pending.slice(pending.lastIndexOf("["));
+      if (pending.length > MAX_PENDING_CHARS) pending = "";
+    }
     if (note) pendingNote = note;
-    const entryRe = /\[\s*((?:["'][^"']*["']\s*,?\s*){2,4})\]/g;
+    // Unambiguous: each quoted field is followed by optional spaces and at
+    // most one comma, so a malformed entry can't cause heavy backtracking.
+    const entryRe = /\[\s*((?:["'][^"']*["']\s*(?:,\s*)?){2,4})\]/g;
     let m;
     let lastEnd = 0;
     while ((m = entryRe.exec(pending))) {
@@ -138,9 +143,16 @@ async function fetchSource() {
 }
 
 const main = async () => {
-  const cached = existsSync(OUTPUT_PATH)
-    ? JSON.parse(readFileSync(OUTPUT_PATH, "utf8"))
-    : null;
+  let cached = null;
+  try {
+    cached = existsSync(OUTPUT_PATH)
+      ? JSON.parse(readFileSync(OUTPUT_PATH, "utf8"))
+      : null;
+  } catch {
+    console.warn(
+      "⚠️  The cached saycbridge corpus is unreadable — refetching.",
+    );
+  }
   let src;
   try {
     src = await fetchSource();
@@ -180,7 +192,10 @@ const main = async () => {
     cases,
   };
   if (!CHECK_ONLY) {
-    writeFileSync(OUTPUT_PATH, `${JSON.stringify(out, null, 2)}\n`);
+    // Write then rename, so an interrupted refresh never truncates the corpus.
+    const tmp = `${OUTPUT_PATH}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(out, null, 2)}\n`);
+    renameSync(tmp, OUTPUT_PATH);
   }
   console.log(
     `saycbridge: ${cases.length} cases (${added.length} new, ${removed.length} removed)${CHECK_ONLY ? " — check only, corpus not changed" : ""}`,

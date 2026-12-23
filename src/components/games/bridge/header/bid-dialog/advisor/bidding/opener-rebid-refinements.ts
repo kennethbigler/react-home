@@ -38,11 +38,13 @@ export function refineOpenerRebid(
     /^2[♣♦♥]$/.test(pBid) &&
     SUIT_RANK[pBid[1]] < SUIT_RANK[open[1]];
 
-  // 2♣ opener whose suit partner raised: with 22+ look for slam.
+  // 2♣ opener whose suit partner raised: with 22+ look for slam (not with
+  // a void — Blackwood can't tell which aces are useful).
   if (
     open === "2♣" &&
     /^Accept the Raise/.test(cat) &&
     hcp >= 22 &&
+    !hasVoid(hand) &&
     pSuit &&
     suitFromBid(context.myPreviousBid) === pSuit
   ) {
@@ -185,20 +187,30 @@ export function refineOpenerRebid(
   // A PASSED partner's jump raise of my major in competition is a limit
   // raise (10-12), not preemptive — the advisor bids it that way. Accept on
   // the uncontested limit-raise scale (14+ support points).
+  // Same when LHO stayed out: partner's 1M–3M was an uncontested limit raise,
+  // and only RHO acted afterwards.
+  const lhoQuiet = !isRealBid(context.lhoBid) && context.lhoBid !== "Double";
   if (
     cat === "Pass Over Partner's Preemptive Raise (Competitive)" &&
-    context.partnerIsPassedHand &&
     (mySuit === "hearts" || mySuit === "spades") &&
     pBid === `3${open[1]}` &&
-    isJumpOver(pBid, [context.lhoBid, context.rhoBid]) &&
-    calcTPWithFit(hand) >= 14
+    ((context.partnerIsPassedHand &&
+      isJumpOver(pBid, [context.lhoBid, context.rhoBid])) ||
+      lhoQuiet) &&
+    calcTPWithFit(hand) >= 14 &&
+    BID_ORDER.indexOf(`4${open[1]}`) >
+      BID_ORDER.indexOf(highestBid([context.rhoBid]) ?? pBid)
   ) {
     const game = `4${open[1]}`;
     return rec(
       hand,
       game,
-      "Accept the Passed-Hand Limit Raise",
-      `Partner is a passed hand, so the jump to ${pBid} over the interference is a LIMIT raise (10-12 with support) — not a preemptive raise. With ${calcTPWithFit(hand)} support points, accept: ${game}.`,
+      lhoQuiet && !context.partnerIsPassedHand
+        ? "Accept the Limit Raise Despite Their Bid"
+        : "Accept the Passed-Hand Limit Raise",
+      lhoQuiet && !context.partnerIsPassedHand
+        ? `Partner's ${pBid} came before the opponents acted, so it is a LIMIT raise (10-12 with support). With ${calcTPWithFit(hand)} support points, accept: ${game}.`
+        : `Partner is a passed hand, so the jump to ${pBid} over the interference is a LIMIT raise (10-12 with support) — not a preemptive raise. With ${calcTPWithFit(hand)} support points, accept: ${game}.`,
       "Accepting your limit raise — game.",
     );
   }
@@ -222,8 +234,8 @@ export function refineOpenerRebid(
     }
   }
 
-  // After a 2-over-1, a raise of partner's suit at the 3-level is already
-  // forcing — jump only with real extras (15+ HCP).
+  // After a 2-over-1, a simple raise of partner's minor shows 12-15 (not
+  // forcing; partner bids on with 12+) — jump only with real extras.
   if (
     /^Jump Support/.test(cat) &&
     twoOverOne &&
@@ -238,13 +250,13 @@ export function refineOpenerRebid(
         raise,
         context.partnerIsPassedHand
           ? "Raise Partner's Suit (Passed Hand, Not Forcing)"
-          : "Raise Partner's 2-Over-1 Suit (Forcing)",
+          : "Raise Partner's 2-Over-1 Suit (12-15)",
         context.partnerIsPassedHand
           ? `Partner is a passed hand, so ${pBid} was not forcing; raise to ${raise} with ${hand[pSuit]}-card support — partner may pass.`
-          : `Partner's ${pBid} promised 10+, so a simple raise to ${raise} is forcing and leaves room to find 3NT or slam. A jump would show extras you don't have (${hcp} HCP).`,
+          : `Partner's ${pBid} promised 10+. Raise to ${raise} with ${hand[pSuit]}-card support: it shows a minimum opener (12-15), and partner bids game with 12+. A jump would show extras you don't have (${hcp} HCP).`,
         context.partnerIsPassedHand
           ? `${hand[pSuit]}-card ${pSuit} support.`
-          : `${hand[pSuit]}-card ${pSuit} support — forcing.`,
+          : `${hand[pSuit]}-card ${pSuit} support, minimum opener.`,
       );
     }
   }

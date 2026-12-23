@@ -8,7 +8,12 @@ import {
   getResponseToSimpleOC,
   getResponseToUnusual2NT,
 } from "./advances";
-import { BID_ORDER, highestBid, isRealBid } from "./bid-order";
+import {
+  BID_ORDER,
+  cheapestBidAbove,
+  highestBid,
+  isRealBid,
+} from "./bid-order";
 import {
   getBlackwoodAceResponse,
   getBlackwoodFollowUp,
@@ -27,7 +32,12 @@ import {
   getRespondingToSuitAfterDouble,
   getResponseTo1NTDoubled,
 } from "./double-rebids";
-import { analyzeHand, suitSymbol } from "./hand-evaluation";
+import {
+  analyzeHand,
+  SUIT_NAMES,
+  suitFromBid,
+  suitSymbol,
+} from "./hand-evaluation";
 import { getRebidAfterNT, getResponderNTRebid } from "./nt-rebids";
 import {
   getJacoby2NTOpenerRebid,
@@ -66,12 +76,133 @@ import {
   leadDirectingAdvance,
   negativeDoubleInContext,
   notrumpOpenerOverride,
+  raiseFirstInCompetition,
+  competeWithValues,
   respondToSuitOpening,
   staymanOpenerRebidInContext,
   staymanResponseInContext,
   strongAdvanceOwnSuit,
 } from "./situation-handlers";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
+
+/**
+ * When a takeout double beats the base overcall (or pass): 18+ doubles
+ * first; 12-16 with shortness in their suit and the unbid major(s) doubles
+ * rather than overcall a minor; 15+ in the balancing seat doubles (then
+ * notrump).
+ */
+function doubleFirst(
+  hand: Hand,
+  context: AuctionContext,
+  base: BidRecommendation,
+): BidRecommendation {
+  const theirs = context.rhoBid;
+  if (!theirs || !/^[1-3][♣♦♥♠]$/.test(theirs) || context.lastCall !== theirs)
+    return base;
+  if (isRealBid(context.partnerBid) || context.partnerBid === "Double")
+    return base;
+  const their = suitFromBid(theirs)!;
+  const unbid = SUIT_NAMES.filter(
+    (n) =>
+      n !== their &&
+      ![context.lhoBid].some((b) => isRealBid(b) && b.endsWith(suitSymbol(n))),
+  );
+  const majors = unbid.filter((n) => n === "hearts" || n === "spades");
+  const isOvercall = /Overcall/.test(base.category) && isRealBid(base.bid);
+  const takeoutShape =
+    hand[their] <= 1 &&
+    majors.every((n) => hand[n] >= 4) &&
+    unbid.every((n) => hand[n] >= 3);
+  const why =
+    // (the SAYC booklet still overcalls a 5-card suit with 18)
+    hand.hcp >= 19 &&
+    hand[their] <= 3 &&
+    !base.bid.endsWith("NT") &&
+    (isOvercall || base.bid === "Pass")
+      ? `With ${hand.hcp} HCP you are too strong to overcall: double first, then bid your suit.`
+      : isOvercall &&
+          /^2[♣♦]$/.test(base.bid) &&
+          hand.hcp >= 12 &&
+          hand.hcp <= 16 &&
+          takeoutShape
+        ? `With shortness in their suit and ${majors.map((n) => `4+ ${n}`).join(" and ")}, a takeout double finds the major fit that a ${base.bid} overcall would miss.`
+        : base.bid === "Pass" &&
+            context.balancing &&
+            hand.hcp >= 15 &&
+            hand[their] <= 3
+          ? `In the balancing seat with ${hand.hcp} HCP, double first (planning to bid notrump next) — too strong for a balancing 1NT.`
+          : undefined;
+  return why
+    ? rec(
+        hand,
+        "Double",
+        "Takeout Double (Better Than an Overcall)",
+        why,
+        "Takeout — bid your best suit.",
+      )
+    : base;
+}
+
+/**
+ * After my 1NT response, opener's new suit: with a 6+ card suit of my own
+ * and at most 2 cards in opener's suit, sign off in mine at the 2-level.
+ */
+function longSuitOverNTRebid(
+  hand: Hand,
+  context: AuctionContext,
+  base: BidRecommendation,
+): BidRecommendation {
+  const pBid = context.partnerBid ?? "";
+  const pSuit = suitFromBid(pBid);
+  if (base.bid !== "Pass" || context.myPreviousBid !== "1NT" || !pSuit)
+    return base;
+  const shown = [context.partnerFirstBid, pBid].map((b) => b?.[1]);
+  const mine = SUIT_NAMES.find(
+    (n) => hand[n] >= 6 && !shown.includes(suitSymbol(n)),
+  );
+  const bid = mine ? cheapestBidAbove(pBid, suitSymbol(mine)) : undefined;
+  // (a 7-card suit beats opener's suit even facing 3 cards)
+  if (
+    !mine ||
+    !bid ||
+    bid[0] !== "2" ||
+    hand[pSuit] > (hand[mine] >= 7 ? 3 : 2)
+  )
+    return base;
+  return rec(
+    hand,
+    bid,
+    "Sign Off in Your Long Suit",
+    `With ${hand[mine]} ${mine} and only ${hand[pSuit]} ${pSuit}, your suit is the better partscore: ${bid} — to play.`,
+    `${hand[mine]}+ ${mine}, weak — to play.`,
+  );
+}
+
+/** After my own earlier double (see getAfterOwnDouble). */
+function afterOwnDouble(
+  hand: Hand,
+  context: AuctionContext,
+): BidRecommendation {
+  // The pressure point is the HIGHER of the two opponents' bids — the
+  // advice refers to where the opponents now stand, not merely to RHO's
+  // earlier overcall.
+  const oppHighAOD = highestBid([context.rhoBid, context.lhoBid]);
+  return getAfterOwnDouble(
+    hand,
+    context.partnerBid,
+    oppHighAOD ?? context.rhoBid,
+    context.partnerOpened ?? false,
+    context.partnerFirstBid,
+    context.doubleWasLeadDirecting ?? false,
+    context.doubledBid,
+    // I opened: my double was a reopening double
+    !!context.myFirstBid &&
+      isRealBid(context.myFirstBid) &&
+      context.myFirstBid === context.auctionOpeningBid &&
+      !context.partnerOpened,
+    context.myActionWasBalancing ?? false,
+  );
+}
 
 // ─── Main Router ─────────────────────────────────────────────────────────────
 
@@ -88,8 +219,46 @@ function getRecommendationRaw(
     case "responding-1nt":
       return getResponseToOneNT(hand, context.rhoBid);
 
-    case "responding-2nt":
-      return getResponseToTwoNT(hand, context.after2COpening ?? false);
+    case "responding-2nt": {
+      const r2 = getResponseToTwoNT(hand, context.after2COpening ?? false);
+      // Systems are OFF over their interference: bids are natural.
+      const intf2 = context.rhoBid;
+      if (isRealBid(intf2) && /Transfer|Stayman/.test(r2.category)) {
+        const major = (["spades", "hearts"] as const).find(
+          (n) => hand[n] >= 5 && !intf2.endsWith(suitSymbol(n)),
+        );
+        const nat = major
+          ? cheapestBidAbove(intf2, suitSymbol(major))
+          : undefined;
+        if (nat && nat[0] === "3")
+          return rec(
+            hand,
+            nat,
+            "Natural Major Over Their Interference",
+            `Their ${intf2} turns transfers and Stayman off — bids are natural. Show your ${hand[major!]}-card ${major}: ${nat} (forcing; partner chooses 3NT or game in ${major}).`,
+            `${hand[major!]}+ ${major}, natural.`,
+          );
+        if (
+          BID_ORDER.indexOf("3NT") > BID_ORDER.indexOf(intf2) &&
+          hand.hcp >= 4
+        )
+          return rec(
+            hand,
+            "3NT",
+            "3NT Over Their Interference",
+            `Their ${intf2} turns conventions off. With ${hand.hcp} HCP opposite partner's 20-21, bid game: 3NT.`,
+            "Game values — to play.",
+          );
+        return rec(
+          hand,
+          "Pass",
+          "Pass Over Their Interference",
+          `Their ${intf2} turns conventions off and you have nothing natural to show: pass.`,
+          "Nothing to add.",
+        );
+      }
+      return r2;
+    }
 
     case "responding-3nt-opening":
       return getResponseTo3NTOpening(hand);
@@ -119,15 +288,33 @@ function getRecommendationRaw(
 
     case "responding-preempt": {
       const preemptInterference = highestBid([context.lhoBid, context.rhoBid]);
-      return getResponseToPreempt(
+      const rp = getResponseToPreempt(
         hand,
         context.partnerBid ?? "3♥",
         preemptInterference,
       );
+      // A big fit for partner's minor preempt plus shortness: play the
+      // minor game, not a 5-card major opposite a likely singleton.
+      const pm = context.partnerBid ?? "";
+      if (
+        /^3[♣♦]$/.test(pm) &&
+        /^4[♥♠]$/.test(rp.bid) &&
+        hand[suitFromBid(pm)!] >= 4 &&
+        SUIT_NAMES.some((n) => hand[n] === 0) &&
+        BID_ORDER.indexOf(`5${pm[1]}`) >
+          BID_ORDER.indexOf(preemptInterference ?? pm)
+      )
+        return rec(
+          hand,
+          `5${pm[1]}`,
+          "Raise the Minor Preempt to Game (Big Fit, Void)",
+          `Partner's ${pm} shows 7 ${suitFromBid(pm)}; with ${hand[suitFromBid(pm)!]} more you have an 11-card fit and a void — play the minor game, not a major partner is likely short in: 5${pm[1]}.`,
+          "Big fit — game in your minor.",
+        );
+      return rp;
     }
-
-    case "overcalling":
-      return getOvercall(
+    case "overcalling": {
+      const oc = getOvercall(
         hand,
         context.rhoBid ?? "1♠",
         vul,
@@ -136,11 +323,115 @@ function getRecommendationRaw(
         context.balancing,
         context.auctionOpeningBid,
       );
+      // They bid two suits (1x P 1y): with 12+ and 4+ in both unbid suits,
+      // a takeout double shows them.
+      const theirSuits = [context.lhoBid, context.rhoBid].filter(
+        (b): b is string => !!b && /^1[♣♦♥♠]$/.test(b),
+      );
+      const unbid = SUIT_NAMES.filter(
+        (n) => !theirSuits.some((b) => b[1] === suitSymbol(n)),
+      );
+      if (
+        oc.bid === "Pass" &&
+        theirSuits.length === 2 &&
+        theirSuits[0][1] !== theirSuits[1][1] &&
+        !isRealBid(context.partnerBid) &&
+        context.partnerBid !== "Double" &&
+        hand.hcp >= 12 &&
+        unbid.every((n) => hand[n] >= 4)
+      )
+        return rec(
+          hand,
+          "Double",
+          "Takeout Double of Their Two Suits",
+          `The opponents have bid ${theirSuits.join(" and ")}. With ${hand.hcp} HCP and 4+ cards in both unbid suits (${unbid.join(", ")}), double for takeout — partner picks one.`,
+          `12+ HCP, 4+ ${unbid.join(" and ")}.`,
+        );
+      // Too strong to pass: overcall a 5+ card suit at the 2-level.
+      const longSuit = SUIT_NAMES.filter(
+        (n) => hand[n] >= 5 && !theirSuits.some((b) => b[1] === suitSymbol(n)),
+      ).sort((a, b) => hand[b] - hand[a])[0];
+      const strongOC = longSuit
+        ? cheapestBidAbove(
+            highestBid([context.lhoBid, context.rhoBid]),
+            suitSymbol(longSuit),
+          )
+        : undefined;
+      if (
+        oc.bid === "Pass" &&
+        hand.hcp >= 16 &&
+        // (19+ with at most 3 of their suit doubles first instead)
+        !(
+          hand.hcp >= 19 && hand[suitFromBid(context.rhoBid) ?? "clubs"] <= 3
+        ) &&
+        strongOC &&
+        strongOC[0] === "2" &&
+        context.rhoBid !== "1NT" &&
+        context.lhoBid !== "1NT"
+      )
+        return rec(
+          hand,
+          strongOC,
+          "Overcall Your Long Suit (Too Strong to Pass)",
+          `With ${hand.hcp} HCP and ${hand[longSuit]} ${longSuit}, you are far too strong to pass: overcall ${strongOC}.`,
+          `${hand[longSuit]}+ ${longSuit}, a sound overcall.`,
+        );
+      // Over their strong 2♣ a double only asks for a club lead — never
+      // takeout.
+      if (
+        oc.bid === "Double" &&
+        context.rhoBid === "2♣" &&
+        context.auctionOpeningBid === "2♣" &&
+        hand.clubs < 5
+      )
+        return rec(
+          hand,
+          "Pass",
+          "Pass Over Their Strong 2♣",
+          "Their 2♣ is strong and artificial: a double would only ask partner to lead a club, and you have no club suit. With no long suit to show, pass.",
+          "Nothing to show over their strong 2♣.",
+        );
+      return competeWithValues(hand, context, doubleFirst(hand, context, oc));
+    }
 
-    case "negative-double":
-      return negativeDoubleInContext(hand, context, vul);
+    case "negative-double": {
+      const nd = raiseFirstInCompetition(
+        hand,
+        context,
+        negativeDoubleInContext(hand, context, vul),
+      );
+      // A negative double at the 2-level forces opener higher: 7+ HCP.
+      if (
+        nd.bid === "Double" &&
+        parseInt(context.rhoBid?.[0] ?? "1") >= 2 &&
+        hand.hcp < 7
+      )
+        return rec(
+          hand,
+          "Pass",
+          "Pass (Too Weak for a 2-Level Negative Double)",
+          `A negative double of a 2-level overcall pushes partner to the 2- or 3-level, so it needs about 7+ HCP. With ${hand.hcp}, pass.`,
+          "Too weak to act.",
+        );
+      return nd;
+    }
 
     case "responding-to-simple-oc": {
+      // Partner's Cappelletti 2♣ then 3♣: a club one-suiter — pass with
+      // any club tolerance.
+      if (
+        context.auctionOpeningBid === "1NT" &&
+        context.partnerFirstBid === "2♣" &&
+        /^3♣$/.test(context.partnerBid ?? "") &&
+        hand.clubs >= 2
+      )
+        return rec(
+          hand,
+          "Pass",
+          "Pass Partner's Club One-Suiter",
+          "Partner's Cappelletti 2♣ showed a one-suiter, and 3♣ names it: clubs. With some club support, pass — a new suit would only start a misfit.",
+          "Content in your clubs.",
+        );
       const advanceOC = (h: Hand) =>
         getResponseToSimpleOC(
           h,
@@ -154,12 +445,16 @@ function getRecommendationRaw(
               : (context.auctionOpeningBid ?? context.rhoBid ?? context.lhoBid),
           context.auctionOpeningBid,
         );
-      return strongAdvanceOwnSuit(
+      return competeWithValues(
         hand,
         context,
-        context.partnerActedBalancing
-          ? advanceBalancingOvercall(hand, context, advanceOC)
-          : advanceOC(hand),
+        strongAdvanceOwnSuit(
+          hand,
+          context,
+          context.partnerActedBalancing
+            ? advanceBalancingOvercall(hand, context, advanceOC)
+            : advanceOC(hand),
+        ),
       );
     }
 
@@ -287,10 +582,11 @@ function getRecommendationRaw(
 
     case "responder-nt-rebid":
       // My 2NT over their DOUBLE of partner's major was JORDAN (a limit
-      // raise), not Jacoby: after opener's 3M sign-off, pass; otherwise game.
+      // raise or better), not Jacoby: pass opener's 3M sign-off with a limit
+      // raise (10-12); with more, or after a game try, bid game.
       if (context.myTwoNTWasJordan && isRealBid(context.partnerBid)) {
         const sym = context.partnerFirstBid![1];
-        const signOff = context.partnerBid === `3${sym}`;
+        const signOff = context.partnerBid === `3${sym}` && hand.hcp <= 12;
         const placed = isGameOrMore(context.partnerBid);
         return rec(
           hand,
@@ -300,18 +596,22 @@ function getRecommendationRaw(
             : placed
               ? "Accept Opener's Game (After Jordan 2NT)"
               : "Bid Game After Jordan 2NT",
-          `Your 2NT after their double was JORDAN — a limit raise (10-12), not Jacoby. ${signOff ? `Partner's ${context.partnerBid} declines: pass.` : placed ? "Partner bid game: pass." : `Partner's ${context.partnerBid} accepts or tries for game: bid 4${sym}.`}`,
+          `Your 2NT after their double was JORDAN — a limit raise or better (10+), not Jacoby. ${signOff ? `Partner's ${context.partnerBid} declines and you have only a limit raise: pass.` : placed ? "Partner bid game: pass." : context.partnerBid === `3${sym}` ? `Partner's ${context.partnerBid} is a minimum, but with ${hand.hcp} HCP you have more than a limit raise: bid 4${sym}.` : `Partner's ${context.partnerBid} accepts or tries for game: bid 4${sym}.`}`,
           signOff || placed ? "Done — no slam." : "Game in our major.",
         );
       }
-      return getResponderNTRebid(
+      return longSuitOverNTRebid(
         hand,
-        context.myPreviousBid ?? "2NT",
-        context.partnerBid ?? "Pass",
-        context.partnerFirstBid,
-        context.myFirstBid,
-        context.lhoBid,
-        context.rhoBid,
+        context,
+        getResponderNTRebid(
+          hand,
+          context.myPreviousBid ?? "2NT",
+          context.partnerBid ?? "Pass",
+          context.partnerFirstBid,
+          context.myFirstBid,
+          context.lhoBid,
+          context.rhoBid,
+        ),
       );
 
     case "rebid-after-suit": {
@@ -514,34 +814,20 @@ function getRecommendationRaw(
       return getRespondingToSuitAfterDouble(hand, context.partnerBid ?? "1♠");
 
     case "responding-1nt-doubled":
-      // Partner's 2♣ answers MY redouble only if I didn't pass first (after
-      // 1NT X P P, partner's 2♣ is their own natural runout).
+      // Once partner has left 1NT — answering my redouble relay with 2♣, or
+      // running on their own after 1NT X P P — later bids are natural.
       return getResponseTo1NTDoubled(
         hand,
-        context.partnerBid === "2♣" && !context.iAmPassedHand,
+        isRealBid(context.partnerBid) && context.partnerBid !== "1NT"
+          ? {
+              partnerBid: context.partnerBid,
+              relay: context.partnerBid === "2♣" && !context.iAmPassedHand,
+            }
+          : undefined,
       );
 
-    case "after-own-double": {
-      // The pressure point is the HIGHER of the two opponents' bids — the
-      // advice refers to where the opponents now stand, not merely to RHO's
-      // earlier overcall.
-      const oppHighAOD = highestBid([context.rhoBid, context.lhoBid]);
-      return getAfterOwnDouble(
-        hand,
-        context.partnerBid,
-        oppHighAOD ?? context.rhoBid,
-        context.partnerOpened ?? false,
-        context.partnerFirstBid,
-        context.doubleWasLeadDirecting ?? false,
-        context.doubledBid,
-        // I opened: my double was a reopening double
-        !!context.myFirstBid &&
-          isRealBid(context.myFirstBid) &&
-          context.myFirstBid === context.auctionOpeningBid &&
-          !context.partnerOpened,
-        context.myActionWasBalancing ?? false,
-      );
-    }
+    case "after-own-double":
+      return competeWithValues(hand, context, afterOwnDouble(hand, context));
 
     case "stayman-response":
       return staymanResponseInContext(hand, context);

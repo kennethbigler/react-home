@@ -21,6 +21,7 @@ import {
   SUIT_NAMES,
   suitFromBid,
   suitSymbol,
+  type SuitName,
 } from "./hand-evaluation";
 import { isGameOrMore, rec } from "./refinement-helpers";
 import type {
@@ -107,7 +108,251 @@ export function respondToSuitOpening(
       whatYourBidTellsPartner: `10-12 HCP and a real ${responseRS.bid.slice(1)} suit — not forcing (passed hand).`,
     };
   }
-  return responseRS;
+  return orderOneLevelResponse(hand, pOpen, responseRS);
+}
+
+/**
+ * SAYC response basics the tiered handlers can miss: a new suit or 1NT
+ * needs about 6 HCP (5 will do with a 5-card suit — the SAYC booklet's own
+ * examples), and among 1-level suits bid
+ * the LONGEST first — 5-5 the higher, two 4-card suits the cheaper.
+ */
+function orderOneLevelResponse(
+  hand: Hand,
+  pOpen: string,
+  base: BidRecommendation,
+): BidRecommendation {
+  if (!/^1[♣♦♥♠]$/.test(pOpen)) return base;
+  const newSuitOrNT =
+    base.bid === "1NT" ||
+    (/^1[♣♦♥♠]$/.test(base.bid) && base.bid[1] !== pOpen[1]) ||
+    (/^3[♣♦]$/.test(base.bid) && base.bid[1] === pOpen[1]);
+  if (!newSuitOrNT) return base;
+  if (hand.hcp <= 4 || (hand.hcp === 5 && SUIT_NAMES.every((n) => hand[n] < 5)))
+    return rec(
+      hand,
+      "Pass",
+      "Pass (Too Weak to Respond)",
+      `A new suit or 1NT response promises about 6 HCP (5 with a 5-card suit). With ${hand.hcp}, pass.`,
+      "Too weak to respond.",
+    );
+  const rank = (n: SuitName) => "♣♦♥♠".indexOf(suitSymbol(n));
+  // 1NT denies 3-card support for partner's major: raise with 6-9, or with
+  // 10+ start with a 2-over-1 and show the support next.
+  const pSuit = suitFromBid(pOpen)!;
+  const isMajorSuit = (n: SuitName) => n === "hearts" || n === "spades";
+  if (base.bid === "1NT" && isMajorSuit(pSuit) && hand[pSuit] >= 3) {
+    if (hand.hcp <= 9)
+      return rec(
+        hand,
+        `2${pOpen[1]}`,
+        "Single Raise (3-Card Support)",
+        `With ${hand[pSuit]}-card ${pSuit} support and ${hand.hcp} HCP, raise to 2${pOpen[1]} — showing the fit comes first; 1NT would deny it.`,
+        `3+ ${pSuit}, 6-10 support points.`,
+      );
+    const twoOverOne = SUIT_NAMES.filter(
+      (n) => rank(n) < rank(pSuit) && hand[n] >= 4,
+    ).sort((a, b) => hand[b] - hand[a] || rank(b) - rank(a))[0];
+    if (twoOverOne)
+      return rec(
+        hand,
+        `2${suitSymbol(twoOverOne)}`,
+        "2-Over-1 First, Support Next (3-Card Fit, 10+)",
+        `With ${hand.hcp} HCP and only 3-card ${pSuit} support (a limit raise needs 4), bid your ${hand[twoOverOne]}-card ${twoOverOne} first (2-over-1, forcing), then show the ${pSuit} support — 1NT would deny the fit.`,
+        `10+ HCP, ${hand[twoOverOne]}+ ${twoOverOne} — forcing one round.`,
+      );
+  }
+  // Over a minor 1NT is 6-10: with 11+ bid a new suit instead.
+  if (base.bid === "1NT" && !isMajorSuit(pSuit) && hand.hcp >= 11) {
+    const oneLevel = SUIT_NAMES.filter(
+      (n) => rank(n) > rank(pSuit) && hand[n] >= 4,
+    ).sort(
+      (a, b) =>
+        hand[b] - hand[a] ||
+        (hand[a] >= 5 ? rank(b) - rank(a) : rank(a) - rank(b)),
+    )[0];
+    const lower = SUIT_NAMES.find((n) => rank(n) < rank(pSuit) && hand[n] >= 4);
+    const nb = oneLevel
+      ? `1${suitSymbol(oneLevel)}`
+      : lower
+        ? `2${suitSymbol(lower)}`
+        : undefined;
+    if (nb)
+      return rec(
+        hand,
+        nb,
+        "New Suit (11+ — Too Strong for 1NT)",
+        `Over a minor opening 1NT shows only 6-10. With ${hand.hcp} HCP bid a new suit (${nb}, forcing) and show your strength next.`,
+        `${nb[0] === "1" ? "6" : "10"}+ HCP, 4+ ${suitFromBid(nb)} — forcing one round.`,
+      );
+  }
+  const best = SUIT_NAMES.filter(
+    (n) => rank(n) > "♣♦♥♠".indexOf(pOpen[1]) && hand[n] >= 4,
+  ).sort(
+    (a, b) =>
+      hand[b] - hand[a] ||
+      (hand[a] >= 5 ? rank(b) - rank(a) : rank(a) - rank(b)),
+  )[0];
+  // A 3-level jump raise of a minor promises 5 trumps: with 4, start with a
+  // 2-over-1 in a 4+ card lower suit.
+  if (
+    /^3[♣♦]$/.test(base.bid) &&
+    base.bid[1] === pOpen[1] &&
+    hand[pSuit] < 5 &&
+    hand.hcp >= 10
+  ) {
+    const lowerSuit = SUIT_NAMES.filter(
+      (n) => rank(n) < rank(pSuit) && hand[n] >= 4,
+    ).sort((a, b) => hand[b] - hand[a])[0];
+    if (lowerSuit)
+      return rec(
+        hand,
+        `2${suitSymbol(lowerSuit)}`,
+        "New Suit First (Only 4-Card Support for the Minor)",
+        `A jump raise of a minor promises 5+ trumps. With ${hand[pSuit]} ${pSuit} and ${hand[lowerSuit]} ${lowerSuit}, bid 2${suitSymbol(lowerSuit)} first (forcing) and support later.`,
+        `10+ HCP, ${hand[lowerSuit]}+ ${lowerSuit}.`,
+      );
+  }
+  // 1NT denies a 4-card suit you could bid at the 1-level.
+  if (!best || suitSymbol(best) === base.bid[1]) return base;
+  if (!/^1/.test(base.bid)) return base;
+  const bid = `1${suitSymbol(best)}`;
+  return rec(
+    hand,
+    bid,
+    `New Suit at 1 Level (${hand[best] >= 5 ? "Longer Suit First" : "Up the Line"})`,
+    hand[best] > hand[suitFromBid(base.bid)!]
+      ? `Respond in your longest suit first: ${hand[best]} ${best} (${bid}). You can show the other suit later.`
+      : hand[best] >= 5
+        ? `With two 5-card suits, bid the higher-ranking first: ${bid}.`
+        : `With two 4-card suits, bid up the line — the cheaper first: ${bid}. Partner can still show the other.`,
+    `${hand[best]}+ ${best}, 6+ HCP — forcing one round.`,
+  );
+}
+
+/**
+ * Partner opened a major and they overcalled: showing the fit comes first
+ * (Law of Total Tricks) — raise with 3+ trumps instead of passing or making
+ * a negative double. 3 trumps: the 2-level; 4: up to the 3-level; 5 and a
+ * weak hand: straight to game.
+ */
+export function raiseFirstInCompetition(
+  hand: Hand,
+  context: AuctionContext,
+  base: BidRecommendation,
+): BidRecommendation {
+  const open = context.myPreviousBid ?? context.partnerBid ?? "";
+  const pSuit = suitFromBid(open);
+  const floor = highestBid([context.lhoBid, context.rhoBid]);
+  // (a bid at or below their call is unusable — treat it like a pass)
+  const unusable =
+    isRealBid(base.bid) &&
+    !!floor &&
+    BID_ORDER.indexOf(base.bid) <= BID_ORDER.indexOf(floor);
+  if (
+    !/^1[♥♠]$/.test(open) ||
+    !pSuit ||
+    (base.bid !== "Pass" && base.bid !== "Double" && !unusable) ||
+    !isRealBid(floor)
+  )
+    return base;
+  const trumps = hand[pSuit];
+  const raise = cheapestBidAbove(floor, open[1]);
+  if (!raise) return base;
+  const level = parseInt(raise[0]);
+  // support points: a singleton or void counts once the fit is known
+  const supportPts = calcTPWithFit(hand);
+  const bid =
+    trumps >= 4 && hand.hcp >= 13 && !context.iAmPassedHand && level <= 4
+      ? `4${open[1]}`
+      : trumps >= 5 && hand.hcp <= 10 && level <= 4
+        ? `4${open[1]}`
+        : trumps >= 4 && hand.hcp >= 5 && hand.hcp <= 10 && level <= 3
+          ? raise
+          : trumps === 3 && supportPts >= 6 && hand.hcp <= 10 && level === 2
+            ? raise
+            : undefined;
+  if (!bid || BID_ORDER.indexOf(bid) <= BID_ORDER.indexOf(floor)) return base;
+  return rec(
+    hand,
+    bid,
+    bid[0] === "4" && hand.hcp >= 13
+      ? "Bid Game With a Fit and Game Values"
+      : bid[0] === "4" && level < 4
+        ? "Jump to Game With a Big Fit (Law of Total Tricks)"
+        : "Raise Partner's Major Over the Overcall",
+    `With ${trumps}-card ${pSuit} support and ${hand.hcp} HCP, show the fit at once: ${bid}. ${trumps >= 5 ? "A 10-card fit makes the 4-level safe (Law of Total Tricks) and takes their room away." : "Raising first is SAYC's top priority with support."}`,
+    `${trumps}+ ${pSuit}, ${bid[0] === "4" ? (hand.hcp >= 13 ? "game values — to play" : "weak and shapely — to play") : "6-10 support points — competitive"}.`,
+  );
+}
+
+/**
+ * Small competitive fixes applied after the base handlers:
+ * - over their 4♥/4♠ preempt, 16+ with shortness doubles for takeout;
+ * - advancing partner's major overcall with 12+ and 3+ support when they
+ *   have pushed to the 3-level: bid game;
+ * - after my negative double, partner showed my 4-card major: with 11+ bid
+ *   game.
+ */
+export function competeWithValues(
+  hand: Hand,
+  context: AuctionContext,
+  base: BidRecommendation,
+): BidRecommendation {
+  if (base.bid !== "Pass") return base;
+  const floor = highestBid([context.lhoBid, context.rhoBid]);
+  if (!isRealBid(floor)) return base;
+  const pSuit = suitFromBid(context.partnerBid);
+  const major = pSuit === "hearts" || pSuit === "spades";
+  const game = major ? `4${suitSymbol(pSuit)}` : undefined;
+  const gameOk = !!game && BID_ORDER.indexOf(game) > BID_ORDER.indexOf(floor);
+  const { situation } = context;
+  if (
+    situation === "overcalling" &&
+    /^4[♥♠]$/.test(context.rhoBid ?? "") &&
+    context.rhoBid === context.auctionOpeningBid &&
+    hand.hcp >= 16 &&
+    hand[suitFromBid(context.rhoBid)!] <= 1
+  )
+    return rec(
+      hand,
+      "Double",
+      "Takeout Double of Their Preempt",
+      `A double of a preemptive opening is for takeout. With ${hand.hcp} HCP and shortness in their suit, double — partner bids or passes for penalty.`,
+      "16+ HCP, short in their suit — takeout.",
+    );
+  if (
+    situation === "responding-to-simple-oc" &&
+    major &&
+    gameOk &&
+    hand[pSuit] >= 3 &&
+    hand.hcp >= 12 &&
+    parseInt(floor[0]) >= 3
+  )
+    return rec(
+      hand,
+      game,
+      "Bid Game in Partner's Overcalled Major",
+      `Partner overcalled ${context.partnerBid} and the opponents have pushed to ${floor}. With ${hand[pSuit]}-card support and ${hand.hcp} HCP there is no room to invite: bid ${game}.`,
+      `${pSuit} support, game values.`,
+    );
+  if (
+    situation === "after-own-double" &&
+    context.partnerOpened &&
+    major &&
+    gameOk &&
+    pSuit !== suitFromBid(context.partnerFirstBid) &&
+    hand[pSuit] >= 4 &&
+    hand.hcp >= 11
+  )
+    return rec(
+      hand,
+      game,
+      "Bid Game in the Major Partner Showed",
+      `Your negative double showed ${pSuit}, and partner bid them. With ${hand[pSuit]} cards and ${hand.hcp} HCP — more than the 6+ the double promised — bid game: ${game}.`,
+      `${pSuit} fit, game values.`,
+    );
+  return base;
 }
 
 export function negativeDoubleInContext(
@@ -528,17 +773,26 @@ export function keepGameForce(
     isGameOrMore(pBid)
   )
     return base;
-  const pSuit = suitFromBid(pBid);
-  const major = pSuit === "hearts" || pSuit === "spades";
   const above = (b: string) => BID_ORDER.indexOf(b) > BID_ORDER.indexOf(pBid);
+  const isMajor = (s?: string) => s === "hearts" || s === "spades";
+  const pSuit = suitFromBid(pBid);
+  const pFirstSuit = suitFromBid(context.partnerFirstBid);
+  const fitMajor = [pSuit, pFirstSuit].find(
+    (s): s is SuitName => !!s && isMajor(s) && hand[s] >= 3,
+  );
+  const fitMinor = [pSuit, pFirstSuit].find(
+    (s): s is SuitName => !!s && !isMajor(s) && hand[s] >= 3,
+  );
+  // A major fit first; then 3NT unless their suit is unstopped; then
+  // partner's minor; then partner's major anyway.
   const bid =
-    pSuit && major && hand[pSuit] >= 3
-      ? `4${suitSymbol(pSuit)}`
-      : above("3NT")
-        ? "3NT"
-        : pSuit
-          ? `${major ? 4 : 5}${suitSymbol(pSuit)}`
-          : "4NT";
+    (fitMajor && `4${suitSymbol(fitMajor)}`) ||
+    (hand.hasStopperInOpponentSuit !== false && above("3NT") && "3NT") ||
+    (fitMinor && cheapestBidAbove(pBid, suitSymbol(fitMinor))) ||
+    (isMajor(pSuit) && `4${suitSymbol(pSuit)}`) ||
+    (above("3NT") && "3NT") ||
+    (pSuit && `5${suitSymbol(pSuit)}`) ||
+    "4NT";
   return rec(
     hand,
     bid,

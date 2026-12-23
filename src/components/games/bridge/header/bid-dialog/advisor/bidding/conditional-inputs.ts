@@ -1,8 +1,8 @@
 /**
  * The Bid Advisor's optional hand questions (aces, kings, a stopper in the
- * opponents' suit, suit quality) and when each one is asked. Shared by the UI
- * and the saycbridge corpus harness, so the corpus measures exactly what the
- * UI recommends.
+ * opponents' suit, suit quality, trump honors) and when each one is asked.
+ * Shared by the UI and the saycbridge corpus harness, so the corpus measures
+ * exactly what the UI recommends.
  */
 import { SUIT_NAMES, suitFromBid, type SuitName } from "./hand-evaluation";
 import { getRecommendation } from "./router";
@@ -29,6 +29,10 @@ export interface HandQuestions {
   kings: boolean;
   stopper: boolean;
   suitQuality: boolean;
+  /** 2 of the top 3 trump honors — answers the Grand Slam Force. */
+  topTrumpHonors: boolean;
+  /** The agreed trump suit the honors question is about. */
+  trumpSuit?: SuitName;
   /** The opponents' natural suit the stopper question is about. */
   opponentSuit?: SuitName;
   /** The longest suit (spades first on ties) the quality question is about. */
@@ -83,6 +87,8 @@ export function getHandQuestions(
     kings: KINGS_SITUATIONS.has(situation),
     stopper: opponentSuit !== undefined && differs("hasStopperInOpponentSuit"),
     suitQuality: differs("goodSuitQuality"),
+    topTrumpHonors: situation === "grand-slam-force-response",
+    trumpSuit: suitFromBid(context.agreedSuit),
     opponentSuit,
     longSuit,
     suitQualityPurpose,
@@ -102,5 +108,6 @@ export function answeredHand(hand: Hand, questions: HandQuestions): Hand {
       ? hand.hasStopperInOpponentSuit
       : undefined,
     goodSuitQuality: questions.suitQuality ? hand.goodSuitQuality : undefined,
+    topTrumpHonors: questions.topTrumpHonors ? hand.topTrumpHonors : undefined,
   };
 }

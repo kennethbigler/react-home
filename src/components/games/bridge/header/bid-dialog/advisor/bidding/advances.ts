@@ -648,6 +648,27 @@ export function getResponseToDouble(
       : (suitFromBid(actualDoubledBid) ?? "clubs");
     // 12+ opposite a takeout double is game-going: cue-bid the doubled suit
     // (game-forcing, asks the doubler to keep describing).
+    // …but with a 6-card major, just bid its game.
+    const longMajorAdv = (["spades", "hearts"] as const).find(
+      (n) => hand[n] >= 6 && n !== doubledSuitName && n !== advSuitName,
+    );
+    if (
+      !doubleWasPenalty &&
+      longMajorAdv &&
+      hcp >= 12 &&
+      clears(`4${suitSymbol(longMajorAdv)}`)
+    ) {
+      const game = `4${suitSymbol(longMajorAdv)}`;
+      return {
+        bid: game,
+        category: "Bid the Major Game Opposite the Takeout Double",
+        reasoning: `Partner's takeout double promised support for ${longMajorAdv}. With ${hand[longMajorAdv]} ${longMajorAdv} and ${hcp} HCP, bid the game: ${game}.`,
+        handAnalysis: analysis,
+        whatYourBidTellsPartner: `Long ${longMajorAdv}, game values — to play.`,
+        expectedResponses: [{ partnerBid: "Pass", meaning: "To play" }],
+        confidence: "high",
+      };
+    }
     if (!doubleWasPenalty && doubledSuitName && hcp >= 12) {
       const cueBidAdv = BID_ORDER.find(
         (b, i) => i > oppIdx && b.endsWith(suitSymbol(doubledSuitName)),
@@ -891,7 +912,7 @@ export function getResponseToDouble(
     return {
       bid: "Pass",
       category: "Convert the Optional Double to Penalty",
-      reasoning: `Partner's double of ${opponentBid} is OPTIONAL — pass converts it to penalty. With ${myOppLenRTD} card(s) in their suit and no long suit worth introducing at the 5-level, defending doubled is the percentage action.`,
+      reasoning: `${actualDoubledBid && actualDoubledBid !== opponentBid ? `The opponents have bid on to ${opponentBid} over partner's double of ${actualDoubledBid}. Pass to defend.` : `Partner's double of ${opponentBid} is OPTIONAL — pass converts it to penalty.`} With ${myOppLenRTD} card(s) in their suit and no long suit worth introducing at the 5-level, defending doubled is the percentage action.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: "Content to defend — no long suit to run to.",
       expectedResponses: [],

@@ -44,15 +44,17 @@ export function gameForcingCall(
   const oppBidBefore = (idx: number) =>
     flat.slice(0, idx).some((e) => !ours(e.seat) && e.call !== "Pass");
 
-  // Strong 2♣ forces to game (SAYC), except the 2♣–2♦–2NT rebid (22-24,
-  // systems on) and once responder shows a second negative (3♣ over
-  // opener's 2♥/2♠ rebid).
+  // Strong 2♣ forces to game (SAYC), except after the 2♦ waiting response:
+  // the 2♣–2♦–2NT rebid (22-24, systems on), or responder's second negative
+  // (3♣ over opener's 2♥/2♠ rebid). A positive response keeps the force.
   if (opening === "2♣") {
     const [, openerRebid] = realBy(opener);
-    const [, secondResponse] = realBy(responder);
-    if (openerRebid?.endsWith("NT")) return undefined;
-    if (secondResponse === "3♣" && /^2[♥♠]$/.test(openerRebid ?? ""))
-      return undefined;
+    const [firstResponse, secondResponse] = realBy(responder);
+    if (firstResponse === "2♦") {
+      if (openerRebid?.endsWith("NT")) return undefined;
+      if (secondResponse === "3♣" && /^2[♥♠]$/.test(openerRebid ?? ""))
+        return undefined;
+    }
     return "2♣ opening";
   }
 
@@ -101,6 +103,8 @@ export function gameForcingCall(
       if (lastPartner === "Double") continue;
       // opener's NEW suit at the 3-level after a 2-over-1 (a high reverse)
       const twoOverOne =
+        !contested &&
+        !flat.slice(openIdx + 1, i).some((e) => e.call === "Double") &&
         !!lastPartner &&
         partnerCalls.length === 1 &&
         /^2[♣♦♥]$/.test(lastPartner) &&
@@ -113,6 +117,14 @@ export function gameForcingCall(
         call.slice(1) !== lastPartner.slice(1)
       )
         return `new suit ${call} after a 2-over-1`;
+      // opener's JUMP rebid of their own suit after a 2-over-1 (10+ and
+      // 16+ make game)
+      if (
+        twoOverOne &&
+        call.slice(1) === opening.slice(1) &&
+        isJumpOver(call, priorReal)
+      )
+        return `jump rebid ${call} after a 2-over-1`;
       const shown = new Set([
         opening.slice(1),
         ...partnerCalls
@@ -154,10 +166,12 @@ export function gameForcingCall(
       )
         return `jump ${call} after a 2-over-1`;
       // responder's REVERSE: a new suit at the 2-level ranking above
-      // responder's own first suit, after opener's rebid
+      // responder's own (natural) first suit, after opener's rebid — not
+      // after a notrump opening, where 2♣ is Stayman
       const myFirstSuitBid = realBy(responder)[0];
       if (
         !contested &&
+        /^1[♣♦♥♠]$/.test(opening) &&
         openerRebidBefore &&
         call[0] === "2" &&
         !ourSuits.has(call.slice(1)) &&
@@ -166,9 +180,12 @@ export function gameForcingCall(
         SUIT_ORDER.indexOf(call[1]) > SUIT_ORDER.indexOf(myFirstSuitBid[1])
       )
         return `responder's reverse ${call}`;
-      // a NEW suit at the 3-level after opener's rebid (forcing even in
-      // competition)
-      if (call[0] === "3" && !ourSuits.has(call.slice(1)) && openerRebidBefore)
+      // a NEW suit at the 3-level after opener's rebid, or in competition
+      if (
+        call[0] === "3" &&
+        !ourSuits.has(call.slice(1)) &&
+        (openerRebidBefore || contested)
+      )
         return `new suit ${call} at the 3-level`;
     }
   }

@@ -75,6 +75,8 @@ export function bidMeaningContext(
   const partnerLastReal = before.findLastIndex(
     (e) => e.seat === partner && isRealBid(e.call),
   );
+  const partnerLast = before[partnerLastReal]?.call;
+  const isSuitBid = (b: string) => /^[1-7][♣♦♥♠]$/.test(b);
   return {
     prevHighBid: latest((e) => isRealBid(e.call)),
     bidderPreviousBid: latest((e) => e.seat === seat && e.call !== "Pass"),
@@ -92,6 +94,21 @@ export function bidMeaningContext(
       lastNonPass.seat !== seat,
     inBalancingSeat: balancingAt(before.length),
     partnerBalanced: partnerLastReal >= 0 && balancingAt(partnerLastReal),
+    opponentSuits: before
+      .filter((e) => e.seat !== partner && e.seat !== seat && isSuitBid(e.call))
+      .map((e) => e.call[1]),
+    partnerCuedOpponents:
+      !!partnerLast &&
+      isSuitBid(partnerLast) &&
+      before
+        .slice(0, partnerLastReal)
+        .some(
+          (e) =>
+            e.seat !== partner &&
+            e.seat !== seat &&
+            isSuitBid(e.call) &&
+            e.call[1] === partnerLast[1],
+        ),
   };
 }
 

@@ -19,6 +19,283 @@ const bid = (hand: string, history: string) => {
   return getRecommendation(h, context).bid;
 };
 
+const recFor = (hand: string, history: string) => {
+  const { hand: h, context } = caseToInputs({
+    id: "",
+    group: "",
+    hand,
+    expected: "P",
+    history,
+    vul: "None",
+  });
+  return getRecommendation(h, context);
+};
+
+describe("bidding | CodeRabbit round 4", () => {
+  it("answers the Grand Slam Force from the trump honors, not suit quality", () => {
+    // QJT32: a good suit, but only one of the top three honors
+    expect(bid("AKQ3.A2.QJT32.K2", "1C P 1H P 3H P 5N P")).toBe("6♥");
+  });
+
+  it("bids game after a Jordan 2NT sign-off with more than a limit raise", () => {
+    expect(bid("KQ32.A32.K32.Q32", "1S X 2N P 3S P")).toBe("4♠");
+    expect(bid("J432.A32.K32.Q32", "1S X 2N P 3S P")).toBe("Pass");
+  });
+
+  it("bids naturally after partner runs from 1NT doubled", () => {
+    expect(bid("32.432.432.Q8765", "1N X P P 2C P")).toBe("2♠");
+    expect(bid("Q8765.432.432.32", "1N X P P 2C P")).toBe("Pass");
+  });
+
+  it("does not ask for aces holding a void after partner raises 2♣", () => {
+    expect(bid("AK2.AKQ2.AKQJ32.", "2C P 2D P 2H P 3H P")).not.toBe("4NT");
+  });
+
+  it("calls a 15-count a minimum when accepting a game-forcing 3♥", () => {
+    const r = recFor("KQ2.AJ32.K32.Q32", "1N P 2C P 2D P 3H P");
+    expect(r.bid).toBe("4♥");
+    expect(r.reasoning).toMatch(/game-forcing/);
+    expect(r.reasoning).not.toMatch(/maximum/);
+  });
+
+  it("ignores a long-club quality answer for a major overcall of Stayman", () => {
+    expect(bid("J65432.2.2.AKQ32", "1N P 2C")).toBe("2♠");
+  });
+});
+
+describe("bidding | third fresh SAYC audit (seeds 60001-60040)", () => {
+  it.each([
+    [
+      "20 HCP, 3-card fit after a negative double: cue-bid",
+      "A943.AKQ52.AK4.2",
+      "P 1D 1S X P",
+      "2♠",
+    ],
+    [
+      "Cappelletti 3♣ one-suiter: pass with Qx",
+      "Q9.4.K8765.A8432",
+      "P 1N 2C 2D P P 3C P",
+      "Pass",
+    ],
+    [
+      "6-card major opposite a takeout double: game",
+      "965.A8.AK9654.A9",
+      "2S X 3S",
+      "4♥",
+    ],
+    [
+      "partner's own-suit rebid is a sign-off: pass",
+      "QJ862.AKJ5.98.A3",
+      "1C P 1S P 2C P 2S P",
+      "Pass",
+    ],
+    ["no takeout double of a strong 2♣", "83.AJ85.K52.KQ96", "P P 2C", "Pass"],
+    [
+      "opener's 2NT promised the stopper: no cue-bid",
+      "T2.AK.KJT3.J7432",
+      "1D P 1S 2C 2N P",
+      "3NT",
+    ],
+    [
+      "known 10-card fit: bid on, don't double",
+      "AK954.T.A.KQT875",
+      "1C 2H 2S 3H 3S 4H",
+      "4♠",
+    ],
+  ])("%s", (_name, hand, history, expected) => {
+    expect(bid(hand, history)).toBe(expected);
+  });
+
+  it("reads a balancing double of 2♠ as takeout, not a penalty double of 1NT", () => {
+    const r = recFor("J72.A854.K732.A6", "1N P 2H P 2S P P X P 3D P");
+    expect(r.category).not.toMatch(/Penalty Double/);
+  });
+
+  it("calls a 2/1 jump rebid forcing", () => {
+    expect(recFor("KQ.A2.K32.AQJ932", "1S P 2D P").category).toMatch(/Forcing/);
+  });
+});
+
+describe("bidding | saycbridge oracle triage (seeds 80001-80500)", () => {
+  it.each([
+    [
+      "19 HCP: jump shift, not a reverse",
+      "K9.AJ853.AK76.AT",
+      "P 1D P 1S P",
+      "3♥",
+    ],
+    [
+      "balanced 19: 2NT, not a jump shift",
+      "KQ5.QJ7.AK2.AT52",
+      "P 1C P 1H P",
+      "2NT",
+    ],
+    [
+      "after a jump shift: 3NT, not a raise on a singleton",
+      "7.A98542.J973.K6",
+      "P 1C P 1H P 2S P",
+      "3NT",
+    ],
+    [
+      "takeout double of their two suits",
+      "AK75.AQJ.J875.75",
+      "1D P 1S",
+      "Double",
+    ],
+    ["19 HCP: overcall, don't pass", "AKQJ2.82.A8.AJ52", "1S", "2♣"],
+    [
+      "reopening doubler: invite, don't jump to game",
+      "Q96.KQ963.4.AKQ5",
+      "P P 1D 1H P 2D P 2H P P X P 2S P",
+      "3♠",
+    ],
+    [
+      "flat 9 after their double: simple raise",
+      "T84.KT54.K75.QJ6",
+      "1D X",
+      "2♦",
+    ],
+    [
+      "3-card support and 10 HCP: 2/1 first, not 1NT",
+      "KJT865.Q93.A52.5",
+      "1H P",
+      "2♣",
+    ],
+    [
+      "opener's raise of a 2/1 is limited: pass 10",
+      "Q87.KQ42.6542.K4",
+      "P 1S P 2D P 3D P",
+      "Pass",
+    ],
+    ["11 HCP over 1♦: 2♣, not 1NT", "A752.K982.AT2.74", "P 1D P", "2♣"],
+    ["5-card fit over their 3♣: 4♥", "T8.T763.AQ643.72", "1H 3C", "4♥"],
+    ["4 trumps over unusual 2NT: 3♠", "KJT63.J94.T.Q975", "P 1S 2N", "3♠"],
+    [
+      "3 trumps over their 2♦: raise, not a negative double",
+      "T72.AQ5.T963.963",
+      "1S 2D",
+      "2♠",
+    ],
+    ["longer suit first: 1♥ with 6-5", "3.J.AQT742.KT632", "P 1D P", "1♥"],
+    [
+      "4 HCP: pass, length points don't make a response",
+      "J87653..K643.862",
+      "1D P",
+      "Pass",
+    ],
+  ])("%s", (_name, hand, history, expected) => {
+    expect(bid(hand, history)).toBe(expected);
+  });
+});
+
+describe("bidding | saycbridge oracle round 2 (seeds 110001-110500)", () => {
+  it.each([
+    [
+      "uncontested limit raise, then their double: accept with 14+",
+      "5.Q52.KJ983.AQJ7",
+      "1H P 3H X",
+      "4♥",
+    ],
+    [
+      "opener jumped to game: slam try with 14",
+      "KQ4.QJ6.Q652.A92",
+      "1C P 1H P 4H P",
+      "4NT",
+    ],
+    ["21 HCP 5-4: open 1♠, not 2♣", "K.AKQ.KT72.AQ985", "P P P", "1♠"],
+    [
+      "after 2♣–2♦–2♥: no 'fourth suit' on 3 spades",
+      "8652.KT8754..K63",
+      "P P P 2C P 2D P 2H P",
+      "3NT",
+    ],
+    [
+      "2NT needs a balanced hand: rebid 6 spades",
+      ".KQ7.8652.A87654",
+      "P 1C P 1S P 2C P",
+      "2♠",
+    ],
+    [
+      "13 HCP + fit over their raise: game in partner's overcall",
+      "AQ7.A74.K652.742",
+      "2D 2S 3D",
+      "4♠",
+    ],
+    [
+      "5 trumps: raise even as a passed hand",
+      "J6.J975.98653.Q5",
+      "P P 1H 1S",
+      "4♥",
+    ],
+    ["takeout double of a 4♠ preempt", "AQ62.AT5.AKQ92.J", "4S", "Double"],
+    [
+      "14 HCP + 4 trumps over Michaels: game",
+      "A.KJT7.7653.AQT2",
+      "1H 2H",
+      "4♥",
+    ],
+    ["1♦ before 1NT over 1♣", "Q32.A9754.J53.J2", "1C P", "1♦"],
+    [
+      "4-card minor support: 2♣ first, not 3♦",
+      "KJ742.AT73.Q5.83",
+      "P 1D P",
+      "2♣",
+    ],
+    [
+      "negative doubler with 12 + 4 spades: game",
+      "KT96.AJ5.65.KJ94",
+      "1D 1H X 3H 3S 4H",
+      "4♠",
+    ],
+    [
+      "2/1 responder with 14: 3NT, not 2NT",
+      "AJ432.J85.QT7.AQ",
+      "1S P 2C P 2H P",
+      "3NT",
+    ],
+    ["2NT (3♣): systems off — natural 3♠", "T.AJ2.T652.T9739", "2N 3C", "3♠"],
+    ["2-level negative double needs 8+", "JT.73.KQ76542.86", "P 1S 2D", "Pass"],
+    [
+      "7-card suit after a 1NT response: 2♦",
+      "532.KQT8532.4.62",
+      "1H P 1N P 2C P",
+      "2♦",
+    ],
+    [
+      "11-card fit and a void opposite a 3♣ preempt: 5♣",
+      "K432.AK32.AKQ32.",
+      "3C P",
+      "5♣",
+    ],
+    [
+      "takeout double, not a 2♣ overcall, with the spades",
+      "AK732.QJ3.4.Q854",
+      "1H",
+      "Double",
+    ],
+    [
+      "21 HCP over a weak two: double first",
+      "J.AK9.AQ5.AKT953",
+      "2H",
+      "Double",
+    ],
+    [
+      "top of the raise: accept the re-raise",
+      "KQ87.KJ9.T64.732",
+      "1S P 2S P 3S P",
+      "4♠",
+    ],
+    [
+      "invite with 4-card support for opener's minor",
+      "AQ43.K3.T98.J653",
+      "1C P 1S P 2C P",
+      "3♣",
+    ],
+  ])("%s", (_name, hand, history, expected) => {
+    expect(bid(hand, history)).toBe(expected);
+  });
+});
+
 describe("bidding | auction regressions", () => {
   it("values Stayman follow-ups on the balancing 1NT scale (11-14)", () => {
     // responder: 12 HCP invites, 13 bids game
@@ -64,7 +341,7 @@ describe("bidding | auction regressions", () => {
   });
 
   it("does not bid 3NT over a minor preempt holding a void", () => {
-    expect(bid("K432.AK32.AKQ32.", "3C P")).toBe("4♥");
+    expect(bid("K432.AK32.AKQ32.", "3C P")).toBe("5♣");
   });
 
   it("accepts a passed partner's competitive limit raise with 14+", () => {
@@ -114,10 +391,13 @@ describe("bidding | auction regressions", () => {
       expect(bid("32.32.KQ32.J5432", "1C P 1S P 1N P 2H P 2S P")).toBe("Pass");
       // simple raise, then partner's game try: minimum signs off
       expect(bid("J432.32.Q432.K32", "1S P 2S P 3H P")).toBe("3♠");
-      // opener's raise of my 2/1 is forcing
-      expect(bid("K32.AQ432.432.J2", "1S P 2D P 3D P")).toBe("3NT");
+      // opener's raise of my 2/1 is limited (12-15, not forcing): pass a
+      // minimum, bid game with 12+
+      expect(bid("K32.AQ432.432.J2", "1S P 2D P 3D P")).toBe("Pass");
+      expect(bid("K32.AQ432.432.AJ", "1S P 2D P 3D P")).toBe("3NT");
       // a 2/1 responder's 6-card rebid shows 10-12: game with 14+
-      expect(bid("AQ2.32.KQ32.AKJ2", "1S P 2C P 2H P 3C P")).toBe("3NT");
+      // (opener holds 5 spades: a 1♠ opening promises five)
+      expect(bid("A2.32.KQ32.AKJ32", "1S P 2C P 2H P 3C P")).toBe("3NT");
       // 5 of the agreed major is a slam try, not a contract
       expect(bid("Q32.K32.K432.432", "1H P 2H P 5H P")).toBe("Pass");
       expect(bid("Q32.K32.KQ32.K32", "1H P 2H P 5H P")).toBe("6♥");
@@ -300,10 +580,10 @@ describe("bidding | auction regressions", () => {
   describe("second fresh SAYC audit (seeds 30001-30040)", () => {
     it.each([
       [
-        "Jordan 2NT, opener signs off: pass",
+        "Jordan 2NT with 15 HCP, opener signs off: game anyway",
         "AKJ2.K.KJ654.753",
         "1S X 2N P 3S P",
-        "Pass",
+        "4♠",
       ],
       [
         "prefer opener's major with 3 cards",

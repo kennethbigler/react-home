@@ -265,3 +265,43 @@ describe("bid-meaning | point ranges match the maker's own message", () => {
     expect(rangeOf("1♣ P 1♥ P 3♣ P 3♦ P 5♣")).toBeUndefined();
   });
 });
+
+describe("bidding | tooltips from the third fresh audit", () => {
+  it.each([
+    ["2/1 jump rebid is forcing", "1♠ P 2♦ P 3♠", /FORCING/],
+    [
+      "preference after a jump shift is forcing",
+      "1♦ P 1♠ P 3♣ P 3♦",
+      /FORCING/,
+    ],
+    ["the doubler's notrump is strong", "P P 3♥ X P 3♠ P 3NT", /DOUBLER/],
+    [
+      "responder's re-raise is invitational",
+      "P P P 1♦ P 1♠ P 2♠ P 3♠",
+      /RESPONDER.*INVITATIONAL/,
+    ],
+    [
+      "a game bid after 2♣ places the contract",
+      "P P P 2♣ P 2♥ P 2NT P 4♥",
+      /placing the contract at GAME/,
+    ],
+    ["the negative doubler's cue-bid", "1♥ 1♠ X 2♠ 3♣ P 3♠", /CUE-BID/],
+    ["opener's raise of a jump shift", "1♥ P 3♦ P 4♦", /JUMP SHIFT/],
+    [
+      "answering opener's cue-bid",
+      "1♣ 1♥ X P 2♥ P 2♠",
+      /answering your CUE-BID/,
+    ],
+  ])("%s", (_name, auction, expected) => {
+    expect(meaningOf(auction)).toMatch(expected);
+  });
+
+  it("a jump raise after an overcall is a limit raise; after a double, preemptive", () => {
+    expect(meaningOf("1♥ 2♣ 3♥")).toMatch(/LIMIT raise/);
+    expect(meaningOf("1♥ X 3♥")).toMatch(/PREEMPTIVE/);
+  });
+
+  it("does not call a pull to opener's own suit a transfer correction", () => {
+    expect(meaningOf("P 1♥ P 2♣ P 3♥ P 3NT P 4♥")).not.toMatch(/transferred/);
+  });
+});

@@ -104,6 +104,7 @@ export default function BidAdvisor() {
   const canAsk = handIsValid && !biddingComplete;
   const showStopperInput = canAsk && asked.stopper;
   const showSuitQualityInput = canAsk && asked.suitQuality;
+  const showTopHonorsInput = canAsk && asked.topTrumpHonors;
   const opponentSuitLabel = asked.opponentSuit
     ? `${suitSymbol(asked.opponentSuit)} ${asked.opponentSuit}`
     : "the opponent's suit";
@@ -111,6 +112,7 @@ export default function BidAdvisor() {
     ...asked,
     stopper: showStopperInput,
     suitQuality: showSuitQualityInput,
+    topTrumpHonors: showTopHonorsInput,
   });
   const recommendation: BidRecommendationType | null = handIsValid
     ? getRecommendation(effectiveHand, auctionContext)
@@ -174,6 +176,12 @@ export default function BidAdvisor() {
               showSuitQualityInput={showSuitQualityInput}
               longSuitLabel={asked.longSuit}
               suitQualityPurpose={asked.suitQualityPurpose}
+              showTopHonorsInput={showTopHonorsInput}
+              trumpSuitLabel={
+                asked.trumpSuit
+                  ? `${suitSymbol(asked.trumpSuit)} ${asked.trumpSuit}`
+                  : undefined
+              }
             />
           </Paper>
         </Grid>

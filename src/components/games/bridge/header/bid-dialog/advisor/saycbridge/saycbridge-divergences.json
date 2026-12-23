@@ -13,12 +13,6 @@
       "advisor": "3♠",
       "reason": "18 HCP + singleton with 5-card fit = ~21 support pts → jump raise is per point count; 2♠ also fine."
     },
-    "11hw824": {
-      "verdict": "UPSTREAM_DEBATABLE",
-      "expected": "1♦",
-      "advisor": "1NT",
-      "reason": "1♦ up-the-line vs 1NT both common."
-    },
     "11rh1zz": {
       "verdict": "UPSTREAM_DEBATABLE",
       "expected": "3♥",
@@ -40,8 +34,8 @@
     "12phqqa": {
       "verdict": "UPSTREAM_DEBATABLE",
       "expected": "Double",
-      "advisor": "3♥",
-      "reason": "Stolen-bid double over 3♣ is an agreement; transfer (systems on) is sound."
+      "advisor": "3♠",
+      "reason": "Stolen-bid double over 3♣ is an agreement; systems are off over their bid, so 3♠ is natural (5 spades)."
     },
     "12sq94u": {
       "verdict": "NEEDS_CARD_DETAIL",
@@ -553,12 +547,6 @@
       "advisor": "3♥",
       "reason": "7 HCP 5-5 opposite 12-15 raise: pass or try both reasonable."
     },
-    "1ul8rfp": {
-      "verdict": "UPSTREAM_DEBATABLE",
-      "expected": "Pass",
-      "advisor": "Double",
-      "reason": "6 HCP light for 2-level neg dbl; double with 7 hearts also common."
-    },
     "1uox919": {
       "verdict": "UPSTREAM_DEBATABLE",
       "expected": "2♦",
@@ -654,12 +642,6 @@
       "expected": "4♦",
       "advisor": "3♣",
       "reason": "Upstream note itself questions 4♦ over 3♣."
-    },
-    "3ck3os": {
-      "verdict": "UPSTREAM_DEBATABLE",
-      "expected": "1♦",
-      "advisor": "1♠",
-      "reason": "Same; up-the-line vs show major is style with 6-10."
     },
     "498jdi": {
       "verdict": "UPSTREAM_DEBATABLE",
@@ -988,7 +970,7 @@
     "n1j0d2": {
       "verdict": "NEEDS_CARD_DETAIL",
       "expected": "3♦",
-      "advisor": "2NT",
+      "advisor": "3NT",
       "reason": "3NT vs FSF 3♦ hinges on diamond stopper (J85) in unbid suit; engine has no unbid-suit stopper info."
     },
     "n2iif7": {
@@ -1045,12 +1027,6 @@
       "advisor": "3♠",
       "reason": "Same hand, 2nd seat NV; 3♠ acceptable."
     },
-    "pup742": {
-      "verdict": "UPSTREAM_DEBATABLE",
-      "expected": "1♦",
-      "advisor": "1♠",
-      "reason": "Weak hand bypassing diamonds to show a major is common."
-    },
     "qxzh6g": {
       "verdict": "UPSTREAM_DEBATABLE",
       "expected": "2♠",
@@ -1104,12 +1080,6 @@
       "expected": "Redouble",
       "advisor": "2♦",
       "reason": "XX = strong clubs is a common agreement, not SAYC core; 2♦ acceptable."
-    },
-    "x8b411": {
-      "verdict": "UPSTREAM_DEBATABLE",
-      "expected": "4♥",
-      "advisor": "Pass",
-      "reason": "Partner's competitive jump raise is preemptive; 4♥ hopeful; judgment."
     },
     "xc0nzw": {
       "verdict": "UPSTREAM_DEBATABLE",
