@@ -1,5 +1,6 @@
 import { BID_ORDER, isRealBid } from "./bid-order";
 import {
+  isMajor,
   analyzeHand,
   calcTPWithFit,
   longestSuitInfo,
@@ -425,8 +426,6 @@ export function getCappellettiAdvance(
 
 // ─── Overcalls ───────────────────────────────────────────────────────────────
 
-const SUIT_ORDER_BAL: SuitName[] = ["spades", "hearts", "diamonds", "clubs"];
-
 export function getOvercall(
   hand: Hand,
   opponentBid: string,
@@ -812,7 +811,6 @@ export function getOvercall(
     ].sort((a, b) => {
       const lenDiff = b.count - a.count;
       if (lenDiff !== 0) return lenDiff;
-      const isMajor = (name: string) => name === "spades" || name === "hearts";
       return (isMajor(b.name) ? 1 : 0) - (isMajor(a.name) ? 1 : 0);
     });
 
@@ -1172,7 +1170,7 @@ export function getOvercall(
     hcp <= 14 // stronger hands use the normal overcall/double ladder
   ) {
     const theirs = suitFromBid(opponentBid);
-    const five = SUIT_ORDER_BAL.filter((n) => n !== theirs && hand[n] >= 5)
+    const five = SUIT_NAMES.filter((n) => n !== theirs && hand[n] >= 5)
       .map((n) => ({
         n,
         bid: BID_ORDER.find(
@@ -1200,7 +1198,7 @@ export function getOvercall(
   // (b) over a 3-level preempt with takeout shape and a 4-card major.
   {
     const theirSuitDB = suitFromBid(opponentBid);
-    const unbidDB = SUIT_ORDER_BAL.filter((n) => n !== theirSuitDB);
+    const unbidDB = SUIT_NAMES.filter((n) => n !== theirSuitDB);
     const shapeDB =
       !!theirSuitDB &&
       hand[theirSuitDB] <= 1 &&
@@ -1815,19 +1813,13 @@ function negativeDoubleFitRaise(
 ): BidRecommendation | null {
   if (
     partnerFitND < minFitLength ||
-    !(
-      partnerSuitNameND === "hearts" ||
-      partnerSuitNameND === "spades" ||
-      partnerFitND >= minFitLength + 1
-    ) ||
+    !(isMajor(partnerSuitNameND) || partnerFitND >= minFitLength + 1) ||
     overcall.endsWith("NT") ||
     overcall.slice(1) === openerBid.slice(1)
   ) {
     return null;
   }
-  const minorFit = !(
-    partnerSuitNameND === "hearts" || partnerSuitNameND === "spades"
-  );
+  const minorFit = !isMajor(partnerSuitNameND);
   // With a minor fit, an unbid 4-card major comes first (negative double).
   const unbidMajor4 = (["hearts", "spades"] as const).some(
     (n) =>
@@ -1849,7 +1841,7 @@ function negativeDoubleFitRaise(
     pointTotal >= 10 &&
     pointTotal <= 12 &&
     partnerFitND >= 4 &&
-    (partnerSuitNameND === "hearts" || partnerSuitNameND === "spades") &&
+    isMajor(partnerSuitNameND) &&
     minRaise &&
     minRaise[0] === "2"
   ) {
@@ -1945,8 +1937,7 @@ export function getNegativeDouble(
     // competitively — the Law of Total Tricks covers the level, and passing
     // hands the opponents an uncontested run.
     const openSuitNameND = suitFromBid(openerBid) ?? "clubs";
-    const openIsMajorND =
-      openSuitNameND === "spades" || openSuitNameND === "hearts";
+    const openIsMajorND = isMajor(openSuitNameND);
     const fitLenND = hand[openSuitNameND as keyof Hand] as number;
     const shortestND = Math.min(
       hand.spades,
@@ -1967,6 +1958,8 @@ export function getNegativeDouble(
         trumps >= 10 && openIsMajorND
           ? Math.max(parseInt(cheapest[0]), 4)
           : parseInt(cheapest[0]);
+      // never above the trump total's safe level (LOTT: trumps − 6)
+      if (target > trumps - 6) return undefined;
       const bid = `${target}${suitSymbol(openSuitNameND)}`;
       return BID_ORDER.indexOf(bid) > oIdx ? bid : undefined;
     })();
@@ -2145,7 +2138,7 @@ export function getNegativeDouble(
       );
       if (!natBid) continue;
       const natLevel = parseInt(natBid[0]);
-      const gameLevel = s === "hearts" || s === "spades" ? 4 : 5;
+      const gameLevel = isMajor(s) ? 4 : 5;
       if (hcp >= 13 && natLevel <= gameLevel) {
         return {
           bid: natBid,
@@ -2169,8 +2162,7 @@ export function getNegativeDouble(
       const raiseBid = BID_ORDER.find(
         (b, i) => i > floorIdxHigh && b.endsWith(suitSymbol(fitSuitName)),
       );
-      const raiseGame =
-        fitSuitName === "hearts" || fitSuitName === "spades" ? 4 : 5;
+      const raiseGame = isMajor(fitSuitName) ? 4 : 5;
       if (raiseBid && parseInt(raiseBid[0]) <= raiseGame) {
         return {
           bid: raiseBid,

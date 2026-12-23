@@ -18,7 +18,9 @@ import {
   analyzeHand,
   calcTPWithFit,
   hasShortness,
+  isMajor,
   SUIT_NAMES,
+  SUIT_RANK,
   suitFromBid,
   suitSymbol,
   type SuitName,
@@ -41,7 +43,7 @@ export function respondToSuitOpening(
   const supportRS = pSuitRS ? hand[pSuitRS] : 0;
   const shortRS = hasShortness(hand);
   if (openingRS && pSuitRS) {
-    const isMajorRS = pSuitRS === "hearts" || pSuitRS === "spades";
+    const isMajorRS = isMajor(pSuitRS);
     // Passed hand with 3+ support and limit values: the jump raise is
     // the top call (a new suit would not be forcing).
     if (
@@ -128,40 +130,38 @@ function orderOneLevelResponse(
   base: BidRecommendation,
 ): BidRecommendation {
   if (!/^1[♣♦♥♠]$/.test(pOpen)) return base;
-  const rankOf = (n: SuitName) => "♣♦♥♠".indexOf(suitSymbol(n));
-  const pSuitO = suitFromBid(pOpen)!;
+  const rank = (n: SuitName) => SUIT_RANK[n];
+  const pSuit = suitFromBid(pOpen)!;
   // 3NT over a major is 15-17 (booklet); 13-14 starts with a 2-over-1.
   // 2NT over a minor is 13-15 balanced; 12 bids a suit (or 3m with five).
   // A 3m limit raise needs 10+ HCP. A 2-over-1 starts with the LONGEST
   // lower-ranking suit.
   if (
-    (base.bid === "3NT" &&
-      (pSuitO === "hearts" || pSuitO === "spades") &&
-      hand.hcp < 15) ||
+    (base.bid === "3NT" && isMajor(pSuit) && hand.hcp < 15) ||
     (base.bid === "2NT" &&
-      (pSuitO === "clubs" || pSuitO === "diamonds") &&
+      (pSuit === "clubs" || pSuit === "diamonds") &&
       hand.hcp < 13) ||
     (/^3[♣♦]$/.test(base.bid) && base.bid[1] === pOpen[1] && hand.hcp < 10)
   ) {
     const one = SUIT_NAMES.filter(
-      (n) => rankOf(n) > rankOf(pSuitO) && hand[n] >= 4,
-    ).sort((a, b) => hand[b] - hand[a] || rankOf(a) - rankOf(b))[0];
+      (n) => rank(n) > rank(pSuit) && hand[n] >= 4,
+    ).sort((a, b) => hand[b] - hand[a] || rank(a) - rank(b))[0];
     const two = SUIT_NAMES.filter(
-      (n) => rankOf(n) < rankOf(pSuitO) && hand[n] >= 4,
+      (n) => rank(n) < rank(pSuit) && hand[n] >= 4,
     ).sort(
       (a, b) =>
         hand[b] - hand[a] ||
         // 5-5 the higher, 4-4 the cheaper
-        (hand[a] >= 5 ? rankOf(b) - rankOf(a) : rankOf(a) - rankOf(b)),
+        (hand[a] >= 5 ? rank(b) - rank(a) : rank(a) - rank(b)),
     )[0];
     const nb =
-      base.bid === "2NT" && hand[pSuitO] >= 5
+      base.bid === "2NT" && hand[pSuit] >= 5
         ? `3${pOpen[1]}`
         : one
           ? `1${suitSymbol(one)}`
           : two && hand.hcp >= 10
             ? `2${suitSymbol(two)}`
-            : /^3/.test(base.bid) && hand[pSuitO] >= 4
+            : /^3/.test(base.bid) && hand[pSuit] >= 4
               ? `2${pOpen[1]}`
               : base.bid === "2NT"
                 ? "1NT"
@@ -177,8 +177,8 @@ function orderOneLevelResponse(
   }
   if (/^2[♣♦♥]$/.test(base.bid) && base.bid[1] !== pOpen[1]) {
     const longest = SUIT_NAMES.filter(
-      (n) => rankOf(n) < rankOf(pSuitO) && hand[n] >= 4,
-    ).sort((a, b) => hand[b] - hand[a] || rankOf(b) - rankOf(a))[0];
+      (n) => rank(n) < rank(pSuit) && hand[n] >= 4,
+    ).sort((a, b) => hand[b] - hand[a] || rank(b) - rank(a))[0];
     if (
       longest &&
       suitSymbol(longest) !== base.bid[1] &&
@@ -208,12 +208,9 @@ function orderOneLevelResponse(
       `A new suit or 1NT response promises about 6 HCP (5 with a 5-card suit). With ${hand.hcp}, pass.`,
       "Too weak to respond.",
     );
-  const rank = (n: SuitName) => "♣♦♥♠".indexOf(suitSymbol(n));
   // 1NT denies 3-card support for partner's major: raise with 6-9, or with
   // 10+ start with a 2-over-1 and show the support next.
-  const pSuit = suitFromBid(pOpen)!;
-  const isMajorSuit = (n: SuitName) => n === "hearts" || n === "spades";
-  if (base.bid === "1NT" && isMajorSuit(pSuit) && hand[pSuit] >= 3) {
+  if (base.bid === "1NT" && isMajor(pSuit) && hand[pSuit] >= 3) {
     if (hand.hcp <= 9)
       return rec(
         hand,
@@ -235,7 +232,7 @@ function orderOneLevelResponse(
       );
   }
   // Over a minor 1NT is 6-10: with 11+ bid a new suit instead.
-  if (base.bid === "1NT" && !isMajorSuit(pSuit) && hand.hcp >= 11) {
+  if (base.bid === "1NT" && !isMajor(pSuit) && hand.hcp >= 11) {
     const oneLevel = SUIT_NAMES.filter(
       (n) => rank(n) > rank(pSuit) && hand[n] >= 4,
     ).sort(
@@ -259,7 +256,7 @@ function orderOneLevelResponse(
       );
   }
   const best = SUIT_NAMES.filter(
-    (n) => rank(n) > "♣♦♥♠".indexOf(pOpen[1]) && hand[n] >= 4,
+    (n) => rank(n) > rank(pSuit) && hand[n] >= 4,
   ).sort(
     (a, b) =>
       hand[b] - hand[a] ||
@@ -389,7 +386,7 @@ export function competeWithValues(
   const floor = highestBid([context.lhoBid, context.rhoBid]);
   if (!isRealBid(floor)) return base;
   const pSuit = suitFromBid(context.partnerBid);
-  const major = pSuit === "hearts" || pSuit === "spades";
+  const major = isMajor(pSuit);
   const game = major ? `4${suitSymbol(pSuit)}` : undefined;
   const gameOk = !!game && BID_ORDER.indexOf(game) > BID_ORDER.indexOf(floor);
   const { situation } = context;
@@ -460,7 +457,7 @@ export function negativeDoubleInContext(
   if (
     context.iAmPassedHand &&
     openSuitND &&
-    (openSuitND === "hearts" || openSuitND === "spades") &&
+    isMajor(openSuitND) &&
     hand[openSuitND] >= 3 &&
     hand.hcp >= 10 &&
     hand.hcp <= 12
@@ -538,13 +535,14 @@ export function staymanResponseInContext(
 ): BidRecommendation {
   // Opener DOUBLED their overcall of my Stayman: that is for PENALTY. With
   // any length in their suit, leave it in.
-  const theirSuit = suitFromBid(context.lhoBid ?? context.rhoBid);
+  const theirBid = highestBid([context.lhoBid, context.rhoBid]);
+  const theirSuit = suitFromBid(theirBid);
   if (context.partnerBid === "Double" && theirSuit && hand[theirSuit] >= 2) {
     return rec(
       hand,
       "Pass",
       "Pass Partner's Penalty Double",
-      `Partner doubled their ${context.lhoBid ?? context.rhoBid} — after your Stayman that is for PENALTY, and with ${hand[theirSuit]} ${theirSuit} you are happy to defend. Pass.`,
+      `Partner doubled their ${theirBid} — after your Stayman that is for PENALTY, and with ${hand[theirSuit]} ${theirSuit} you are happy to defend. Pass.`,
       "Defending their contract doubled.",
     );
   }
@@ -602,8 +600,7 @@ export function staymanOpenerRebidInContext(
     const second = suitFromBid(context.partnerBid)!;
     // the longer major fit wins (the transferred suit on a tie)
     const major =
-      (second === "hearts" || second === "spades") &&
-      hand[second] > hand[transferred]
+      isMajor(second) && hand[second] > hand[transferred]
         ? second
         : transferred;
     const bid = hand[major] >= 3 ? `4${suitSymbol(major)}` : "3NT";
@@ -860,7 +857,6 @@ export function keepGameForce(
   )
     return base;
   const above = (b: string) => BID_ORDER.indexOf(b) > BID_ORDER.indexOf(pBid);
-  const isMajor = (s?: string) => s === "hearts" || s === "spades";
   const pSuit = suitFromBid(pBid);
   const pFirstSuit = suitFromBid(context.partnerFirstBid);
   const fitMajor = [pSuit, pFirstSuit].find(
@@ -883,7 +879,7 @@ export function keepGameForce(
     hand,
     bid,
     "Keep the Game Force (No Stopping Below Game)",
-    `The auction became game-forcing with ${context.gameForcingCall}, so partner's ${pBid} cannot be passed. ${bid === "3NT" ? "Bid 3NT." : `Bid ${bid}.`}`,
+    `The auction became game-forcing with ${context.gameForcingCall}, so partner's ${pBid} cannot be passed. Bid ${bid}.`,
     "Still forcing to game.",
   );
 }
@@ -915,16 +911,14 @@ export function strongAdvanceOwnSuit(
       .map((b) => b.slice(1)),
   );
   const own = SUIT_NAMES.filter(
-    (n) =>
-      !taken.has(suitSymbol(n)) &&
-      hand[n] >= (n === "hearts" || n === "spades" ? 5 : 6),
+    (n) => !taken.has(suitSymbol(n)) && hand[n] >= (isMajor(n) ? 5 : 6),
   ).sort((a, b) => {
-    const major = (n: string) => (n === "hearts" || n === "spades" ? 1 : 0);
+    const major = (n: string) => (isMajor(n) ? 1 : 0);
     return major(b) - major(a) || hand[b] - hand[a];
   })[0];
   if (!own) return base;
   const bid = cheapestBidAbove(floor, suitSymbol(own));
-  const gameLevel = own === "hearts" || own === "spades" ? 4 : 5;
+  const gameLevel = isMajor(own) ? 4 : 5;
   if (!bid || Number(bid[0]) > gameLevel) return base;
   return rec(
     hand,

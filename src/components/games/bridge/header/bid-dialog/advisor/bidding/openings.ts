@@ -1,4 +1,5 @@
 import {
+  isMajor,
   analyzeHand,
   bestMajor,
   calcTP,
@@ -291,9 +292,7 @@ function getOpeningBidAnySeat(
 
     // 7-card MAJOR with a 4-card side suit plays for an extra trick: open
     // at the 4-level (not at unfavourable vulnerability).
-    const sevenMajor = suits.find(
-      (s) => s.count === 7 && (s.name === "spades" || s.name === "hearts"),
-    );
+    const sevenMajor = suits.find((s) => s.count === 7 && isMajor(s.name));
     if (
       sevenMajor &&
       suits.some((s) => s.name !== sevenMajor.name && s.count >= 4) &&
@@ -325,9 +324,7 @@ function getOpeningBidAnySeat(
       // A major can always preempt at the 3-level with 7 cards.
       // A minor can preempt only if there is no outside 4-card major (open 1♥/1♠ instead).
       const noOutsideMajor =
-        sevenCardSuit.name === "spades" ||
-        sevenCardSuit.name === "hearts" ||
-        (hand.spades < 4 && hand.hearts < 4);
+        isMajor(sevenCardSuit.name) || (hand.spades < 4 && hand.hearts < 4);
       if (noOutsideMajor) {
         const vulNote =
           vul === "we-only" || vul === "both"

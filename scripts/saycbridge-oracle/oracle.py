@@ -19,7 +19,10 @@ import sys
 from collections import Counter
 from multiprocessing import Pool
 
-SRC = sys.argv[1]
+# absolute: the workers chdir into it before importing
+if len(sys.argv) < 4 or (sys.argv[2] == "--cases" and len(sys.argv) < 5):
+    sys.exit(__doc__)
+SRC = os.path.abspath(sys.argv[1])
 sys.path.insert(0, SRC)
 
 _bidder = None
@@ -90,7 +93,7 @@ def check_cases(cases_path, out_path):
     with Pool(initializer=_init) as pool:
         judged = pool.map(_judge_case, cases, chunksize=8)
     opinion = [j for j in judged if j["saycbridge"] is not None]
-    differ = [j for j in opinion if j["saycbridge"] != j["expected"]]
+    differ = [j for j in opinion if j["saycbridge"] != j.get("expected")]
     with open(out_path, "w") as f:
         json.dump(judged, f, indent=1)
     print(
@@ -100,7 +103,7 @@ def check_cases(cases_path, out_path):
     for d in differ:
         print(
             f"  {d.get('id', '')}  {d['hand']}  [{d['history']}]  "
-            f"expected {d['expected']}  saycbridge {d['saycbridge']} ({d['rule']})"
+            f"expected {d.get('expected')}  saycbridge {d['saycbridge']} ({d['rule']})"
         )
     print(f"\nAll results: {out_path}")
 

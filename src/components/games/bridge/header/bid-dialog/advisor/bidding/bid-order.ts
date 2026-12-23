@@ -146,3 +146,16 @@ export function isJumpOver(
   );
   return cheapestBidAbove(highestBid(below), bid.slice(1)) !== bid;
 }
+
+/**
+ * A 2-over-1: a new, lower-ranking suit at the 2-level over partner's
+ * 1♦/1♥/1♠ opening (10+, forcing one round).
+ */
+export function isTwoOverOne(
+  opening: string | undefined,
+  response: string | undefined,
+): boolean {
+  if (!opening || !response) return false;
+  if (!/^1[♦♥♠]$/.test(opening) || !/^2[♣♦♥]$/.test(response)) return false;
+  return "♣♦♥♠".indexOf(response[1]) < "♣♦♥♠".indexOf(opening[1]);
+}

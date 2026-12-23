@@ -42,9 +42,11 @@ supporting/dummy hand):**
 
 ## 3. When to count length vs shortness
 
-**The ranges in every table (opening 12–14 / 1NT 15–17; opener's rebids
-13–15 / 16–18 / 19–21; responses 6–10 / 10–12 / 13+) are read on ONE scale
-chosen by shape** (No Fear Bridge cheat sheet, "American five-card majors"):
+**Ranges given in points (opening 13–21; opener's rebids 13–15 / 16–18 /
+19–21; responses 6–10 / 10–12 / 13+) are read on ONE scale chosen by shape**
+(No Fear Bridge cheat sheet, "American five-card majors"). Ranges stated in
+**HCP** stay HCP whatever the shape — e.g. 1NT 15–17, weak twos and preempts
+5–10/11 HCP, overcalls 8–16 HCP.
 
 | Hand | Scale |
 |------|-------|
@@ -54,8 +56,10 @@ chosen by shape** (No Fear Bridge cheat sheet, "American five-card majors"):
 
 So 14 HCP with a 6-card suit (16 TP) is in the 16–18 jump-rebid band, but a
 balanced 14 HCP 5-3-3-2 is a 12–14 notrump rebid. The react-home Bid Advisor
-follows this: `isBalanced` (4333/4432/5332), `calcTP` (HCP + 1 per card beyond
-four), `calcTPWithFit` (HCP + shortness).
+uses these helpers: `isBalanced` (4333/4432/5332), `calcTP` (HCP + 1 per
+card beyond four), `calcTPWithFit` (HCP + shortness). Known exception: a
+response needs about 6 HCP, but 5 HCP with a 5-card suit may respond (the SAYC
+booklet's own examples) — even when that hand is a balanced 5-3-3-2.
 
 - **Opener / no fit yet:** count HCP + length points.
 - **Raising partner's suit (you'll be dummy):** count HCP + shortness points.

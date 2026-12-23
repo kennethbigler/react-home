@@ -8,12 +8,25 @@ import {
   highestBid,
   isRealBid,
   BID_ORDER,
+  isTwoOverOne,
 } from "./bid-order";
-import { SUIT_NAMES, suitFromBid, suitSymbol } from "./hand-evaluation";
+import {
+  isBalanced,
+  isMajor,
+  SUIT_NAMES,
+  suitFromBid,
+  suitSymbol,
+} from "./hand-evaluation";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
-import { rec } from "./refinement-helpers";
+import { INTENDED_BID_UNAVAILABLE, rec } from "./refinement-helpers";
 
-const isMajor = (s?: string) => s === "hearts" || s === "spades";
+/** Copy for the long-suit rebid: game, an invitational jump, or a rebid. */
+const gameMax = (bid: string, game?: string, cheap?: string) =>
+  bid === game
+    ? `bid game in your suit: ${bid}`
+    : bid !== cheap
+      ? `jump to ${bid} — invitational`
+      : `rebid the suit: ${bid}`;
 /** Jacoby: 2♦ → hearts, 2♥ → spades. */
 const transferTarget = (b?: string) =>
   b === "2♦" ? "hearts" : b === "2♥" ? "spades" : undefined;
@@ -38,6 +51,13 @@ export function auctionFixes(
     BID_ORDER.indexOf(fixed.bid) <= BID_ORDER.indexOf(high)
   )
     return base;
+  // …a redouble only directly over their double…
+  if (
+    fixed !== base &&
+    fixed.bid === "Redouble" &&
+    context.lastCall !== "Double"
+  )
+    return base;
   // …and a double only of the opponents' live bid.
   const oppLive = highestBid([context.lhoBid, context.rhoBid]);
   if (
@@ -60,6 +80,7 @@ function fixAuction(
   const myFirst = context.myFirstBid ?? "";
   const myPrev = context.myPreviousBid ?? "";
   const floor = highestBid([context.lhoBid, context.rhoBid, pBid]);
+  const myFirstSuit = suitFromBid(myFirst);
 
   // Transfer, invitational 2NT, opener's 3M: a minimum with support — pass.
   // (only a Jacoby transfer over partner's 1NT opening)
@@ -114,7 +135,7 @@ function fixAuction(
 
   // My long overcalled major, raised by partner: compete to the 4-level
   // (Law of Total Tricks — 7+ of mine plus partner's support).
-  const ocSuit = suitFromBid(myFirst);
+  const ocSuit = myFirstSuit;
   if (
     situation === "overcaller-rebid" &&
     isMajor(ocSuit) &&
@@ -154,10 +175,8 @@ function fixAuction(
   if (
     situation === "rebid-after-suit" &&
     base.bid === "Pass" &&
-    /^1[♦♥♠]$/.test(myFirst) &&
-    /^2[♣♦♥]$/.test(pFirst) &&
+    isTwoOverOne(myFirst, pFirst) &&
     pBid === pFirst &&
-    "♣♦♥♠".indexOf(pFirst[1]) < "♣♦♥♠".indexOf(myFirst[1]) &&
     !context.partnerIsPassedHand &&
     pSuit &&
     hand[pSuit] >= 3
@@ -201,8 +220,7 @@ function fixAuction(
     base.bid === "Pass" &&
     myFirst === context.auctionOpeningBid &&
     hcp >= 18 &&
-    SUIT_NAMES.every((n) => hand[n] >= 2) &&
-    SUIT_NAMES.filter((n) => hand[n] === 2).length <= 1 &&
+    isBalanced(hand) &&
     hand.hasStopperInOpponentSuit !== false
   ) {
     const nt = cheapestBidAbove(floor, "NT");
@@ -252,7 +270,7 @@ function fixAuction(
     base.bid === "Pass" &&
     hcp >= 16
   ) {
-    const mine = suitFromBid(myFirst);
+    const mine = myFirstSuit;
     const again =
       mine && hand[mine] >= 5 ? cheapestBidAbove(floor, myFirst[1]) : undefined;
     if (again && again[0] === "3")
@@ -302,7 +320,7 @@ function fixAuction(
   }
 
   // After opener's jump to 2NT (18-19), show my 5-card major before 3NT.
-  const mySuit = suitFromBid(myFirst);
+  const mySuit = myFirstSuit;
   if (
     situation === "responder-rebid" &&
     base.bid === "3NT" &&
@@ -325,7 +343,7 @@ function fixAuction(
 
   // Opener's 5 of a major partner never supported, after partner rebid a
   // suit of their own: play partner's suit (4 of it) instead.
-  const oMajor = suitFromBid(myFirst);
+  const oMajor = myFirstSuit;
   if (
     situation === "rebid-after-suit" &&
     isMajor(oMajor) &&
@@ -368,9 +386,7 @@ function fixAuction(
     (b) => isRealBid(b) || b === "Double",
   );
   const longOwn = mySuit && hand[mySuit] >= 6 ? mySuit : undefined;
-  const balanced =
-    SUIT_NAMES.every((n) => hand[n] >= 2) &&
-    SUIT_NAMES.filter((n) => hand[n] === 2).length <= 1;
+  const balanced = isBalanced(hand);
 
   // Responder with a 6+ card suit (7+, or 6 unbalanced) and no fit for
   // opener: rebid it rather than notrump, a preference or a side suit.
@@ -386,16 +402,22 @@ function fixAuction(
     !(pSuit && hand[pSuit] >= 4)
   ) {
     const cheap = cheapestBidAbove(floor, myFirst[1]);
+    // With game values (base 3NT) a major goes to game; a minor keeps 3NT.
+    const gameMajor =
+      base.bid === "3NT" && isMajor(longOwn) ? `4${myFirst[1]}` : undefined;
     const jump =
-      cheap && cheap[0] === "2" && hcp + hand[longOwn] - 4 >= 11
-        ? `3${myFirst[1]}`
-        : cheap;
-    if (jump && parseInt(jump[0]) <= 3)
+      gameMajor ??
+      (base.bid === "3NT"
+        ? undefined
+        : cheap && cheap[0] === "2" && hcp + hand[longOwn] - 4 >= 11
+          ? `3${myFirst[1]}`
+          : cheap);
+    if (jump && parseInt(jump[0]) <= (gameMajor ? 4 : 3))
       return rec(
         hand,
         jump,
         "Rebid Your Long Suit",
-        `With ${hand[longOwn]} ${longOwn} and no fit for partner, show the long suit: ${jump}${jump !== cheap ? " — the jump invites game" : ""}.`,
+        `With ${hand[longOwn]} ${longOwn} and no fit for partner, ${gameMax(jump, gameMajor, cheap)}.`,
         `${hand[longOwn]}+ ${longOwn}.`,
       );
   }
@@ -492,7 +514,7 @@ function fixAuction(
 
   // Opener after a passed partner's 2-over-1 (not forcing): a minimum with
   // only five passes.
-  const oSuit = suitFromBid(myFirst);
+  const oSuit = myFirstSuit;
   if (
     situation === "rebid-after-suit" &&
     context.partnerIsPassedHand &&
@@ -537,7 +559,6 @@ function fixAuction(
     pFirst === "1NT" &&
     /^3[♥♠]$/.test(myPrev) &&
     pBid === "3NT" &&
-    mySuit &&
     hand[suitFromBid(myPrev)!] >= 6 &&
     base.bid === "Pass"
   )
@@ -590,32 +611,8 @@ function fixAuction(
         hand,
         bid,
         "Answer Opener's Forcing New Suit",
-        `Partner's new suit (${pBid}) after your 10+ free bid is forcing — don't pass. ${bid === "3NT" ? "Bid 3NT." : `Bid ${bid}.`}`,
+        `Partner's new suit (${pBid}) after your 10+ free bid is forcing — don't pass. Bid ${bid}.`,
         "Still describing — not passing a force.",
-      );
-  }
-
-  // Our 1NT, my transfer, their overcall and partner's pass: with game
-  // values bid it (3NT, or the major).
-  if (
-    situation === "transfer-response" &&
-    base.bid === "Pass" &&
-    tMajor &&
-    isRealBid(context.lhoBid ?? context.rhoBid) &&
-    hcp >= 10 &&
-    hand[tMajor] >= 5
-  ) {
-    const bid =
-      hand.hasStopperInOpponentSuit !== false
-        ? "3NT"
-        : cheapestBidAbove(floor, suitSymbol(tMajor));
-    if (bid && BID_ORDER.indexOf(bid) > BID_ORDER.indexOf(floor ?? "2♠"))
-      return rec(
-        hand,
-        bid,
-        "Game Values After Their Interference",
-        `Their bid stopped the transfer, but with ${hcp} HCP opposite 15-17 there is a game: ${bid}.`,
-        "Game values.",
       );
   }
 
@@ -686,7 +683,7 @@ function fixAuction(
   // 10-12): accept in 3NT with 13+ and a fitting honor, else pass.
   if (
     situation === "rebid-after-suit" &&
-    /Intended Bid No Longer Available/.test(base.category) &&
+    base.category === INTENDED_BID_UNAVAILABLE &&
     /^3[♣♦♥♠]$/.test(pBid) &&
     pBid[1] === pFirst[1] &&
     pSuit &&

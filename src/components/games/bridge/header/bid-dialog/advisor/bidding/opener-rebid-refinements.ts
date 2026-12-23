@@ -4,8 +4,16 @@
  * ladder misjudges and returns a corrected recommendation; otherwise the
  * base recommendation stands. Found with the saycbridge corpus.
  */
-import { BID_ORDER, highestBid, isJumpOver, isRealBid } from "./bid-order";
 import {
+  BID_ORDER,
+  cheapestBidAbove,
+  highestBid,
+  isJumpOver,
+  isRealBid,
+  isTwoOverOne,
+} from "./bid-order";
+import {
+  isMajor,
   calcTPWithFit,
   hasVoid,
   isBalanced,
@@ -29,14 +37,13 @@ export function refineOpenerRebid(
   const cat = base.category;
   const mySuit = suitFromBid(open);
   const pSuit = suitFromBid(pBid);
-  const cheapest = (sym: string, over = pBid) =>
-    BID_ORDER.find((b, i) => i > BID_ORDER.indexOf(over) && b.endsWith(sym));
+  // (the floor includes RHO's call after partner's, not just partner's bid)
+  const cheapest = (
+    sym: string,
+    over = highestBid([pBid, context.lhoBid, context.rhoBid]) ?? pBid,
+  ) => cheapestBidAbove(over, sym);
   const oneLevelOpen = /^1[♣♦♥♠]$/.test(open);
-  const twoOverOne =
-    oneLevelOpen &&
-    pBid === pFirst &&
-    /^2[♣♦♥]$/.test(pBid) &&
-    SUIT_RANK[pBid[1]] < SUIT_RANK[open[1]];
+  const twoOverOne = pBid === pFirst && isTwoOverOne(open, pBid);
 
   // 2♣ opener whose suit partner raised: with 22+ look for slam (not with
   // a void — Blackwood can't tell which aces are useful).
@@ -192,14 +199,14 @@ export function refineOpenerRebid(
   const lhoQuiet = !isRealBid(context.lhoBid) && context.lhoBid !== "Double";
   if (
     cat === "Pass Over Partner's Preemptive Raise (Competitive)" &&
-    (mySuit === "hearts" || mySuit === "spades") &&
+    isMajor(mySuit) &&
     pBid === `3${open[1]}` &&
     ((context.partnerIsPassedHand &&
       isJumpOver(pBid, [context.lhoBid, context.rhoBid])) ||
       lhoQuiet) &&
     calcTPWithFit(hand) >= 14 &&
     BID_ORDER.indexOf(`4${open[1]}`) >
-      BID_ORDER.indexOf(highestBid([context.rhoBid]) ?? pBid)
+      BID_ORDER.indexOf(highestBid([context.lhoBid, context.rhoBid]) ?? pBid)
   ) {
     const game = `4${open[1]}`;
     return rec(
@@ -314,7 +321,7 @@ export function refineOpenerRebid(
     const second = (["hearts", "spades", "diamonds", "clubs"] as const).find(
       (n) =>
         n !== mySuit &&
-        (n === "hearts" || n === "spades"
+        (isMajor(n)
           ? hand[n] >= 5
           : hand[n] >= 4 && SUIT_RANK[n] < SUIT_RANK[open[1]]),
     );
@@ -334,11 +341,7 @@ export function refineOpenerRebid(
   // and delayed 3-card support for partner's major.
   if (/^Rebid 6-Card/.test(cat) && pBid === "2NT" && hcp >= 14) {
     const pMajor = suitFromBid(pFirst);
-    if (
-      pMajor &&
-      (pMajor === "hearts" || pMajor === "spades") &&
-      hand[pMajor] >= 3
-    ) {
+    if (pMajor && isMajor(pMajor) && hand[pMajor] >= 3) {
       return rec(
         hand,
         `3${pFirst[1]}`,
@@ -375,8 +378,7 @@ export function refineOpenerRebid(
 
   // Jordan 2NT (limit raise+) with 14+: accept.
   if (/^Sign Off After Jordan 2NT/.test(cat) && hcp >= 14 && mySuit) {
-    const game =
-      mySuit === "hearts" || mySuit === "spades" ? `4${open[1]}` : "3NT";
+    const game = isMajor(mySuit) ? `4${open[1]}` : "3NT";
     return rec(
       hand,
       game,

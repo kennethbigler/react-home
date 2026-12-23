@@ -6,6 +6,7 @@ import {
   isRealBid,
 } from "./bid-order";
 import {
+  isMajor,
   analyzeHand,
   calcTPWithFit,
   SUIT_RANK,
@@ -318,7 +319,7 @@ export function getResponderNTRebid(
       ),
       suitSymbol(partnerSuit),
     );
-    const partnerIsMajor = partnerSuit === "hearts" || partnerSuit === "spades";
+    const partnerIsMajor = isMajor(partnerSuit);
 
     if (partnerJumped && !rebidSameSuit) {
       // Jump shift by opener (e.g. 1♠-1NT-3♣): 19+, game-forcing — I must bid.
@@ -473,8 +474,8 @@ export function getResponderNTRebid(
 
   if (partnerSuit) {
     const mySuitLen = hand[partnerSuit as keyof Hand] as number;
-    const isMajor = partnerSuit === "hearts" || partnerSuit === "spades";
-    const gameBid = isMajor
+    const suitIsMajor = isMajor(partnerSuit);
+    const gameBid = suitIsMajor
       ? `4${suitSymbol(partnerSuit)}`
       : `5${suitSymbol(partnerSuit)}`;
     const myNTRange =
@@ -519,7 +520,7 @@ export function getResponderNTRebid(
     if (mySuitLen >= 4) {
       return {
         bid: gameBid,
-        category: `Raise to ${isMajor ? "Major" : "Minor"} Game — ${mySuitLen}-Card Support`,
+        category: `Raise to ${suitIsMajor ? "Major" : "Minor"} Game — ${mySuitLen}-Card Support`,
         reasoning:
           `After your ${myNTBid} (${myNTRange}, balanced), partner bid ${partnerNaturalBid} to show 4+ ${partnerSuit}. ` +
           `With ${mySuitLen}-card ${partnerSuit} support, you have a confirmed 8+ card fit — raise to game (${gameBid}). ` +
@@ -534,7 +535,7 @@ export function getResponderNTRebid(
     // 3-card fit for a 4-card major = only a 4-3.  Partner's suit bid showed
     // 4+ (not 5+), so prefer 3NT — nine tricks in notrump beat a 4-3 game.
     // (With a KNOWN 5-card suit this handler is not the route.)
-    if (mySuitLen === 3 && isMajor && parseInt(myNTBid?.[0] ?? "2") === 2) {
+    if (mySuitLen === 3 && suitIsMajor && parseInt(myNTBid?.[0] ?? "2") === 2) {
       return {
         bid: "3NT",
         category: `Prefer 3NT Over the 4-3 ${partnerSuit
@@ -672,7 +673,7 @@ export function getRebidAfterNT(
   if (interference && /^[23][♠♥♦♣]$/.test(partnerResponse)) {
     const natSuit = suitFromBid(partnerResponse)!;
     const fit = hand[natSuit as keyof Hand] as number;
-    const isMajorNat = natSuit === "spades" || natSuit === "hearts";
+    const isMajorNat = isMajor(natSuit);
     const lvl = parseInt(partnerResponse[0]);
     if (
       fit >= 3 &&
@@ -1002,7 +1003,7 @@ export function getRebidAfterNT(
   if (!interference && /^3[♠♥♦♣]$/.test(partnerResponse)) {
     const respSuit = suitFromBid(partnerResponse)!;
     const respFit = hand[respSuit as keyof Hand] as number;
-    const respIsMajor = respSuit === "spades" || respSuit === "hearts";
+    const respIsMajor = isMajor(respSuit);
     if (respIsMajor && respFit >= 3) {
       return {
         bid: `4${suitSymbol(respSuit)}`,
@@ -1309,8 +1310,7 @@ export function getStaymanOpenerRebid(
   if (iDeniedMajor) {
     // Partner had a 5-card major and is now showing it naturally
     const contSuit = suitFromBid(partnerContinuation);
-    const pMajor =
-      contSuit === "hearts" || contSuit === "spades" ? contSuit : null;
+    const pMajor = isMajor(contSuit) ? contSuit : null;
     if (pMajor) {
       const fitLen = hand[pMajor as keyof Hand] as number;
       const hasFit = fitLen >= 3;

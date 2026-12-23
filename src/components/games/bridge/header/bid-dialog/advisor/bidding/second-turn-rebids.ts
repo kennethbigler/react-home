@@ -5,6 +5,7 @@ import {
   isRealBid,
 } from "./bid-order";
 import {
+  isMajor,
   analyzeHand,
   calcTPWithFit,
   hasVoid,
@@ -14,7 +15,7 @@ import {
   type SuitName,
   suitSymbol,
 } from "./hand-evaluation";
-import { isGameOrMore } from "./refinement-helpers";
+import { ACCEPT_PARTNERS_GAME, isGameOrMore } from "./refinement-helpers";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
 
 // ─── Respond to Partner's Invitational Jump Rebid ────────────────────────────
@@ -44,7 +45,7 @@ export function getRespondToPartnerInvitation(
   // below.  (The 10-12 "responder invite" ladder below does not apply.)
   if (partnerWasOpener && /^3[♠♥♦♣]$/.test(partnerInviteBid)) {
     const invSuitOP = suitFromBid(partnerInviteBid) ?? "clubs";
-    const invIsMajorOP = invSuitOP === "spades" || invSuitOP === "hearts";
+    const invIsMajorOP = isMajor(invSuitOP);
     const supportOP = hand[invSuitOP as keyof Hand] as number;
     if (hcp >= 9) {
       const acceptBid =
@@ -113,11 +114,11 @@ export function getRespondToPartnerInvitation(
 
   // Extract invited suit from partner's bid (e.g. "3♥" → hearts)
   const invitedSuit = suitFromBid(partnerInviteBid) ?? "clubs";
-  const isMajor = invitedSuit === "hearts" || invitedSuit === "spades";
+  const suitIsMajor = isMajor(invitedSuit);
   const suitSym = suitSymbol(invitedSuit);
   const suitName = invitedSuit.charAt(0).toUpperCase() + invitedSuit.slice(1);
   const supportCount = hand[invitedSuit as keyof Hand] as number;
-  const gameBid = isMajor ? `4${suitSym}` : `5${suitSym}`;
+  const gameBid = suitIsMajor ? `4${suitSym}` : `5${suitSym}`;
 
   // The invite is the OPENER's game-try re-raise of a suit I RAISED
   // (1X-2X-3X): it shows 16-18, and I accept with the TOP of my 6-9 raise.
@@ -200,7 +201,7 @@ export function getRespondToPartnerInvitation(
   }
 
   // Balanced hand with values (14+ HCP) but no major fit: try 3NT instead of a major game
-  if (isMajor && supportCount <= 2 && analysis.isBalanced && hcp >= 14) {
+  if (suitIsMajor && supportCount <= 2 && analysis.isBalanced && hcp >= 14) {
     return {
       bid: "3NT",
       category: `Decline Major Invitation — Offer 3NT (No Fit, ${hcp} HCP)`,
@@ -417,8 +418,7 @@ export function getOvercallerRebid(
         ? (hand[prefSuitName as keyof Hand] as number)
         : 0;
       if (prefSuitName && myLenInPref >= 5) {
-        const isMajorPref =
-          prefSuitName === "hearts" || prefSuitName === "spades";
+        const isMajorPref = isMajor(prefSuitName);
         const gameLvl = isMajorPref ? 4 : 5;
         const floorSM = highestBid([
           context.lhoBid,
@@ -533,7 +533,7 @@ export function getOvercallerRebid(
   const partnerSuit = suitFromBid(partnerLatest);
   const openerSuit = suitFromBid(context.lhoBid);
   const myOcLen = myOcSuit ? (hand[myOcSuit as keyof Hand] as number) : 0;
-  const isMajor = myOcSuit === "hearts" || myOcSuit === "spades";
+  const suitIsMajor = isMajor(myOcSuit);
   // Once partner has shown support (a fit is agreed), re-value the hand with
   // SHORT-suit ruffing points rather than long-suit TP.
   const fitTP = calcTPWithFit(hand);
@@ -551,7 +551,7 @@ export function getOvercallerRebid(
     ) {
       const impliedSupport = raiseLevel >= 4 ? 5 : raiseLevel === 3 ? 4 : 3;
       const totalTrumpsOCR = myOcLen + impliedSupport;
-      const lottLvlOCR = Math.min(totalTrumpsOCR - 6, isMajor ? 4 : 5);
+      const lottLvlOCR = Math.min(totalTrumpsOCR - 6, suitIsMajor ? 4 : 5);
       const nextInSuit = BID_ORDER.find(
         (b, i) =>
           i > BID_ORDER.indexOf(oppStandingOCR) &&
@@ -559,7 +559,7 @@ export function getOvercallerRebid(
       );
       const nextLvl = nextInSuit ? parseInt(nextInSuit[0]) : 9;
       // Strong values (18+ with the fit): bid on to the major game.
-      if (fitTP >= 18 && isMajor && nextInSuit && nextLvl <= 4) {
+      if (fitTP >= 18 && suitIsMajor && nextInSuit && nextLvl <= 4) {
         return {
           bid: nextInSuit,
           category: "Bid On Over Their Competition (Values)",
@@ -596,7 +596,7 @@ export function getOvercallerRebid(
         confidence: "medium",
       };
     }
-    if (raiseLevel >= 4 || (!isMajor && raiseLevel >= 3)) {
+    if (raiseLevel >= 4 || (!suitIsMajor && raiseLevel >= 3)) {
       return {
         bid: "Pass",
         category: "Accept Partner's Raise",
@@ -617,7 +617,7 @@ export function getOvercallerRebid(
       /^[1-7][♠♥♦♣]$/.test(context.lhoBid) &&
       context.partnerFirstBid !== context.lhoBid &&
       context.partnerFirstBid.slice(1) === context.lhoBid.slice(1);
-    if (raiseLevel === 3 && isMajor && partnerCuedEarlierOCR) {
+    if (raiseLevel === 3 && suitIsMajor && partnerCuedEarlierOCR) {
       if (fitTP >= 14) {
         return {
           bid: `4${suitSymbol(myOcSuit)}`,
@@ -644,7 +644,7 @@ export function getOvercallerRebid(
     // Partner's JUMP raise to 3M in competition is PREEMPTIVE (0-9, 4+
     // trumps).  Bid the game only with a true maximum (19+ support points);
     // otherwise respect the barrage.
-    if (raiseLevel === 3 && isMajor) {
+    if (raiseLevel === 3 && suitIsMajor) {
       if (fitTP >= 19) {
         return {
           bid: `4${suitSymbol(myOcSuit)}`,
@@ -667,7 +667,7 @@ export function getOvercallerRebid(
         confidence: "high",
       };
     }
-    if (raiseLevel === 2 && fitTP >= 16 && isMajor) {
+    if (raiseLevel === 2 && fitTP >= 16 && suitIsMajor) {
       return {
         bid: `4${suitSymbol(myOcSuit)}`,
         category: "Bid Game After Partner's Raise (Maximum Overcall)",
@@ -689,7 +689,7 @@ export function getOvercallerRebid(
         expectedResponses: [
           { partnerBid: "Pass", meaning: "Minimum raise (6-8)" },
           {
-            partnerBid: isMajor ? `4${suitSymbol(myOcSuit)}` : "Game",
+            partnerBid: suitIsMajor ? `4${suitSymbol(myOcSuit)}` : "Game",
             meaning: "Maximum raise (9-10)",
           },
         ],
@@ -732,7 +732,7 @@ export function getOvercallerRebid(
       BID_ORDER.find((b, i) => i > latestIdx && b.endsWith(sym));
     // With a second 5-card suit, show it first (below) so partner can pick the
     // better fit — don't bury a two-suiter by jumping to game in the first suit.
-    if (myOcSuit && isMajor && fitTP >= 14 && myOcLen >= 5 && !second) {
+    if (myOcSuit && suitIsMajor && fitTP >= 14 && myOcLen >= 5 && !second) {
       const game = `4${suitSymbol(myOcSuit)}`;
       return {
         bid: game,
@@ -762,8 +762,7 @@ export function getOvercallerRebid(
     const rebidMine = myOcSuit ? cheapest(suitSymbol(myOcSuit)) : undefined;
     // The cue is FORCING — the cheapest same-suit rebid is always available
     // up to game level (a high cue simply forces a high answer).
-    const rebidMineGameLvl =
-      myOcSuit === "hearts" || myOcSuit === "spades" ? 4 : 5;
+    const rebidMineGameLvl = isMajor(myOcSuit) ? 4 : 5;
     if (rebidMine && parseInt(rebidMine[0]) <= rebidMineGameLvl) {
       return {
         bid: rebidMine,
@@ -1145,8 +1144,7 @@ export function getResponderRebid(
       // Partner RAISED my major: we have a fit — bid on, don't double.
       const myMajor = suitFromBid(context.myFirstBid);
       const fitGame =
-        (myMajor === "hearts" || myMajor === "spades") &&
-        suitFromBid(context.partnerBid) === myMajor
+        isMajor(myMajor) && suitFromBid(context.partnerBid) === myMajor
           ? cheapestBidAbove(respFloorRR, suitSymbol(myMajor))
           : undefined;
       if (fitGame && parseInt(fitGame[0]) <= 5) {
@@ -1179,8 +1177,7 @@ export function getResponderRebid(
       // with 10+ HCP bid it.
       const myMajor4 = suitFromBid(context.myFirstBid);
       const fit4 =
-        (myMajor4 === "hearts" || myMajor4 === "spades") &&
-        suitFromBid(context.partnerBid) === myMajor4
+        isMajor(myMajor4) && suitFromBid(context.partnerBid) === myMajor4
           ? cheapestBidAbove(respFloorRR, suitSymbol(myMajor4))
           : undefined;
       if (fit4 && fit4[0] === "4" && hand.hcp >= 10)
@@ -1335,13 +1332,13 @@ export function getResponderRebid(
         pLatestSuit &&
           pLatestSuit !== mySuit &&
           pLatestSuit !== pFirstSuit &&
-          (pLatestSuit === "hearts" || pLatestSuit === "spades") &&
+          isMajor(pLatestSuit) &&
           myLenIn(pLatestSuit) >= 4
         ? pLatestSuit
         : mySuit && myLenIn(mySuit) >= 6 && !partnerDeclinedMySuit
           ? mySuit
           : undefined;
-  const fitIsMajor = fitSuit === "hearts" || fitSuit === "spades";
+  const fitIsMajor = isMajor(fitSuit);
 
   // With a trump fit, value my hand with short-suit support (ruffing) points.
   // With no fit (heading for notrump) a long side suit is still a source of
@@ -1462,11 +1459,7 @@ export function getResponderRebid(
       (!pLatestSuit || partnerLatest?.endsWith("NT"));
     if (partnerOnlyNT) {
       const mySlamSuit =
-        mySuit &&
-        myLenIn(mySuit) >= 6 &&
-        (mySuit === "hearts" || mySuit === "spades")
-          ? mySuit
-          : undefined;
+        mySuit && myLenIn(mySuit) >= 6 && isMajor(mySuit) ? mySuit : undefined;
       return {
         bid: mySlamSuit ? `6${suitSymbol(mySlamSuit)}` : "6NT",
         category: "Bid the Slam (33+ Combined, NT Auction)",
@@ -1597,7 +1590,7 @@ export function getResponderRebid(
     if (plGame) {
       return {
         bid: "Pass",
-        category: "Accept Partner's Game",
+        category: ACCEPT_PARTNERS_GAME,
         reasoning: `Partner's ${partnerLatest} is a GAME bid, made knowing what your earlier bidding showed. With nothing beyond the slam zone to explore, pass and let partner play it.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: "Accepting the game contract.",
@@ -1689,7 +1682,7 @@ export function getResponderRebid(
     if (partnerLatest && isGameOrMore(partnerLatest)) {
       return {
         bid: "Pass",
-        category: "Accept Partner's Game",
+        category: ACCEPT_PARTNERS_GAME,
         reasoning: `Partner's ${partnerLatest} already places the game your combined values point to. Nothing more to say — pass.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: "Accepting the game contract.",
@@ -1721,10 +1714,7 @@ export function getResponderRebid(
     }
     // Partner opened a MAJOR and I hold 3+ of it: the 5-3 major fit beats
     // 3NT even when partner raised my minor.
-    const openMajorRR =
-      pFirstSuit === "hearts" || pFirstSuit === "spades"
-        ? pFirstSuit
-        : undefined;
+    const openMajorRR = isMajor(pFirstSuit) ? pFirstSuit : undefined;
     const g4m = openMajorRR ? `4${suitSymbol(openMajorRR)}` : undefined;
     if (
       openMajorRR &&
@@ -2279,7 +2269,7 @@ export function getAdvancerRebid(
   ) {
     const ocSuitAR = suitFromBid(partnerFirstBid) ?? "clubs";
     const fitTpAR = calcTPWithFit(hand);
-    const gameLvlAR = ocSuitAR === "hearts" || ocSuitAR === "spades" ? 4 : 5;
+    const gameLvlAR = isMajor(ocSuitAR) ? 4 : 5;
     const latestLvlAR = parseInt(partnerLatestBid[0]);
     if (latestLvlAR >= gameLvlAR) {
       return {

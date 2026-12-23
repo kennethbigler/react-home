@@ -3,7 +3,12 @@
  * longer available" pass.
  */
 import { BID_ORDER, cheapestBidAbove, isRealBid } from "./bid-order";
-import { analyzeHand, suitFromBid, suitSymbol } from "./hand-evaluation";
+import {
+  isMajor,
+  analyzeHand,
+  suitFromBid,
+  suitSymbol,
+} from "./hand-evaluation";
 import { isGameOrMore, rec } from "./refinement-helpers";
 import type { AuctionContext, BidRecommendation, Hand } from "./types";
 
@@ -197,7 +202,7 @@ export function contextualFallback(
   const myMajor = suitFromBid(context.myFirstBid);
   if (
     context.situation === "responder-rebid" &&
-    (myMajor === "hearts" || myMajor === "spades") &&
+    isMajor(myMajor) &&
     suitFromBid(partnerBid) === myMajor &&
     hand.hcp >= 10
   ) {
@@ -236,8 +241,8 @@ export function contextualFallback(
     isRealBid(partnerBid) &&
     suitFromBid(partnerBid) === mySuit
   ) {
-    const isMajor = mySuit === "hearts" || mySuit === "spades";
-    const total = hand[mySuit] + (isMajor ? 3 : 4);
+    const suitIsMajor = isMajor(mySuit);
+    const total = hand[mySuit] + (suitIsMajor ? 3 : 4);
     const lawLevel = total - 6;
     const sym = opening!.slice(1);
     const next = cheapestBidAbove(floor, sym);
@@ -247,7 +252,7 @@ export function contextualFallback(
         hand,
         next,
         "Competitive Rebid (Law of Total Tricks)",
-        `Partner raised your ${mySuit}, and the opponents have competed to ${floor}. With ${hand[mySuit]} ${mySuit} opposite partner's ${isMajor ? "3" : "4"}+ your side holds about ${total} trumps — the Law of Total Tricks says you can safely compete to the ${lawLevel}-level. Bid ${next}: this is competitive, not a game try.`,
+        `Partner raised your ${mySuit}, and the opponents have competed to ${floor}. With ${hand[mySuit]} ${mySuit} opposite partner's ${suitIsMajor ? "3" : "4"}+ your side holds about ${total} trumps — the Law of Total Tricks says you can safely compete to the ${lawLevel}-level. Bid ${next}: this is competitive, not a game try.`,
         `Extra ${mySuit} length — competing, not inviting. Pass unless you have a clear extra.`,
       );
     }

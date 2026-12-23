@@ -3,7 +3,8 @@
  * partnership will not stop below game; once one is made, neither partner
  * may pass a bid below game. Detected from the public auction only.
  */
-import { BID_ORDER, isJumpOver, isRealBid } from "./bid-order";
+import { SUIT_RANK } from "./hand-evaluation";
+import { BID_ORDER, isJumpOver, isRealBid, isTwoOverOne } from "./bid-order";
 import { getRelatives } from "./positions";
 import type { BiddingPosition } from "./types";
 
@@ -13,7 +14,6 @@ interface Call {
 }
 
 const isSuit = (b: string) => /^[1-7][♣♦♥♠]$/.test(b);
-const SUIT_ORDER = "♣♦♥♠";
 const belowThreeNT = (b: string) =>
   BID_ORDER.indexOf(b) < BID_ORDER.indexOf("3NT");
 
@@ -58,6 +58,7 @@ export function gameForcingCall(
     return "2♣ opening";
   }
 
+  const responderFirst = realBy(responder)[0];
   for (let i = openIdx + 1; i < flat.length; i++) {
     const { seat, call } = flat[i];
     if (!ours(seat) || !isRealBid(call)) continue;
@@ -98,8 +99,8 @@ export function gameForcingCall(
         call.slice(1) === overcall.slice(1)
       )
         return `cue-bid ${call} after a negative double`;
-      // opener's jump-shift rebid into a new suit (a jump answer to a
-      // negative double is only invitational)
+      // (after partner's negative double, opener's jumps are only
+      // invitational — none of the rules below apply)
       if (lastPartner === "Double") continue;
       // opener's NEW suit at the 3-level after a 2-over-1 (a high reverse)
       const twoOverOne =
@@ -107,9 +108,7 @@ export function gameForcingCall(
         !flat.slice(openIdx + 1, i).some((e) => e.call === "Double") &&
         !!lastPartner &&
         partnerCalls.length === 1 &&
-        /^2[♣♦♥]$/.test(lastPartner) &&
-        /^1[♦♥♠]$/.test(opening) &&
-        BID_ORDER.indexOf(lastPartner) < BID_ORDER.indexOf(`2${opening[1]}`);
+        isTwoOverOne(opening, lastPartner);
       if (
         twoOverOne &&
         call[0] === "3" &&
@@ -125,6 +124,7 @@ export function gameForcingCall(
         isJumpOver(call, priorReal)
       )
         return `jump rebid ${call} after a 2-over-1`;
+      // opener's jump-shift rebid into a new suit
       const shown = new Set([
         opening.slice(1),
         ...partnerCalls
@@ -156,11 +156,9 @@ export function gameForcingCall(
       if (!contested && ourSuits.size === 3 && !ourSuits.has(call.slice(1)))
         return `fourth suit ${call}`;
       // a JUMP by a 2-over-1 responder (e.g. a jump preference)
-      const firstResp = realBy(responder)[0];
+      const firstResp = responderFirst;
       if (
-        /^2[♣♦♥]$/.test(firstResp ?? "") &&
-        /^1[♦♥♠]$/.test(opening) &&
-        BID_ORDER.indexOf(firstResp) < BID_ORDER.indexOf(`2${opening[1]}`) &&
+        isTwoOverOne(opening, firstResp) &&
         !contested &&
         isJumpOver(call, priorReal)
       )
@@ -168,7 +166,7 @@ export function gameForcingCall(
       // responder's REVERSE: a new suit at the 2-level ranking above
       // responder's own (natural) first suit, after opener's rebid — not
       // after a notrump opening, where 2♣ is Stayman
-      const myFirstSuitBid = realBy(responder)[0];
+      const myFirstSuitBid = responderFirst;
       if (
         !contested &&
         /^1[♣♦♥♠]$/.test(opening) &&
@@ -177,13 +175,13 @@ export function gameForcingCall(
         !ourSuits.has(call.slice(1)) &&
         !!myFirstSuitBid &&
         isSuit(myFirstSuitBid) &&
-        SUIT_ORDER.indexOf(call[1]) > SUIT_ORDER.indexOf(myFirstSuitBid[1])
+        (SUIT_RANK[call[1]] ?? 0) > (SUIT_RANK[myFirstSuitBid[1]] ?? 0)
       )
         return `responder's reverse ${call}`;
       // a NEW suit at the 3-level after opener's rebid, or in competition
       // (not 1NT–2♠–3♣–3♦: the minor transfer's sign-off in diamonds)
       if (
-        !(opening === "1NT" && realBy(responder)[0] === "2♠") &&
+        !(opening === "1NT" && responderFirst === "2♠") &&
         call[0] === "3" &&
         !ourSuits.has(call.slice(1)) &&
         (openerRebidBefore || contested)
