@@ -31,9 +31,8 @@ describe("games | bridge | BidAdvisor", () => {
     // "Bid Advisor" text, and that lives outside this component.
     render(<BidAdvisor />);
     expect(screen.queryByText("Bid Advisor")).not.toBeInTheDocument();
-    // The three sections still render.
     expect(screen.getByText("My Hand")).toBeInTheDocument();
-    expect(screen.getByText("Auction Context")).toBeInTheDocument();
+    expect(screen.queryByText("Auction Context")).not.toBeInTheDocument();
   });
 
   it("does NOT render its own New Game button (it lives in the dialog top bar)", () => {
@@ -68,9 +67,22 @@ describe("games | bridge | BidAdvisor", () => {
     expect(screen.getByText(/High Card Points/i)).toBeInTheDocument();
   });
 
-  it("renders Auction Context section immediately", () => {
+  it("redoes the auction without changing the hand or seat", () => {
     render(<BidAdvisor />);
-    expect(screen.getByText("Auction Context")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("HCP value"), {
+      target: { value: "16" },
+    });
+    fireEvent.click(screen.getByLabelText("Position 2nd"));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "My bid" }));
+    fireEvent.click(within(screen.getByRole("listbox")).getByText("2NT"));
+    fireEvent.click(screen.getByRole("button", { name: "Redo auction" }));
+    expect(screen.getByLabelText("HCP value")).toHaveValue(16);
+    expect(screen.getByLabelText("Position 2nd")).toHaveTextContent(
+      "2nd (you)",
+    );
+    expect(screen.getByRole("combobox", { name: "My bid" })).toHaveTextContent(
+      "1NT",
+    );
   });
 
   it("renders position selector chips immediately", () => {
@@ -259,6 +271,8 @@ describe("games | bridge | BidAdvisor", () => {
     expect(
       screen.queryByLabelText("Has stopper in opponent's suit"),
     ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Redo auction" }));
+    expect(screen.getByLabelText("Recommended bid")).toBeInTheDocument();
   });
 
   it("manual Test 2: a passed-out deal shows the completion banner", () => {

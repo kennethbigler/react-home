@@ -191,6 +191,9 @@ describe("games | bridge | BidRecommendation", () => {
     expect(
       screen.getByText(/needs 5 more HCP \(you have 15\)/),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Confidence level: medium")).toHaveTextContent(
+      "Confidence: Medium",
+    );
     expect(screen.getByText(/Close call:/)).toBeInTheDocument();
     expect(screen.getByText("What We Know So Far")).toBeInTheDocument();
   });

@@ -1,8 +1,10 @@
-import type { CSSProperties, MouseEventHandler, ChangeEvent } from "react";
-import { useAtom } from "jotai";
+import type { CSSProperties, MouseEventHandler } from "react";
+import { useAtomValue } from "jotai";
 import MenuIcon from "@mui/icons-material/Menu";
-import themeAtom, { darkTheme, lightTheme } from "@/jotai/theme-atom";
-import { AppBar, IconButton, Toolbar, Typography, Switch } from "@mui/material";
+import themeAtom from "@/jotai/theme-atom";
+import { AppBar, IconButton, Toolbar, Typography } from "@mui/material";
+
+import { ThemeSettings } from "./ThemeSettings";
 
 const spanTopStyles: CSSProperties = { left: 0, right: 0, top: 0 };
 
@@ -14,13 +16,7 @@ interface TopBarProps {
 }
 
 const TopBar = ({ toggleOpen, textColor }: TopBarProps) => {
-  const [theme, setTheme] = useAtom(themeAtom);
-
-  /** function toggle between site's light and dark theme */
-  const toggleTheme = (
-    _e: ChangeEvent<HTMLInputElement>,
-    isChecked: boolean,
-  ): void => (isChecked ? setTheme(lightTheme) : setTheme(darkTheme));
+  const theme = useAtomValue(themeAtom);
 
   return (
     <AppBar style={spanTopStyles} className={`header-${theme.mode}-theme`}>
@@ -41,13 +37,7 @@ const TopBar = ({ toggleOpen, textColor }: TopBarProps) => {
             </IconButton>
           </div>
           <div style={{ marginRight: 15 }}>
-            <Switch
-              checked={theme.mode === "light"}
-              value={theme.mode === "light"}
-              onChange={toggleTheme}
-              slotProps={{ input: { "aria-label": "Theme Toggle Switch" } }}
-              color="secondary"
-            />
+            <ThemeSettings />
           </div>
         </div>
       </Toolbar>

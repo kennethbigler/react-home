@@ -34,11 +34,19 @@ const renderAuctionContext = (
   );
 
 describe("games | bridge | AuctionContext", () => {
-  // ── Heading ─────────────────────────────────────────────────────────────────
-
-  it("renders the heading", () => {
-    renderAuctionContext();
-    expect(screen.getByText("Auction Context")).toBeInTheDocument();
+  it("clears completed and current bids and the agreed suit, keeping the seat", () => {
+    const onChange = vi.fn();
+    renderAuctionContext(
+      {
+        ...defaultState,
+        completedRounds: [{ 1: "1♠", 2: "Pass", 3: "2♠", 4: "Pass" }],
+        currentRound: { 1: "3♠" },
+        agreedSuit: "♠",
+      },
+      onChange,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Redo auction" }));
+    expect(onChange).toHaveBeenCalledWith(defaultState);
   });
 
   // ── Position selector ────────────────────────────────────────────────────────

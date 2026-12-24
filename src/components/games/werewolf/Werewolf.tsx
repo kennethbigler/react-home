@@ -83,7 +83,12 @@ const Werewolf = memo(() => {
         <Chip
           label={`Total: ${gameTotal}`}
           color="primary"
-          sx={{ position: "fixed", bottom: 15, right: 15, zIndex: 1 }}
+          sx={{
+            position: "fixed",
+            bottom: "max(15px, var(--safe-bottom))",
+            right: "max(15px, var(--safe-right))",
+            zIndex: 1,
+          }}
         />
       )}
       <Grid container spacing={2}>

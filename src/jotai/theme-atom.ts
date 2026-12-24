@@ -8,6 +8,8 @@ type Themes = (typeof themes)[number];
 export interface ThemeState {
   mode: Themes;
   primary: Color;
+  /** Keep an explicit choice instead of switching between mode defaults. */
+  customPrimary?: boolean;
   secondary: Color;
 }
 

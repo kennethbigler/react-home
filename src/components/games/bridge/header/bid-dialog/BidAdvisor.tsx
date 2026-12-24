@@ -19,6 +19,7 @@ import { getRecommendation } from "./advisor/bidding/router";
 import { getRelatives } from "./advisor/bidding/positions";
 import type {
   AuctionState,
+  BiddingPosition,
   BidRecommendation as BidRecommendationType,
   Hand,
   Vulnerability,
@@ -39,12 +40,6 @@ const DEFAULT_HAND: Hand = {
   hearts: 3,
   diamonds: 4,
   clubs: 3,
-};
-
-const DEFAULT_STATE: AuctionState = {
-  myPosition: 1,
-  completedRounds: [],
-  currentRound: {},
 };
 
 // Maps a contract bid's plain suit symbol to the emoji variant the Score form
@@ -69,9 +64,21 @@ function parseContract(
   return suit ? { suit, tricks } : null;
 }
 
-export default function BidAdvisor() {
+interface BidAdvisorProps {
+  initialPosition?: BiddingPosition;
+  onPositionChange?: (position: BiddingPosition) => void;
+}
+
+export default function BidAdvisor({
+  initialPosition = 1,
+  onPositionChange,
+}: BidAdvisorProps) {
   const [hand, setHand] = useState<Hand>(DEFAULT_HAND);
-  const [auctionState, setAuctionState] = useState<AuctionState>(DEFAULT_STATE);
+  const [auctionState, setAuctionState] = useState<AuctionState>({
+    myPosition: initialPosition,
+    completedRounds: [],
+    currentRound: {},
+  });
 
   const { weVulnerable, theyVulnerable } = useAtomValue(bridgeRead);
   const vulnerability: Vulnerability =
@@ -163,9 +170,8 @@ export default function BidAdvisor() {
     <Box>
       {/* The "New Game" reset lives in the dialog's top bar. */}
       <Grid container spacing={2}>
-        {/* ── Column 1: hand ──────────────────────────────────────────── */}
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Paper variant="outlined" sx={{ p: 2 }}>
+        <Grid size={{ xs: 12, md: biddingComplete ? 12 : 6 }}>
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
             <HandInput
               hand={hand}
               onChange={setHand}
@@ -183,17 +189,14 @@ export default function BidAdvisor() {
                   : undefined
               }
             />
-          </Paper>
-        </Grid>
-
-        {/* ── Column 2: auction context ───────────────────────────────── */}
-        {/* Once bidding is complete there is no recommendation to show, so the
-            recommendation column is hidden and this one widens to fill it. */}
-        <Grid size={{ xs: 12, md: biddingComplete ? 8 : 4 }}>
-          <Paper variant="outlined" sx={{ p: 2 }}>
+            <Divider sx={{ my: 2 }} />
             <AuctionContextInput
               state={auctionState}
-              onChange={setAuctionState}
+              onChange={(next) => {
+                setAuctionState(next);
+                if (next.myPosition !== auctionState.myPosition)
+                  onPositionChange?.(next.myPosition);
+              }}
               weVulnerable={weVulnerable}
               theyVulnerable={theyVulnerable}
               recommendedBid={recommendation?.bid}
@@ -201,12 +204,18 @@ export default function BidAdvisor() {
           </Paper>
         </Grid>
 
-        {/* ── Column 3: recommendation (hidden when bidding is complete) ── */}
+        {/* ── Recommendation (hidden when bidding is complete) ── */}
         {!biddingComplete && (
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Paper
               variant="outlined"
-              sx={{ p: 2, minHeight: 200, position: "sticky", top: 0 }}
+              sx={{
+                p: 2,
+                borderRadius: 2,
+                minHeight: 200,
+                position: "sticky",
+                top: 0,
+              }}
             >
               {recommendation ? (
                 <BidRecommendation
@@ -243,7 +252,7 @@ export default function BidAdvisor() {
                       textAlign: "center",
                     }}
                   >
-                    Enter your hand above (cards must total 13) to see your bid
+                    Enter your hand (cards must total 13) to see your bid
                     recommendation.
                   </Typography>
                 </Box>
