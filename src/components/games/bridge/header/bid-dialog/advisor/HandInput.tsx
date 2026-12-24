@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Box,
   Checkbox,
@@ -6,11 +7,13 @@ import {
   IconButton,
   Slider,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import RemoveIcon from "@mui/icons-material/Remove";
 import AddIcon from "@mui/icons-material/Add";
-import { calcTP } from "./bidding/hand-evaluation";
+import { calcTP, SUIT_RANK, type SuitName } from "./bidding/hand-evaluation";
 import type { HandQuestions } from "./bidding/conditional-inputs";
 import type { Hand } from "./bidding/types";
 import { colorSuits } from "@/components/games/bridge/suitColor";
@@ -44,7 +47,7 @@ interface HandInputProps {
 }
 
 const SUIT_LABELS: {
-  key: keyof Omit<Hand, "hcp" | "aces" | "kings">;
+  key: SuitName;
   label: string;
   symbol: string;
 }[] = [
@@ -53,6 +56,10 @@ const SUIT_LABELS: {
   { key: "clubs", label: "Clubs", symbol: "♣" },
   { key: "diamonds", label: "Diamonds", symbol: "♦" },
 ];
+
+const VALUE_ORDER = [...SUIT_LABELS].sort(
+  (a, b) => SUIT_RANK[a.key] - SUIT_RANK[b.key],
+);
 
 export default function HandInput({
   hand,
@@ -67,6 +74,8 @@ export default function HandInput({
   showTopHonorsInput = false,
   trumpSuitLabel = "the trump suit",
 }: HandInputProps) {
+  const [order, setOrder] = useState<"hand" | "value">("hand");
+  const suits = order === "hand" ? SUIT_LABELS : VALUE_ORDER;
   const totalCards = hand.spades + hand.hearts + hand.diamonds + hand.clubs;
   const cardCountError =
     totalCards !== 13
@@ -79,10 +88,7 @@ export default function HandInput({
     onChange({ ...hand, hcp: clamped });
   };
 
-  const handleSuitChange = (
-    key: keyof Omit<Hand, "hcp" | "aces" | "kings">,
-    value: number,
-  ) => {
+  const handleSuitChange = (key: SuitName, value: number) => {
     const clamped = Math.max(0, Math.min(13, value));
     onChange({ ...hand, [key]: clamped });
   };
@@ -157,28 +163,52 @@ export default function HandInput({
           mb: 2,
         }}
       >
-        <Typography gutterBottom>
-          Card Count per Suit{" "}
-          <Typography
-            component="span"
-            variant="body2"
-            color={totalCards === 13 ? "success.main" : "error"}
-            sx={{
-              fontWeight: "bold",
-            }}
-          >
-            ({totalCards}/13)
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 1,
+            mb: 1,
+          }}
+        >
+          <Typography>
+            Card Count per Suit{" "}
+            <Typography
+              component="span"
+              variant="body2"
+              color={totalCards === 13 ? "success.main" : "error"}
+              sx={{
+                fontWeight: "bold",
+              }}
+            >
+              ({totalCards}/13)
+            </Typography>
           </Typography>
-        </Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <Typography variant="body2">Order</Typography>
+            <ToggleButtonGroup
+              aria-label="Suit order"
+              color="primary"
+              size="small"
+              exclusive
+              value={order}
+              onChange={(_, value: "hand" | "value" | null) => {
+                if (value) setOrder(value);
+              }}
+            >
+              <ToggleButton value="hand">Hand</ToggleButton>
+              <ToggleButton value="value">Value</ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
+        </Box>
         <Grid container>
-          {SUIT_LABELS.map(({ key, label, symbol }, index) => {
-            const current = hand[key] as number;
+          {suits.map(({ key, label, symbol }, index) => {
+            const current = hand[key];
             return (
               <Grid
                 key={key}
-                // 2x2 by default; a single row of four from lg up, once this
-                // 1/3-width column is wide enough to fit four [-] n [+] controls
-                // without the buttons overlapping.
                 size={{ xs: 6, lg: 3 }}
                 sx={{
                   display: "flex",

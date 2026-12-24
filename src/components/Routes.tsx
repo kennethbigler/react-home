@@ -42,11 +42,7 @@ const RootRoutes = () => {
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
-      <main
-        id="main-content"
-        tabIndex={-1}
-        style={{ padding: "1em", paddingTop: "5em" }}
-      >
+      <main id="main-content" tabIndex={-1}>
         <Routes>
           <Route path="games" element={<SectionLayout Menu={GamesMenu} />}>
             {renderRoutes(gameRoutes)}

@@ -573,6 +573,11 @@ export default function AuctionContextInput({
   const update = (partial: Partial<AuctionState>) =>
     onChange({ ...state, ...partial });
 
+  const resetAuction = (position: BiddingPosition) => {
+    setNextRoundBids({});
+    onChange({ myPosition: position, completedRounds: [], currentRound: {} });
+  };
+
   const updateCurrentRound = (pos: BiddingPosition, bid: string) => {
     update({ currentRound: { ...currentRound, [pos]: bid || "Pass" } });
   };
@@ -776,25 +781,32 @@ export default function AuctionContextInput({
 
   return (
     <Box>
-      <Typography variant="h6" gutterBottom>
-        Auction Context
-      </Typography>
       {/* ── My bidding position ────────────────────────────────────────── */}
       <Box
         sx={{
           mb: 2,
         }}
       >
-        <Typography
-          variant="caption"
-          gutterBottom
+        <Box
           sx={{
-            color: "text.secondary",
-            display: "block",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            mb: 0.5,
           }}
         >
-          My bidding position
-        </Typography>
+          <Typography variant="caption" color="text.secondary">
+            My bidding position
+          </Typography>
+          <Button
+            size="small"
+            variant="outlined"
+            aria-label="Redo auction"
+            onClick={() => resetAuction(myPosition)}
+          >
+            Redo
+          </Button>
+        </Box>
         {/* Seats grouped by partnership so it's clear who is on your side
             (you + partner) versus the opponents.  Each pair shows a ↔ link. */}
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
@@ -854,13 +866,7 @@ export default function AuctionContextInput({
                         ? "primary"
                         : "default"
                   }
-                  onClick={() =>
-                    update({
-                      myPosition: p,
-                      currentRound: {},
-                      completedRounds: [],
-                    })
-                  }
+                  onClick={() => resetAuction(p)}
                   aria-label={`Position ${POSITION_LABELS[p]}`}
                 />
               ))}

@@ -41,19 +41,16 @@ describe("common | header | Header", () => {
         )}
       </Header>,
     );
-    expect(
-      container
-        .querySelector("header")
-        ?.classList.contains("header-dark-theme"),
-    );
-    fireEvent.click(screen.getByLabelText("Theme Toggle Switch"));
-    let header = container.querySelector("header")?.classList;
-    expect(!header?.contains("header-dark-theme"));
-    expect(header?.contains("header-light-theme"));
-    fireEvent.click(screen.getByLabelText("Theme Toggle Switch"));
-    header = container.querySelector("header")?.classList;
-    expect(!header?.contains("header-light-theme"));
-    expect(header?.contains("header-dark-theme"));
+    const header = container.querySelector("header");
+    expect(header).toHaveClass("header-dark-theme");
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    const toggle = screen.getByLabelText("Dark");
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(header).toHaveClass("header-light-theme");
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(header).toHaveClass("header-dark-theme");
   });
 
   describe("basic props tests", () => {

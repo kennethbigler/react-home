@@ -1,4 +1,5 @@
-const cardFace: React.CSSProperties = {
+const cardFace = {
+  position: "relative",
   border: 0,
   backgroundColor: "white",
   borderRadius: 5,
@@ -9,7 +10,7 @@ const cardFace: React.CSSProperties = {
   margin: 5,
   padding: "0 3px 12px 3px",
   width: 50,
-};
+} satisfies React.CSSProperties;
 
 const cardTitle: React.CSSProperties = {
   textAlign: "left",

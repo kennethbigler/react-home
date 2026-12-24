@@ -43,10 +43,12 @@ export default function BidRecommendation({
     handAnalysis,
     whatYourBidTellsPartner,
     expectedResponses,
-    confidence,
+
     note,
     alternativeBid,
   } = rec;
+  const confidence =
+    closeCall && rec.confidence === "high" ? "medium" : rec.confidence;
 
   return (
     <Box>

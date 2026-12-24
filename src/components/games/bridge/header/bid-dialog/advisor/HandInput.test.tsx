@@ -21,6 +21,33 @@ describe("games | bridge | HandInput", () => {
     expect(screen.getByText("My Hand")).toBeInTheDocument();
   });
 
+  it("switches suit order without moving counts between suits", () => {
+    renderHandInput();
+    const order = () =>
+      screen
+        .getAllByLabelText(/ count$/)
+        .map((el) => el.getAttribute("aria-label"));
+    const original = [
+      "Spades count",
+      "Hearts count",
+      "Clubs count",
+      "Diamonds count",
+    ];
+    expect(order()).toEqual(original);
+    fireEvent.click(screen.getByRole("button", { name: "Value" }));
+    expect(order()).toEqual([
+      "Clubs count",
+      "Diamonds count",
+      "Hearts count",
+      "Spades count",
+    ]);
+    expect(screen.getByLabelText("Spades count")).toHaveTextContent("4");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Hand", pressed: false }),
+    );
+    expect(order()).toEqual(original);
+  });
+
   it("displays current HCP value", () => {
     renderHandInput();
     const hcpMatches = screen.getAllByText(/15/);

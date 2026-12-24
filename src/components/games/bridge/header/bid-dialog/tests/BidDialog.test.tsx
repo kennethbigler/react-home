@@ -196,20 +196,30 @@ describe("games | bridge | BidDialog", () => {
     });
   });
 
-  it("New Game (top bar) resets the Bid Advisor position to 1st", async () => {
+  it("advances from the selected seat on New Game and wraps after fourth", () => {
     render(<BidDialog />);
-    fireEvent.click(screen.getByRole("button", { name: /bid/i }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("dialog")).toBeInTheDocument();
-    });
-
+    fireEvent.click(screen.getByRole("button", { name: "Bid" }));
     fireEvent.click(screen.getByLabelText("Position 2nd"));
-    fireEvent.click(screen.getByRole("button", { name: /new game/i }));
+    const newGame = screen.getByRole("button", { name: /new game/i });
+    for (const seat of ["3rd", "4th", "1st", "2nd"]) {
+      fireEvent.click(newGame);
+      expect(screen.getByLabelText(`Position ${seat}`)).toHaveTextContent(
+        `${seat} (you)`,
+      );
+    }
+  });
 
-    await waitFor(() => {
-      const pos1 = screen.getByLabelText("Position 1st");
-      expect(pos1.closest(".MuiChip-filled")).toBeTruthy();
-    });
+  it("ignores backdrop clicks but still closes on Escape", async () => {
+    render(<BidDialog />);
+    fireEvent.click(screen.getByRole("button", { name: "Bid" }));
+    const dialog = screen.getByRole("dialog");
+    const backdrop = dialog.parentElement!;
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+    expect(screen.getByRole("dialog")).toBeVisible();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
   });
 });

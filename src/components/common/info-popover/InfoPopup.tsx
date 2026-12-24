@@ -10,6 +10,7 @@ import {
 } from "@mui/material";
 
 interface InfoPopupProps {
+  disableBackdropClose?: boolean;
   /** set button variant */
   buttonVariant?: "text" | "contained" | "outlined";
   /** set the color of the button */
@@ -29,6 +30,7 @@ interface InfoPopupProps {
 }
 
 const InfoPopup = ({
+  disableBackdropClose = false,
   buttonColor = "primary",
   buttonText,
   buttonVariant = "contained",
@@ -68,7 +70,10 @@ const InfoPopup = ({
       </Button>
       <Dialog
         aria-labelledby={titleId}
-        onClose={handleClose}
+        onClose={(_, reason) => {
+          if (disableBackdropClose && reason === "backdropClick") return;
+          handleClose();
+        }}
         open={isOpen}
         maxWidth={maxWidth}
         fullWidth

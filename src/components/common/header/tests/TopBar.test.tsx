@@ -1,5 +1,8 @@
 import { render, fireEvent, screen } from "@testing-library/react";
 import { vi } from "vitest";
+import { orange, blueGrey } from "@mui/material/colors";
+import themeAtom, { darkTheme, lightTheme } from "@/jotai/theme-atom";
+import { renderWithHydratedAtoms } from "@/test-utils/renderWithHydratedAtoms";
 import TopBar from "../TopBar";
 
 describe("common | header | TopBar", () => {
@@ -28,31 +31,33 @@ describe("common | header | TopBar", () => {
     });
   });
 
-  describe("theme toggle", () => {
-    it("toggles theme as expected", () => {
-      const handleOpen = vi.fn();
-      const { container } = render(
-        <TopBar textColor="primary" toggleOpen={handleOpen} />,
-      );
-      const ThemeToggle = screen.getByLabelText("Theme Toggle Switch");
-
-      expect(ThemeToggle?.attributes?.getNamedItem("value")?.value).toEqual(
-        "false",
-      );
-      expect(container.querySelector(".header-light-theme")).toBeNull();
-      expect(container.querySelector(".header-dark-theme")).toBeInTheDocument();
-
-      fireEvent.click(
-        ThemeToggle || screen.getByLabelText("Theme Toggle Switch"),
-      );
-
-      expect(ThemeToggle?.attributes?.getNamedItem("value")?.value).toEqual(
-        "true",
-      );
-      expect(
-        container.querySelector(".header-light-theme"),
-      ).toBeInTheDocument();
-      expect(container.querySelector(".header-dark-theme")).toBeNull();
+  it("keeps the mode defaults until custom colors are picked", async () => {
+    const { store } = renderWithHydratedAtoms(
+      <TopBar textColor="inherit" toggleOpen={vi.fn()} />,
+      [[themeAtom, darkTheme]],
+    );
+    const button = screen.getByRole("button", { name: "Settings" });
+    expect(screen.queryByLabelText("Dark")).not.toBeInTheDocument();
+    fireEvent.click(button);
+    const toggle = screen.getByLabelText("Dark");
+    fireEvent.click(toggle);
+    expect(store.get(themeAtom)).toEqual(lightTheme);
+    const choose = async (name: string, option: string) => {
+      fireEvent.mouseDown(await screen.findByRole("combobox", { name }));
+      fireEvent.click(screen.getByRole("option", { name: option }));
+    };
+    await choose("Primary", "Orange");
+    await choose("Secondary", "Blue Grey");
+    fireEvent.click(toggle);
+    expect(store.get(themeAtom)).toMatchObject({
+      mode: "dark",
+      primary: orange,
+      secondary: blueGrey,
     });
+    fireEvent.keyDown(
+      await screen.findByRole("dialog", { name: "Theme settings" }),
+      { key: "Escape" },
+    );
+    expect(button).toHaveAttribute("aria-expanded", "false");
   });
 });
