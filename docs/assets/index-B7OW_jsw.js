@@ -1,1 +1,0 @@
-import{t as e}from"./react-home-CGIaB8tc.js";e();

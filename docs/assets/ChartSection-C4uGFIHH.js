@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CGguqr29.js";import{l as t,u as n}from"./react-home-CCz_gF6v.js";import{g as r,t as i}from"./react-vendor-0uszKBZ4.js";var a,o,s;function c(){return(c=e((()=>{a=r(),t(),o=i(),s=({children:e})=>(0,o.jsx)(a.Suspense,{fallback:(0,o.jsx)(n,{}),children:e})})))()}export{c as n,s as t};
