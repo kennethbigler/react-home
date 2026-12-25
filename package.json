@@ -45,7 +45,7 @@
     "@mui/icons-material": "9.6.0",
     "@mui/material": "9.6.0",
     "highcharts": "13.1.1",
-    "jotai": "3.1.0",
+    "jotai": "3.1.1",
     "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
