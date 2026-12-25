@@ -650,6 +650,9 @@ function getRecommendationRaw(
           context.partnerBid ?? "2♠",
           {
             contested: !!(context.lhoBid || context.rhoBid),
+            openedAuction: context.auctionOpeningBid
+              ? context.auctionOpeningBid === context.myFirstBid
+              : undefined,
             interferenceBid,
             partnerFirstBid: context.partnerFirstBid,
             alreadyDescribed: context.partnerHasNothingNew ?? false,
@@ -729,6 +732,34 @@ function getRecommendationRaw(
     }
 
     case "protective-rebid":
+      // Interference blocked the artificial 2♦ relay. The overcaller
+      // still has a chance to identify a strong seven-card suit.
+      if (
+        context.auctionOpeningBid === "1NT" &&
+        context.myPreviousBid === "2♣" &&
+        context.balancing &&
+        context.iOvercalled
+      ) {
+        const suit = SUIT_NAMES.find((s) => hand[s] >= 7);
+        const floor = highestBid([context.lhoBid, context.rhoBid]);
+        const bid = suit && floor && cheapestBidAbove(floor, suitSymbol(suit));
+        if (
+          suit &&
+          bid &&
+          Number(bid[0]) <= 3 &&
+          (hand.goodSuitQuality ||
+            (hand.holdings?.[suit].match(/[AKQJ]/g)?.length ?? 0) >= 2) &&
+          hand.hcp >= 10
+        ) {
+          return rec(
+            hand,
+            bid,
+            "Show the Long Suit After a Blocked Cappelletti Relay",
+            `Your 2♣ showed one long suit. The opponents took away the 2♦ relay. With ${hand[suit]} good ${suit}, compete with ${bid}.`,
+            `My long suit is ${suit}.`,
+          );
+        }
+      }
       return getProtectiveRebid(
         hand,
         context.myFirstBid ?? context.myPreviousBid ?? "1♣",
@@ -802,6 +833,22 @@ function getRecommendationRaw(
       );
 
     case "respond-to-partner-invitation":
+      if (
+        context.lastCall === "Double" &&
+        context.myPreviousBid &&
+        isGameOrMore(context.myPreviousBid) &&
+        context.partnerBid &&
+        BID_ORDER.indexOf(context.myPreviousBid) >
+          BID_ORDER.indexOf(context.partnerBid)
+      ) {
+        return rec(
+          hand,
+          "Pass",
+          "Stand the Double of Game",
+          `You already accepted partner's invitation with ${context.myPreviousBid}. The opponents doubled. Pass and play the agreed contract.`,
+          "Content to play game doubled.",
+        );
+      }
       return getRespondToPartnerInvitation(
         hand,
         context.myPreviousBid ?? "1♠",
@@ -812,6 +859,19 @@ function getRecommendationRaw(
 
     case "rebid-after-negative-double": {
       const ndFloor = highestBid([context.lhoBid, context.rhoBid]);
+      if (
+        context.auctionOpeningBid === context.myPreviousBid &&
+        /^2[♦♥♠]$/.test(context.myPreviousBid ?? "") &&
+        context.lastCall === "Double"
+      ) {
+        return rec(
+          hand,
+          "Pass",
+          "Defend After the Weak Two",
+          "Partner doubled their overcall for penalties. Your opening has already shown a long suit and limited strength. Pass.",
+          "Content to defend.",
+        );
+      }
       return getRebidAfterNegativeDouble(
         hand,
         context.myFirstBid ?? context.myPreviousBid ?? "1♣",
@@ -872,6 +932,26 @@ function getRecommendationRaw(
             : undefined;
       const game = tMajor ? `4${suitSymbol(tMajor)}` : undefined;
       const floorT = highestBid([context.lhoBid, context.rhoBid]);
+      if (
+        tMajor &&
+        game &&
+        context.partnerFirstBid === "1NT" &&
+        context.partnerBid === `2${suitSymbol(tMajor)}` &&
+        transferRec.bid === "3NT" &&
+        hand.hcp >= 10 &&
+        hand[tMajor] >= 5 &&
+        isRealBid(context.rhoBid) &&
+        BID_ORDER.indexOf(context.rhoBid) > BID_ORDER.indexOf("3NT") &&
+        BID_ORDER.indexOf(context.rhoBid) < BID_ORDER.indexOf(game)
+      ) {
+        return rec(
+          hand,
+          game,
+          "Major Game After a Contested Transfer",
+          `With ${hand.hcp} HCP opposite 15–17 you have game values. Their ${context.rhoBid} took away 3NT. Partner completed the transfer and may have only two ${tMajor}, but ${game} is still available with your ${hand[tMajor]}-card suit.`,
+          `5+ ${tMajor}, game values. To play.`,
+        );
+      }
       if (
         transferRec.bid === "Pass" &&
         tMajor &&

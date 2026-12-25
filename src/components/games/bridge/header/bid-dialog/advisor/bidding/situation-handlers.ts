@@ -648,6 +648,7 @@ export function leadDirectingAdvance(
   // their 1NT: LEAD-DIRECTING (it shows that suit), not takeout.
   const ldSuit =
     !context.partnerOpened &&
+    !context.partnerDoubleWasBalancing &&
     context.auctionOpeningBid === "1NT" &&
     context.doubledBid &&
     /^2[♣♦♥]$/.test(context.doubledBid)

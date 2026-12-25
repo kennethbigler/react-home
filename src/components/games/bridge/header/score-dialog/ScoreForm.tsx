@@ -24,7 +24,9 @@ interface ScoreFormProps {
   is4Honours: boolean;
   is5Honours: boolean;
   is4Aces: boolean;
-  madeBid: boolean;
+  honoursWe: boolean;
+  onHonoursSideChange: (_e: eIn, checked: boolean) => void;
+  tenPrompt?: React.ReactNode;
   onContractSuitChange: (e: SelectChangeEvent<string>) => void;
   onContractTricksChange: (e: SelectChangeEvent<number>) => void;
   onDeclarerTricksChange: (e: SelectChangeEvent<number>) => void;
@@ -69,7 +71,9 @@ const ScoreForm = ({
   is4Honours,
   is5Honours,
   is4Aces,
-  madeBid,
+  honoursWe,
+  onHonoursSideChange,
+  tenPrompt,
   onContractSuitChange,
   onContractTricksChange,
   onDeclarerTricksChange,
@@ -195,53 +199,62 @@ const ScoreForm = ({
         </FormControl>
       </Grid>
 
-      {madeBid ? (
-        <>
-          <Grid size={12}>
-            <Typography variant="h6">Honours</Typography>
-          </Grid>
-          {contractSuit === "NT" ? (
-            <Grid size={12}>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={is4Aces}
-                    onChange={on4AcesToggle}
-                    name="4-aces"
-                  />
-                }
-                label="4 Aces in 1 hand?"
+      <Grid size={12}>
+        <Typography variant="h6">Honours</Typography>
+        {tenPrompt}
+      </Grid>
+      {contractSuit === "NT" ? (
+        <Grid size={12}>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={is4Aces}
+                onChange={on4AcesToggle}
+                name="4-aces"
               />
-            </Grid>
-          ) : (
-            <>
-              <Grid size={6}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={is4Honours}
-                      onChange={on4HonoursToggle}
-                      name="4-honours"
-                    />
-                  }
-                  label="4 Honours in 1 hand?"
+            }
+            label="4 Aces in 1 hand?"
+          />
+        </Grid>
+      ) : (
+        <>
+          <Grid size={6}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={is4Honours}
+                  onChange={on4HonoursToggle}
+                  name="4-honours"
                 />
-              </Grid>
-              <Grid size={6}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={is5Honours}
-                      onChange={on5HonoursToggle}
-                      name="5-honours"
-                    />
-                  }
-                  label="5 Honours in 1 hand?"
+              }
+              label="4 Honours in 1 hand?"
+            />
+          </Grid>
+          <Grid size={6}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={is5Honours}
+                  onChange={on5HonoursToggle}
+                  name="5-honours"
                 />
-              </Grid>
-            </>
-          )}
+              }
+              label="5 Honours in 1 hand?"
+            />
+          </Grid>
         </>
+      )}
+      {is4Aces || is4Honours || is5Honours ? (
+        <Grid size={12}>
+          <FormControlLabel
+            control={
+              <Switch checked={honoursWe} onChange={onHonoursSideChange} />
+            }
+            label={
+              honoursWe ? "Honours for our side" : "Honours for their side"
+            }
+          />
+        </Grid>
       ) : null}
     </Grid>
   </FormGroup>

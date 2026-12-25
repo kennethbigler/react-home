@@ -1,3 +1,4 @@
+import type { Holdings } from "./holdings";
 // SAYC (Standard American Yellow Card) Bidding Advisor
 // System: 5-card majors, 15-17 1NT, based on No Fear Bridge cheat sheet
 // Additional conventions validated against ACBL SAYC and BridgeBum
@@ -10,31 +11,15 @@ export interface Hand {
   hearts: number;
   diamonds: number;
   clubs: number;
-  /** Optional: actual ace count (0-4). Shown in HandInput only during Blackwood auctions. */
+  /** Exact cards from the advisor. Summary-only callers can omit these details. */
+  holdings?: Holdings;
   aces?: number;
-  /** Optional: actual king count (0-4). Shown in HandInput only during Blackwood kings-ask. */
   kings?: number;
-  /**
-   * Optional: does the player hold a stopper in the opponent's suit?
-   * A stopper is A, Kx, Qxx, or Jxxx in the opponent's suit.
-   * Shown in HandInput when there is an opponent suit in play.
-   * When undefined, the engine cannot recommend NT bids that require a stopper.
-   */
+  /** A, Kx, Qxx or Jxxx in the opponents' natural suit. */
   hasStopperInOpponentSuit?: boolean;
-  /**
-   * Optional: is the player's LONGEST suit a "good" suit for a preemptive
-   * opening — i.e. at least 2 of the top 3 honors (AK, AQ, KQ) or 3 of the top
-   * 5 (e.g. QJT)?  SAYC weak-2 and 3-level preempt openings require a good
-   * suit; length and HCP alone do not tell us whether the suit is biddable.
-   * Shown in HandInput only when the answer would change the recommendation.
-   * When undefined the engine assumes the suit is good (legacy behavior), so a
-   * caller that never sets it sees the same advice as before.
-   */
+  /** Longest suit has two of AKQ or three of AKQJT. */
   goodSuitQuality?: boolean;
-  /**
-   * Optional: 2 of the top 3 trump honors (A, K, Q)? Asked only to answer
-   * the Grand Slam Force.
-   */
+  /** Two of AKQ in the agreed trump suit. */
   topTrumpHonors?: boolean;
 }
 

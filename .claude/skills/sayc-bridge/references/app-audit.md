@@ -107,7 +107,7 @@ listed in `saycbridge-divergences.json` with a verdict:
 `npm run saycbridge-oracle -- FIRST LAST` simulates seeds FIRST–LAST with the
 advisor, then asks saycbridge's own z3 bidder what it would call at every
 turn (same 13 cards, same auction). First run fetches a **pinned** saycbridge
-revision and **pinned** Python deps into a Python 3.10+ venv in
+revision and **pinned** Python deps into a Python 3.12+ venv in
 `~/.cache/react-home-saycbridge` (outside the repo; override with
 `SAYCBRIDGE_HOME`). The upstream code runs with your permissions — review it
 before bumping `SAYCBRIDGE_REV` / `PY_DEPS` in
@@ -115,11 +115,11 @@ before bumping `SAYCBRIDGE_REV` / `PY_DEPS` in
 disagreement patterns, and `out/disagreements.json` in that folder.
 
 - saycbridge is **not** ground truth: it misses ~11% of its own SAYC test
-  hands, sees exact cards (the advisor only sees a summary), and reads the
+  hands, sees all low cards (the UI only asks about honors and key tens), and reads the
   advisor's earlier calls with its own meanings. Its `DefaultPass` ("no rule
   fits") counts as no opinion.
 - Triage each disagreement: `ADVISOR_WRONG` (clear SAYC error from the
-  summary information) / `SAYCBRIDGE_WRONG` / `JUDGMENT`. Fix only
+  available information) / `SAYCBRIDGE_WRONG` / `JUDGMENT`. Fix only
   `ADVISOR_WRONG`, with a regression in `bidding/auction-regressions.test.ts`.
 - Expect ~78% agreement where saycbridge has an opinion; watch for clusters
   (one advisor category → one saycbridge rule), which point at a rule bug.
@@ -140,8 +140,7 @@ Use the Bid Advisor as each seat in turn (or drive the same APIs the UI uses).
 
 1. **Deal** a full deck into four 13-card hands (or reuse a `sim-audit` seed).
 2. Set vulnerability to match the deal under test.
-3. **Seat 1:** enter only seat 1’s shape/HCP (and aces/kings/stopper/suit quality
-   when the UI asks). Empty auction → note **Recommended Bid** + the three
+3. **Seat 1:** enter only seat 1’s suit counts and J/Q/K/A holdings (and the ten if asked). Empty auction → note **Recommended Bid** + the three
    explanation panels.
 4. **Seat 2:** clear hand; enter seat 2’s cards; put seat 1’s call into Auction
    Context → note recommendation + copy.

@@ -13,7 +13,7 @@ import {
   TextField,
 } from "@mui/material";
 import * as colors from "@mui/material/colors";
-import themeAtom, { darkTheme, lightTheme } from "@/jotai/theme-atom";
+import themeAtom from "@/jotai/theme-atom";
 
 const palettes: Record<string, Color> = {
   Red: colors.red,
@@ -71,14 +71,7 @@ export function ThemeSettings() {
                 color="secondary"
                 checked={theme.mode === "dark"}
                 onChange={(_, dark) => {
-                  const defaults = dark ? darkTheme : lightTheme;
-                  setTheme({
-                    ...theme,
-                    mode: defaults.mode,
-                    primary: theme.customPrimary
-                      ? theme.primary
-                      : defaults.primary,
-                  });
+                  setTheme({ ...theme, mode: dark ? "dark" : "light" });
                 }}
               />
             }
@@ -94,12 +87,7 @@ export function ThemeSettings() {
                 const palette = Object.values(palettes).find(
                   (color) => color[500] === event.target.value,
                 );
-                if (palette)
-                  setTheme(
-                    role === "primary"
-                      ? { ...theme, primary: palette, customPrimary: true }
-                      : { ...theme, secondary: palette },
-                  );
+                if (palette) setTheme({ ...theme, [role]: palette });
               }}
             >
               {Object.entries(palettes).map(([name, color]) => (

@@ -84,6 +84,8 @@ scripts/  public/  docs/ (🚫 generated)
 | `a11y-checklist` | A11y audits and fixes |
 | `sayc-bridge` | Bridge bidding/convention questions; Bid Advisor SAYC audits |
 
+Codex discovers `sayc-bridge` via the relative symlink in `.agents/skills/`. Edit the source in `.claude/skills/`.
+
 Skills are the single source of truth — don't copy their content elsewhere. Add a skill only for task-specific guidance; keep this file short and universal.
 
 When you notice a repeated pattern or stale guidance, propose an update to AGENTS.md or the relevant skill.

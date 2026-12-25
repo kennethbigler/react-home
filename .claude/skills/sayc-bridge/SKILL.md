@@ -1,21 +1,12 @@
 ---
 name: sayc-bridge
 description: >-
-  Comprehensive reference for the Standard American Yellow Card (SAYC) contract
-  bridge bidding system, including hand evaluation, all opening bids, responses,
-  rebids, slam bidding, competitive auctions, conventions (Stayman, transfers,
-  Blackwood/RKC, Jacoby 2NT, Michaels, unusual 2NT, negative doubles, Bergen,
-  splinters, and more), defense to opponents' conventions, and opening leads
-  and signals. Also covers auditing/fixing the react-home Bridge Bid Advisor
-  for SAYC compliance (recommended bid, Why This Bid / Hand Analysis copy,
-  partner-tells text, and bid i-icon meanings) via sim-audit and seat-by-seat
-  simulation. Use this skill WHENEVER the user asks anything about bridge
-  bidding, what to bid with a given hand, what a bid or auction "means", how a
-  convention works, opening leads, defensive signals, hand evaluation / point
-  count, a bridge bidding app / Bid Advisor audit, convention card, or SAYC.
-  Trigger even if the user does not say "SAYC" explicitly — any contract-bridge
-  bidding, auction, convention, or Bid Advisor audit question should consult
-  this skill rather than answering from memory or searching the web.
+  Use for contract bridge bidding, SAYC hand evaluation, conventions, play,
+  defense, and auditing or fixing the react-home Bridge Bid Advisor. Covers
+  openings, responses, rebids, competitive auctions, slam bidding, leads,
+  signals, bid explanations and meanings, the seeded simulator and saycbridge
+  oracle. Trigger for any bridge bid, hand, or convention question, even
+  without an explicit SAYC mention.
 ---
 
 # SAYC Bridge Bidding

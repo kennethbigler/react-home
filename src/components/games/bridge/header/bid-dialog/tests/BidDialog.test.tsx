@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { renderWithHydratedAtoms } from "@/test-utils/renderWithHydratedAtoms";
+import ScoreDialog from "../../score-dialog/ScoreDialog";
 import BidDialog from "../BidDialog";
 
 describe("games | bridge | BidDialog", () => {
@@ -184,29 +186,48 @@ describe("games | bridge | BidDialog", () => {
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
 
-    const hcpInput = screen.getByLabelText("HCP value");
-    fireEvent.change(hcpInput, { target: { value: "20" } });
-    expect(hcpInput).toHaveValue(20);
+    fireEvent.click(screen.getByLabelText("Ace of hearts"));
+    expect(screen.getByLabelText("Ace of hearts")).toBeChecked();
 
     fireEvent.click(screen.getByRole("button", { name: /new game/i }));
 
     await waitFor(() => {
       // Remounted BidAdvisor → HCP back to the default 0
-      expect(screen.getByLabelText("HCP value")).toHaveValue(0);
+      expect(screen.getByLabelText("Ace of hearts")).not.toBeChecked();
     });
   });
 
-  it("advances from the selected seat on New Game and wraps after fourth", () => {
+  it("moves back from the selected seat on New Game and wraps after first", () => {
     render(<BidDialog />);
     fireEvent.click(screen.getByRole("button", { name: "Bid" }));
     fireEvent.click(screen.getByLabelText("Position 2nd"));
     const newGame = screen.getByRole("button", { name: /new game/i });
-    for (const seat of ["3rd", "4th", "1st", "2nd"]) {
+    for (const seat of ["1st", "4th", "3rd", "2nd"]) {
       fireEvent.click(newGame);
       expect(screen.getByLabelText(`Position ${seat}`)).toHaveTextContent(
         `${seat} (you)`,
       );
     }
+  });
+
+  it("moves the bid position back once on Score Save and leaves it alone on Close", async () => {
+    renderWithHydratedAtoms(
+      <>
+        <BidDialog />
+        <ScoreDialog />
+      </>,
+    );
+    for (const action of ["Close", "Save"]) {
+      fireEvent.click(screen.getByRole("button", { name: "Score" }));
+      fireEvent.click(screen.getByRole("button", { name: action }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Bid" }));
+    expect(screen.getByLabelText("Position 4th")).toHaveTextContent(
+      "4th (you)",
+    );
   });
 
   it("ignores backdrop clicks but still closes on Escape", async () => {
@@ -221,5 +242,23 @@ describe("games | bridge | BidDialog", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
+  });
+
+  it("shares a valid hand with Score even without a recorded auction", async () => {
+    renderWithHydratedAtoms(
+      <>
+        <BidDialog />
+        <ScoreDialog />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Bid" }));
+    for (const suit of ["hearts", "diamonds", "spades", "clubs"])
+      fireEvent.click(screen.getByLabelText("Ace of " + suit));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Score" }));
+    expect(screen.getByLabelText("4 Aces in 1 hand?")).toBeChecked();
   });
 });

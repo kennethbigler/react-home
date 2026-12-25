@@ -1,18 +1,19 @@
 import { Button } from "@mui/material";
 import { useState } from "react";
 import InfoPopup from "@/components/common/info-popover/InfoPopup";
-import { getRelatives } from "./advisor/bidding/positions";
-import type { BiddingPosition } from "./advisor/bidding/types";
+import { useAtom, useSetAtom } from "jotai";
+import { biddingPositionAtom, nextDealAtom } from "@/jotai/bridge-atom";
 import BidAdvisor from "./BidAdvisor";
 import BiddingTable from "./BiddingTable";
 import TabGroup from "@/components/common/tab-group/TabGroup";
 
 const BidDialog = () => {
-  const [position, setPosition] = useState<BiddingPosition>(1);
+  const [position, setPosition] = useAtom(biddingPositionAtom);
+  const nextDeal = useSetAtom(nextDealAtom);
   const [resetKey, setResetKey] = useState(0);
 
   const newGame = () => {
-    setPosition((current) => getRelatives(current).lho);
+    nextDeal();
     setResetKey((key) => key + 1);
   };
 

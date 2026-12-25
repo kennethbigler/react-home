@@ -417,7 +417,7 @@ function fixAuction(
         hand,
         jump,
         "Rebid Your Long Suit",
-        `With ${hand[longOwn]} ${longOwn} and no fit for partner, ${gameMax(jump, gameMajor, cheap)}.`,
+        `With ${hand[longOwn]} ${longOwn} and fewer than four cards in partner’s suit, ${gameMax(jump, gameMajor, cheap)}.`,
         `${hand[longOwn]}+ ${longOwn}.`,
       );
   }

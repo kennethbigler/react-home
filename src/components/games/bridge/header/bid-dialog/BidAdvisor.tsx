@@ -1,8 +1,9 @@
 import { Box, Divider, Grid, Paper, Typography } from "@mui/material";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useState } from "react";
 import {
   bridgeRead,
+  bridgeHandAtom,
   pendingContractAtom,
   type PendingContract,
 } from "@/jotai/bridge-atom";
@@ -21,7 +22,6 @@ import type {
   AuctionState,
   BiddingPosition,
   BidRecommendation as BidRecommendationType,
-  Hand,
   Vulnerability,
 } from "./advisor/bidding/types";
 import AuctionContextInput from "./advisor/AuctionContext";
@@ -29,17 +29,17 @@ import AuctionKnowledge from "./advisor/AuctionKnowledge";
 import BidRecommendation from "./advisor/BidRecommendation";
 import HandInput from "./advisor/HandInput";
 import {
-  answeredHand,
-  getHandQuestions,
-} from "./advisor/bidding/conditional-inputs";
-import { suitSymbol } from "./advisor/bidding/hand-evaluation";
+  evaluateHoldings,
+  validateHoldings,
+  type Holdings,
+} from "./advisor/bidding/holdings";
+import { SUIT_NAMES, suitFromBid } from "./advisor/bidding/hand-evaluation";
 
-const DEFAULT_HAND: Hand = {
-  hcp: 0,
-  spades: 3,
-  hearts: 3,
-  diamonds: 4,
-  clubs: 3,
+const DEFAULT_CARDS: Holdings = {
+  spades: "xxx",
+  hearts: "xxx",
+  diamonds: "xxxx",
+  clubs: "xxx",
 };
 
 // Maps a contract bid's plain suit symbol to the emoji variant the Score form
@@ -73,7 +73,8 @@ export default function BidAdvisor({
   initialPosition = 1,
   onPositionChange,
 }: BidAdvisorProps) {
-  const [hand, setHand] = useState<Hand>(DEFAULT_HAND);
+  const [enteredCards, setCards] = useAtom(bridgeHandAtom);
+  const cards = enteredCards ?? DEFAULT_CARDS;
   const [auctionState, setAuctionState] = useState<AuctionState>({
     myPosition: initialPosition,
     completedRounds: [],
@@ -90,13 +91,15 @@ export default function BidAdvisor({
           ? "they-only"
           : "none";
 
-  const totalCards = hand.spades + hand.hearts + hand.diamonds + hand.clubs;
-  const handIsValid = totalCards === 13;
-
+  const { error } = validateHoldings(cards);
   // Bidding is over once three passes follow a bid (or the deal is passed out).
   // When complete there is nothing left to advise — we show the final contract
   // instead of a bid, and never ask about stoppers.
-  const { isComplete: biddingComplete, finalContract } = getFinalContractInfo(
+  const {
+    isComplete: biddingComplete,
+    finalContract,
+    doubling,
+  } = getFinalContractInfo(
     auctionState.completedRounds,
     auctionState.currentRound,
     auctionState.myPosition,
@@ -105,29 +108,27 @@ export default function BidAdvisor({
   // The engine is cheap (a few µs per call), so everything below is plain
   // render-time derivation — no memoization needed.
   const auctionContext = deriveSituation(auctionState, vulnerability);
-  // Optional hand questions, each asked only when its answer changes the
-  // call (and never once the auction is over or the hand is incomplete).
-  const asked = getHandQuestions(hand, auctionContext);
-  const canAsk = handIsValid && !biddingComplete;
-  const showStopperInput = canAsk && asked.stopper;
-  const showSuitQualityInput = canAsk && asked.suitQuality;
-  const showTopHonorsInput = canAsk && asked.topTrumpHonors;
-  const opponentSuitLabel = asked.opponentSuit
-    ? `${suitSymbol(asked.opponentSuit)} ${asked.opponentSuit}`
-    : "the opponent's suit";
-  const effectiveHand = answeredHand(hand, {
-    ...asked,
-    stopper: showStopperInput,
-    suitQuality: showSuitQualityInput,
-    topTrumpHonors: showTopHonorsInput,
+  const hand = evaluateHoldings(cards, auctionContext);
+  const recommendation: BidRecommendationType | null =
+    !error && !biddingComplete ? getRecommendation(hand, auctionContext) : null;
+  // Try the real ten in each suit without changing shape or HCP. The
+  // candidate suit may differ from the longest (e.g. a Stayman double).
+  const askTens = SUIT_NAMES.filter((suit) => {
+    const holding = cards[suit];
+    if (holding.includes("T")) return true;
+    if (!recommendation || !holding.includes("x")) return false;
+    const withTen = evaluateHoldings(
+      { ...cards, [suit]: holding.replace("x", "T") },
+      auctionContext,
+    );
+    return (
+      getRecommendation(withTen, auctionContext).bid !== recommendation.bid
+    );
   });
-  const recommendation: BidRecommendationType | null = handIsValid
-    ? getRecommendation(effectiveHand, auctionContext)
-    : null;
   // Nearby calls and the smallest hand change that would make each right —
   // the "why not" list, and a close-call flag when 1 HCP decides it.
   const alternatives: AlternativeBid[] = recommendation
-    ? getAlternatives(effectiveHand, auctionContext, recommendation)
+    ? getAlternatives(hand, auctionContext, recommendation)
     : [];
 
   // Hand the CURRENTLY DISPLAYED auction's contract to the Score modal so it can
@@ -150,7 +151,7 @@ export default function BidAdvisor({
         const { partner } = getRelatives(auctionState.myPosition);
         const isWe =
           declarerSeat === auctionState.myPosition || declarerSeat === partner;
-        pendingContract = { ...parsed, isWe };
+        pendingContract = { ...parsed, isWe, doubling };
       }
     }
     // Only write when the value actually changes, to avoid an update loop.
@@ -161,33 +162,35 @@ export default function BidAdvisor({
           !!pendingContract &&
           prev.suit === pendingContract.suit &&
           prev.tricks === pendingContract.tricks &&
+          prev.doubling === pendingContract.doubling &&
           prev.isWe === pendingContract.isWe);
       return same ? prev : pendingContract;
     });
-  }, [biddingComplete, finalContract, auctionState, setPendingContract]);
+  }, [
+    biddingComplete,
+    finalContract,
+    doubling,
+    auctionState,
+    setPendingContract,
+  ]);
 
   return (
     <Box>
       {/* The "New Game" reset lives in the dialog's top bar. */}
       <Grid container spacing={2}>
-        <Grid size={{ xs: 12, md: biddingComplete ? 12 : 6 }}>
-          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+        <Grid size={{ xs: 12, md: biddingComplete ? 12 : 5 }}>
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 4 }}>
             <HandInput
+              cards={cards}
+              onChange={setCards}
               hand={hand}
-              onChange={setHand}
-              showAcesInput={asked.aces}
-              showKingsInput={asked.kings}
-              showStopperInput={showStopperInput}
-              opponentSuitLabel={opponentSuitLabel}
-              showSuitQualityInput={showSuitQualityInput}
-              longSuitLabel={asked.longSuit}
-              suitQualityPurpose={asked.suitQualityPurpose}
-              showTopHonorsInput={showTopHonorsInput}
-              trumpSuitLabel={
-                asked.trumpSuit
-                  ? `${suitSymbol(asked.trumpSuit)} ${asked.trumpSuit}`
+              weakTwoSuit={
+                auctionContext.situation === "responding-weak2" &&
+                !biddingComplete
+                  ? suitFromBid(auctionContext.partnerBid)
                   : undefined
               }
+              askTens={askTens}
             />
             <Divider sx={{ my: 2 }} />
             <AuctionContextInput
@@ -206,12 +209,12 @@ export default function BidAdvisor({
 
         {/* ── Recommendation (hidden when bidding is complete) ── */}
         {!biddingComplete && (
-          <Grid size={{ xs: 12, md: 6 }}>
+          <Grid size={{ xs: 12, md: 7 }}>
             <Paper
               variant="outlined"
               sx={{
                 p: 2,
-                borderRadius: 2,
+                borderRadius: 4,
                 minHeight: 200,
                 position: "sticky",
                 top: 0,
@@ -252,7 +255,7 @@ export default function BidAdvisor({
                       textAlign: "center",
                     }}
                   >
-                    Enter your hand (cards must total 13) to see your bid
+                    Correct the card counts or missing honors to see your
                     recommendation.
                   </Typography>
                 </Box>

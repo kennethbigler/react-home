@@ -224,7 +224,7 @@ function getOpeningBidAnySeat(
         },
       ],
       confidence: "high",
-      note: "On your next turn, jump to 2NT (over a 1-level response) or 3NT (over a 2-level response) to show 18-19 balanced.",
+      note: "Without a major fit, jump to 2NT (over a 1-level response) or 3NT (over a 2-level response) to show 18-19 balanced.",
     };
   }
 
@@ -377,7 +377,7 @@ function getOpeningBidAnySeat(
         return {
           bid: suitBidLevel(sixCardSuit.name, 2),
           category: "Weak 2 Opening",
-          reasoning: `With 5-10 HCP and a 6-card ${sixCardSuit.name} suit (with 2 honors if minimum points), open a Weak 2. Your suit should have at least 2 of the top 5 honors if on the lower end of the range.`,
+          reasoning: `With 5-10 HCP and six ${sixCardSuit.name}, open a weak two. A good suit has two of the top three honours or three of the top five.`,
           handAnalysis: analysis,
           whatYourBidTellsPartner:
             "5-10 HCP, 6-card suit, no outside 4-card major. Weak pre-emptive opening.",

@@ -1,15 +1,24 @@
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Button, Typography } from "@mui/material";
 import BidDialog from "./bid-dialog/BidDialog";
 import ScoreDialog from "./score-dialog/ScoreDialog";
-import bridgeAtom, { bridgeRead, newBridgeGame } from "@/jotai/bridge-atom";
+import bridgeAtom, {
+  bridgeRead,
+  newBridgeGame,
+  bridgeHandAtom,
+  pendingContractAtom,
+} from "@/jotai/bridge-atom";
 
 const Header = () => {
   const { gameIdx, weWins, theyWins, weSum, theySum } =
     useAtomValue(bridgeRead);
   const [{ weRubbers, theyRubbers }, setState] = useAtom(bridgeAtom);
 
+  const setHand = useSetAtom(bridgeHandAtom);
+  const setContract = useSetAtom(pendingContractAtom);
   const handleNewGame = () => {
+    setHand(null);
+    setContract(null);
     let newWeRubbers = weRubbers;
     let newTheyRubbers = theyRubbers;
 

@@ -1,4 +1,7 @@
+import type { Holdings } from "@/components/games/bridge/header/bid-dialog/advisor/bidding/holdings";
 import { atom } from "jotai";
+import type { BiddingPosition } from "@/components/games/bridge/header/bid-dialog/advisor/bidding/types";
+import { getRelatives } from "@/components/games/bridge/header/bid-dialog/advisor/bidding/positions";
 import persistentAtom from "./storage";
 
 export type AboveScores = [
@@ -14,7 +17,19 @@ export interface PendingContract {
   suit: string;
   tricks: number;
   isWe: boolean;
+  doubling?: "doubled" | "redoubled";
 }
+
+// Current deal only. Scoring can use the hand even if the auction was entered manually.
+export const bridgeHandAtom = atom<Holdings | null>(null);
+export const biddingPositionAtom = atom<BiddingPosition>(1);
+
+// The dealer moves clockwise, so our position in the next auction moves back.
+export const nextDealAtom = atom(null, (get, set) => {
+  set(biddingPositionAtom, getRelatives(get(biddingPositionAtom)).rho);
+  set(pendingContractAtom, null);
+  set(bridgeHandAtom, null);
+});
 
 export interface BridgeState {
   aboveScores: AboveScores;

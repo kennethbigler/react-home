@@ -19,7 +19,17 @@ const TopBar = ({ toggleOpen, textColor }: TopBarProps) => {
   const theme = useAtomValue(themeAtom);
 
   return (
-    <AppBar style={spanTopStyles} className={`header-${theme.mode}-theme`}>
+    <AppBar
+      sx={{
+        "@media (display-mode: standalone)": {
+          bgcolor: "primary.main",
+          color: "primary.contrastText",
+          backgroundImage: "none",
+        },
+      }}
+      style={spanTopStyles}
+      className={`header-${theme.mode}-theme`}
+    >
       <Toolbar disableGutters>
         <div className="flex-container">
           <div style={{ alignItems: "center" }}>
@@ -27,6 +37,7 @@ const TopBar = ({ toggleOpen, textColor }: TopBarProps) => {
               aria-label="Menu"
               onClick={toggleOpen}
               color={textColor}
+              sx={{ "@media (display-mode: standalone)": { color: "inherit" } }}
               title="Icon Menu Button"
               size="large"
             >

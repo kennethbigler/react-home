@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import {
   Button,
+  Box,
+  Typography,
   Dialog,
   DialogActions,
   DialogContent,
@@ -16,16 +18,33 @@ import bridgeAtom, {
   type AboveScores,
   bridgeRead,
   newBridgeGame,
+  bridgeHandAtom,
   pendingContractAtom,
+  nextDealAtom,
   sum,
 } from "@/jotai/bridge-atom";
 import ScoreSummary from "./ScoreSummary";
+
+import { Card } from "@/components/games/game-table/board/card/Card";
+import {
+  honorCount,
+  tenIsCertain,
+  validateHoldings,
+} from "../bid-dialog/advisor/bidding/holdings";
+import {
+  SUIT_NAMES,
+  suitFromBid,
+  suitSymbol,
+} from "../bid-dialog/advisor/bidding/hand-evaluation";
+
+type Honour = "aces" | "four" | "five" | null;
 
 const ScoreDialog = () => {
   const [
     { aboveScores, weBelow, theyBelow, weRubbers, theyRubbers, bids, ...other },
     setBridgeState,
   ] = useAtom(bridgeAtom);
+  const nextDeal = useSetAtom(nextDealAtom);
   const [pendingContract, setPendingContract] = useAtom(pendingContractAtom);
   const {
     gameIdx,
@@ -45,9 +64,41 @@ const ScoreDialog = () => {
   const [isWe, setIsWe] = useState(true);
   const [isDouble, setIsDouble] = useState(false);
   const [isRedouble, setIsRedouble] = useState(false);
-  const [is4Honours, setIs4Honours] = useState(false);
-  const [is5Honours, setIs5Honours] = useState(false);
-  const [is4Aces, setIs4Aces] = useState(false);
+  const [cards, setCards] = useAtom(bridgeHandAtom);
+  const validCards = cards && !validateHoldings(cards).error ? cards : null;
+  const trump = suitFromBid(contractSuit);
+  const holding = trump && validCards ? validCards[trump] : "";
+  const count = honorCount(holding);
+  const hasTen = tenIsCertain(holding);
+  const otherHonours = count - Number(hasTen);
+  const askTen =
+    otherHonours >= 3 &&
+    otherHonours <= 4 &&
+    holding.length - otherHonours < 9 &&
+    (holding.includes("x") || hasTen);
+  const inferred: Honour =
+    contractSuit === "NT" &&
+    validCards &&
+    SUIT_NAMES.every((s) => validCards[s].includes("A"))
+      ? "aces"
+      : count === 5
+        ? "five"
+        : count === 4
+          ? "four"
+          : null;
+  const [manual, setManual] = useState<{
+    honour: Honour;
+    we: boolean;
+    hand: typeof cards;
+  } | null>(null);
+  const override = manual?.hand === cards ? manual : null;
+  const honour = override ? override.honour : inferred;
+  const honoursWe = override?.we ?? (inferred ? true : isWe);
+  const chooseHonour = (value: Honour) =>
+    setManual({ honour: value, we: honoursWe, hand: cards });
+  const is4Aces = honour === "aces";
+  const is4Honours = honour === "four";
+  const is5Honours = honour === "five";
 
   // modal handlers
   const handleOpen = () => {
@@ -57,14 +108,19 @@ const ScoreDialog = () => {
       setContractSuit(pendingContract.suit);
       setContractTricks(pendingContract.tricks);
       setIsWe(pendingContract.isWe);
+      setIsDouble(!!pendingContract.doubling);
+      setIsRedouble(pendingContract.doubling === "redoubled");
+      setManual(null);
       setPendingContract(null);
     }
     setIsOpen(true);
   };
   const handleClose = () => setIsOpen(false);
   // form handlers
-  const handleContractSuitChange = (e: SelectChangeEvent<string>) =>
+  const handleContractSuitChange = (e: SelectChangeEvent<string>) => {
+    setManual(null);
     setContractSuit(e.target.value);
+  };
   const handleContractTricksChange = (e: SelectChangeEvent<number>) =>
     setContractTricks(e.target.value);
   const handleDeclarerTricksChange = (e: SelectChangeEvent<number>) =>
@@ -77,18 +133,10 @@ const ScoreDialog = () => {
     }
     setIsRedouble(checked);
   };
-  const handleDoubleToggle = (_e: eIn, checked: boolean) =>
+  const handleDoubleToggle = (_e: eIn, checked: boolean) => {
     setIsDouble(checked);
-  // honours handlers
-  const handle4AcesToggle = (_e: eIn, checked: boolean) => setIs4Aces(checked);
-  const handle5HonoursToggle = (_e: eIn, checked: boolean) => {
-    if (checked) {
-      setIsDouble(true);
-    }
-    setIs5Honours(checked);
+    if (!checked) setIsRedouble(false);
   };
-  const handle4HonoursToggle = (_e: eIn, checked: boolean) =>
-    setIs4Honours(checked);
 
   // Reset form to defaults
   const resetForm = () => {
@@ -97,24 +145,24 @@ const ScoreDialog = () => {
     setDeclarerTricks(7);
     setIsDouble(false);
     setIsRedouble(false);
-    setIs4Honours(false);
-    setIs5Honours(false);
-    setIs4Aces(false);
+    setManual(null);
   };
 
-  const { winner, madeBid, aboveTheLine, belowTheLine } = useBridgeScorer(
-    declarerTricks,
-    contractTricks,
-    isWe,
-    contractSuit,
-    isDouble,
-    isRedouble,
-    is4Aces,
-    is4Honours,
-    is5Honours,
-    weVulnerable,
-    theyVulnerable,
-  );
+  const { winner, madeBid, aboveTheLine, belowTheLine, otherSideHonours } =
+    useBridgeScorer(
+      declarerTricks,
+      contractTricks,
+      isWe,
+      contractSuit,
+      isDouble,
+      isRedouble,
+      is4Aces,
+      is4Honours,
+      is5Honours,
+      weVulnerable,
+      theyVulnerable,
+      honoursWe,
+    );
 
   const handleSave = () => {
     const [we, they] = aboveScores[gameIdx];
@@ -127,12 +175,12 @@ const ScoreDialog = () => {
       newWe.push(aboveTheLine);
       newWeBelow.push(belowTheLine);
       newThey.push(0);
-      newTheyBelow.push(0);
+      newTheyBelow.push(otherSideHonours);
     } else {
       newThey.push(aboveTheLine);
       newTheyBelow.push(belowTheLine);
       newWe.push(0);
-      newWeBelow.push(0);
+      newWeBelow.push(otherSideHonours);
     }
 
     const newAboveScores: AboveScores = [...aboveScores];
@@ -151,6 +199,7 @@ const ScoreDialog = () => {
       ...other,
     });
 
+    nextDeal();
     resetForm();
     handleClose();
   };
@@ -207,6 +256,9 @@ const ScoreDialog = () => {
       theyRubbers: newTheyRubbers,
       ...newBridgeGame(),
     });
+    setCards(null);
+    setPendingContract(null);
+    resetForm();
     handleClose();
   };
 
@@ -230,16 +282,52 @@ const ScoreDialog = () => {
             is4Honours={is4Honours}
             is5Honours={is5Honours}
             is4Aces={is4Aces}
-            madeBid={madeBid}
+            honoursWe={honoursWe}
+            onHonoursSideChange={(_, we) =>
+              setManual({ honour, we, hand: cards })
+            }
+            tenPrompt={
+              askTen && trump && validCards ? (
+                <Box
+                  sx={{ display: "flex", alignItems: "center", gap: 2, p: 1 }}
+                >
+                  <Card
+                    name="10"
+                    suit={suitSymbol(trump)}
+                    color="primary"
+                    checkboxLabel={"Ten of " + trump}
+                    selected={hasTen}
+                    onToggle={() =>
+                      setCards({
+                        ...validCards,
+                        [trump]: hasTen
+                          ? holding.replace("T", "x")
+                          : holding.replace("x", "T"),
+                      })
+                    }
+                  />
+                  <Typography variant="body2">
+                    Select the ten of {trump} if you hold it. It counts toward
+                    your honours bonus.
+                  </Typography>
+                </Box>
+              ) : null
+            }
             onContractSuitChange={handleContractSuitChange}
             onContractTricksChange={handleContractTricksChange}
             onDeclarerTricksChange={handleDeclarerTricksChange}
             onBidWinnerToggle={handleBidWinnerToggle}
             onRedoubleToggle={handleRedoubleToggle}
             onDoubleToggle={handleDoubleToggle}
-            on4AcesToggle={handle4AcesToggle}
-            on5HonoursToggle={handle5HonoursToggle}
-            on4HonoursToggle={handle4HonoursToggle}
+            on4AcesToggle={(_, checked) =>
+              chooseHonour(checked ? "aces" : null)
+            }
+            on5HonoursToggle={(_, checked) =>
+              chooseHonour(checked ? "five" : null)
+            }
+            on4HonoursToggle={(_, checked) =>
+              chooseHonour(checked ? "four" : null)
+            }
           />
 
           <Divider sx={{ marginTop: 2 }} />
@@ -249,6 +337,11 @@ const ScoreDialog = () => {
             aboveTheLine={aboveTheLine}
             belowTheLine={belowTheLine}
           />
+          {otherSideHonours > 0 && (
+            <Typography>
+              Honours ({honoursWe ? "we" : "they"}): {otherSideHonours}
+            </Typography>
+          )}
           <ScoringTable />
         </DialogContent>
 

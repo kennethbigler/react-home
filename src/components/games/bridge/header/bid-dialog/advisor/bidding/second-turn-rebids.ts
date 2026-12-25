@@ -1591,7 +1591,7 @@ export function getResponderRebid(
       return {
         bid: "Pass",
         category: ACCEPT_PARTNERS_GAME,
-        reasoning: `Partner's ${partnerLatest} is a GAME bid, made knowing what your earlier bidding showed. With nothing beyond the slam zone to explore, pass and let partner play it.`,
+        reasoning: `Partner's ${partnerLatest} is a GAME bid, made knowing what your earlier bidding showed. With no extra values to suggest slam, pass.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: "Accepting the game contract.",
         expectedResponses: [],
@@ -2071,7 +2071,7 @@ export function getResponderRebid(
       SUIT_RANK_RR[pLatestSuit] > SUIT_RANK_RR[pFirstSuit];
     const isOpenerJumpShift = (() => {
       if (!openerNewSuit || !myBid || !partnerLatest) return false;
-      const floor = BID_ORDER.indexOf(myBid);
+      const floor = BID_ORDER.indexOf(context.partnerRebidFloor ?? myBid);
       const cheapest = BID_ORDER.find(
         (b, i) => i > floor && b.endsWith(suitSymbol(pLatestSuit)),
       );
@@ -2084,6 +2084,25 @@ export function getResponderRebid(
       const forcingKind = isOpenerJumpShift
         ? "a jump shift (game-forcing)"
         : "a reverse (forcing for one round)";
+      if (
+        isOpenerJumpShift &&
+        context.gameForcingCall &&
+        pLatestSuit &&
+        myLenIn(pLatestSuit) >= 4 &&
+        myLenIn(pFirstSuit) < 3 &&
+        pLatestLvl === 3
+      ) {
+        const raise = `4${suitSymbol(pLatestSuit)}`;
+        return {
+          bid: raise,
+          category: "Support Opener's Jump Shift",
+          reasoning: `Partner's ${partnerLatest} is game-forcing and shows 4+ ${pLatestSuit}. With ${myLenIn(pLatestSuit)}-card support and only ${myLenIn(pFirstSuit)} ${pFirstSuit}, show the known fit with ${raise}.`,
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: `4+ ${pLatestSuit}, ${isMajor(pLatestSuit) ? "game reached" : "forcing to game"}.`,
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
       // Rebid own 5+ card suit
       if (mySuit && myLenIn(mySuit) >= 5) {
         const mine = cheapestIn(suitSymbol(mySuit));
@@ -2839,7 +2858,7 @@ export function getProtectiveRebid(
     return {
       bid: minRebidBid,
       category: "Protective Suit Rebid (6+ Cards)",
-      reasoning: `Partner passed${overcallContext}, showing fewer than 6 HCP. With a ${myOpenSuitLen}-card ${myOpenSuit} suit and ${tp} TP (${hcp} HCP), rebid ${minRebidBid} to reopen the auction. Partner may have a trap pass with good values and prefer your suit.`,
+      reasoning: `Partner passed${overcallContext} without showing a fit or a suit. With a ${myOpenSuitLen}-card ${myOpenSuit} suit and ${tp} TP (${hcp} HCP), rebid ${minRebidBid} to reopen the auction. Partner may have a trap pass with good values and prefer your suit.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: `A long ${myOpenSuit} suit (6+ cards). You can raise with 3-card support or pass with a weak hand.`,
       expectedResponses: [

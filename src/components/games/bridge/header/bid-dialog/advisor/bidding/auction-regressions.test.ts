@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { caseToInputs } from "../saycbridge/saycbridge-hand";
+import { getBidMeaning } from "./bid-meaning";
 import { getRecommendation } from "./router";
 
 const bid = (hand: string, history: string) => {
@@ -1121,4 +1122,136 @@ describe("bidding | auction regressions", () => {
       expect(bid(hand, history)).toBe(expected);
     });
   });
+});
+
+describe("bidding | weak two feature inquiry", () => {
+  it("passes with a singleton and 13 HCP despite 15 length points in total", () => {
+    const rec = recFor("KQ832.32.AKJ54.7", "2S P");
+    expect(rec.handAnalysis).toMatchObject({ hcp: 13, tp: 15 });
+    expect(rec.bid).toBe("Pass");
+    expect(rec.reasoning).toContain("without a known fit");
+    expect(bid("KQ83.32.AKJ54.76", "2S P")).toBe("Pass");
+    expect(bid("AK83.32.AKJ54.76", "2S P")).toBe("2NT");
+    expect(bid("AK832.32.AKJ54.7", "2S P")).toBe("2NT");
+    expect(bid("AK832.32.AK954.7", "2S P")).toBe("Pass");
+    expect(bid("AK832.32.AKQ54.7", "2S P")).toBe("2NT");
+  });
+  it("counts only side shortness with a fit and only the proposed suit for a new suit", () => {
+    expect(bid("KQ83.3.AK654.762", "2S P")).toBe("2NT");
+    expect(bid("KQ8.32.AK654.762", "2S P")).toBe("3♠");
+    expect(bid("AKQ832.3.K7654.7", "2S P")).toBe("Pass");
+    expect(bid("AKQ832.3.A7654.7", "2S P")).toBe("3♣");
+  });
+  it("checks all outside suits before placing 3NT over a weak two", () => {
+    expect(bid("AKQ.K32.A5432.76", "2S P")).toBe("3NT");
+    expect(bid("AKQ.432.AK543.76", "2S P")).toBe("2NT");
+  });
+  it("distinguishes a responder game jump from an opener showing 19-21", () => {
+    expect(
+      getBidMeaning("4♠", "partner", {
+        auctionOpeningBid: "1♥",
+        bidderPreviousBid: "1♠",
+        bidderPartnerFirstBid: "1♥",
+        bidderPartnerPreviousBid: "2♥",
+        prevHighBid: "2♥",
+      }),
+    ).toMatch(/responder jumps to game/i);
+  });
+  it("answers with an actual outside feature even in a shorter suit", () => {
+    expect(bid("K2.987.76.AQJ543", "2S P 2N P")).toBe("3♣");
+    expect(bid("J9.QT2.KQJ984.J2", "2H P 2N P")).toBe("3NT");
+    expect(bid("AK832.32.AKQ54.7", "2S X")).toBe("2NT");
+    expect(bid("K2.987.76.AQJ543", "2S X 2N P")).toBe("3♣");
+    expect(bid("J9.QT2.KQJ984.J2", "2H 2S 2N P")).toBe("3NT");
+    const ask = {
+      auctionOpeningBid: "2♠",
+      bidderPreviousBid: "2♠",
+      bidderPartnerPreviousBid: "2NT",
+      prevHighBid: "2NT",
+    };
+    expect(getBidMeaning("3♣", "partner", ask)).toMatch(/ace or king in clubs/);
+    expect(getBidMeaning("3♠", "partner", ask)).toMatch(/minimum weak two/);
+    expect(getBidMeaning("3NT", "partner", ask)).toMatch(/without an outside/);
+  });
+  it("treats a balancing double of a completed transfer as takeout", () => {
+    expect(bid("Q853.J9743.75.J6", "1N P 2D P 2H P P X P")).toBe("3♦");
+    expect(bid("932.AJ98.JT82.A6", "1N P 2H P 2S P P X P 3H P")).toBe("Pass");
+  });
+});
+
+describe("bidding | competitive and invitational auctions from the simulator", () => {
+  it("explains the one-suiter when Cappelletti’s relay is blocked", () => {
+    expect(
+      getBidMeaning("3♦", "partner", {
+        auctionOpeningBid: "1NT",
+        bidderPreviousBid: "2♣",
+        bidderPartnerPreviousBid: "none",
+        prevHighBid: "3♣",
+      }),
+    ).toContain("long diamonds");
+  });
+  it.each([
+    ["AT.AJ98763.94.QT", "1N 2C 3C P P", "3♦"],
+    ["653.K2.JT85.K985", "1N 2C 3C", "Pass"],
+    ["AKJ9.A5.Q743.A52", "1C 1D 1S 4D", "Pass"],
+    ["KQ96.T3.K843.AT8", "P P 1C P 1D P 1H P 3D P", "Pass"],
+    ["7.K975.KQT874.J7", "P 2H P P 2S P P X P", "Pass"],
+    ["T85.AKQ52.Q5.A32", "1N P 3H 4C", "4♥"],
+    ["542.Q765.K63.KQ3", "1C 1S 1N 3S 4C P", "Pass"],
+    ["AQT.AT87.KQ3.AKT", "P P 1H X P 1S P 2N P P X", "Pass"],
+  ])("%s after %s chooses %s directly", (hand, history, call) => {
+    const rec = recFor(hand, history);
+    expect(rec.bid).toBe(call);
+    expect(rec.category).not.toContain("No Longer Available");
+  });
+});
+
+describe("bidding | suit-specific honours and competitive follow-ups", () => {
+  it("uses three of the top five clubs for a Stayman double but two of AKQ for a strong-club positive", () => {
+    expect(bid("AK432.82.62.J987", "1N P 2C")).toBe("Pass");
+    expect(bid("AKT32.82.62.J987", "1N P 2C")).toBe("Double");
+    expect(bid("QJT32.82.62.AK87", "2C P")).toBe("2NT");
+    expect(bid("KQT32.82.62.AK87", "2C P")).toBe("3♣");
+    expect(bid("AKQ32.82.6.98754", "2C P")).toBe("3♣");
+  });
+  it.each([
+    ["AJ43.T92.AJ63.A4", "1C 1D 1S P", "2♣"],
+    ["9743.53.K6542.T9", "P 1D P P 1S 2D 2S P P X P 3H 3S P P", "Pass"],
+    ["J32.J95.AK9.K732", "P P 1D 2C P P X P 3C P 3H P", "4♥"],
+    ["K6.AKT93.KT96.T8", "1D P 1H 1S 2H P 3H 3S 4H P P X", "Pass"],
+    ["T95.Q8.AQ864.QT5", "P 1C 1H 1N 2H 3C P", "Pass"],
+    ["QT32.K86..QJT974", "2S P 3C 3H", "4♣"],
+    ["J9.Q943.AJT432.3", "2H P 3D 3S", "4♦"],
+  ])("%s after %s recommends %s without a fallback", (hand, history, call) => {
+    const rec = recFor(hand, history);
+    expect(rec.bid).toBe(call);
+    expect(rec.category).not.toContain("No Longer Available");
+    if (call === "4♣" || call === "4♦")
+      expect(rec.category).toContain("Weak-Two Opener");
+  });
+});
+
+describe("bidding | game decisions after transfers and shifts", () => {
+  it.each([
+    ["9.T942.Q73.AKJ42", "1N P 2H P 2S 4C", "4♠"],
+    ["A64.A65.AKJT9.63", "1N P 2H P 2S 4C 4S P", "Pass"],
+    ["KJT95.A8.K63.J84", "P 1C P 2S P", "3♠"],
+    ["842.KQ.AQ.AKQ972", "P 1C P 2S P 3S P", "4NT"],
+    ["KJT95.A8.K63.J84", "P 1C P 2S P 3S P 4N P", "5♦"],
+    ["842.KQ.AQ.AKQ972", "P 1C P 2S P 3S P 4N P 5D P", "6♠"],
+    ["85.AQT53.74.6543", "P P P 1H P 1S P 3D P", "4♦"],
+    ["AK.K842.KQT86.A9", "P P P 1H P 1S P 3D P 4D P", "5♦"],
+    ["9876.Q3.T4.AKQ53", "1S P 2D P", "2♠"],
+    ["A5.AT975.A65.J96", "1S P 2D P 2S P", "4♠"],
+  ])("%s after %s chooses %s", (hand, history, call) => {
+    const rec = recFor(hand, history);
+    expect(rec.bid).toBe(call);
+    expect(rec.category).not.toContain("No Longer Available");
+  });
+});
+
+it("does not manufacture a heart fit opposite three-card support", () => {
+  expect(bid("KQ82.A32.KJ43.92", "1S P")).toBe("2♣");
+  expect(bid("KQ82.A2.KJ543.92", "1S P")).toBe("2♥");
+  expect(bid("AT9.5.AQ4.KQJT86", "1S P 2H P")).toBe("4♥");
 });

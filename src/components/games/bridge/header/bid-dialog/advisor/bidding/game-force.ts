@@ -135,6 +135,22 @@ export function gameForcingCall(
         return `jump-shift rebid ${call}`;
     }
 
+    // A responder who initially passed can cue the overcall in answer
+    // to opener's reopening double. This is responder's first real bid.
+    if (
+      seat === responder &&
+      nth === 0 &&
+      isSuit(call) &&
+      belowThreeNT(call) &&
+      flat[i - 2]?.call === "Double" &&
+      flat[i - 2].seat === opener &&
+      flat
+        .slice(openIdx + 1, i - 2)
+        .some((e) => !ours(e.seat) && isSuit(e.call) && e.call[1] === call[1])
+    ) {
+      return `cue-bid ${call} after opener's reopening double`;
+    }
+
     if (seat === responder && nth >= 1 && isSuit(call) && belowThreeNT(call)) {
       const ourSuits = new Set(
         flat
@@ -206,6 +222,13 @@ function defendersGameForce(
   );
   if (doubleIdx < 0) return undefined;
   const doubler = flat[doubleIdx].seat;
+  // Stayman and Jacoby transfers do not establish an opponent's natural suit.
+  const artificial =
+    flat[openIdx].call === "1NT" &&
+    flat[openIdx + 1]?.call === "Pass" &&
+    /^2[♣♦♥]$/.test(flat[openIdx + 2]?.call)
+      ? openIdx + 2
+      : -1;
   const cue = flat.find(
     (e, i) =>
       i > doubleIdx &&
@@ -215,7 +238,11 @@ function defendersGameForce(
       flat
         .slice(0, i)
         .some(
-          (o) => !ours(o.seat) && isSuit(o.call) && o.call[1] === e.call[1],
+          (o, j) =>
+            j !== artificial &&
+            !ours(o.seat) &&
+            isSuit(o.call) &&
+            o.call[1] === e.call[1],
         ),
   );
   if (cue) return `cue-bid ${cue.call} after partner's double`;
@@ -228,7 +255,11 @@ function defendersGameForce(
       flat
         .slice(0, i)
         .some(
-          (o) => !ours(o.seat) && isSuit(o.call) && o.call[1] === e.call[1],
+          (o, j) =>
+            j !== artificial &&
+            !ours(o.seat) &&
+            isSuit(o.call) &&
+            o.call[1] === e.call[1],
         ),
   );
   return doublerCue ? `the doubler's cue-bid ${doublerCue.call}` : undefined;

@@ -35,6 +35,33 @@
     max(0px, var(--safe-bottom) - 32px) max(0px, var(--safe-left) - 32px);
 }
 
+/* In an installed app keep the page wide even when WebKit reports large
+   side insets. Fixed controls above still use the full device insets. */
+@media (display-mode: standalone) {
+  #main-content {
+    padding-inline: 0.5rem;
+    padding-top: calc(4.5rem + var(--safe-top));
+    min-height: 100dvh;
+  }
+
+  .MuiDialog-container {
+    padding: var(--safe-top) 0 var(--safe-bottom);
+  }
+
+  .MuiDialog-paper {
+    margin: 0.5rem;
+    max-height: calc(100% - 1rem);
+  }
+
+  .MuiDialog-paperFullWidth {
+    width: calc(100% - 1rem);
+  }
+
+  .MuiDialog-paperWidthFalse {
+    max-width: calc(100% - 1rem);
+  }
+}
+
 .flex-container {
   display: flex;
   justify-content: space-between;

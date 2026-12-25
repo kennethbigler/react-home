@@ -13,6 +13,7 @@ import {
   suitFromBid,
   suitSymbol,
 } from "./hand-evaluation";
+import { rec } from "./refinement-helpers";
 import type { BidRecommendation, Hand } from "./types";
 
 // ─── Opener's Rebids ──────────────────────────────────────────────────────────
@@ -38,6 +39,23 @@ export function getResponderNTRebid(
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { hcp } = hand;
+  if (
+    myNTBid === "1NT" &&
+    /^[34][♣♦]$/.test(partnerNaturalBid) &&
+    partnerFirstBid === "1" + partnerNaturalBid[1] &&
+    [interferenceLho, interferenceRho].some((b) =>
+      b?.startsWith(String(Number(partnerNaturalBid[0]) - 1)),
+    ) &&
+    hcp <= 10
+  ) {
+    return rec(
+      hand,
+      "Pass",
+      "Accept the Competitive Minor Rebid",
+      `Partner competed to ${partnerNaturalBid} over the interference. Your 1NT already showed your values. With no extras, pass.`,
+      "No extra values for game.",
+    );
+  }
   // ── After my 1NT RESPONSE (6-9/10): ─────────────────────────────────────
   if (
     myNTBid === "1NT" &&
@@ -1004,13 +1022,24 @@ export function getRebidAfterNT(
     const respSuit = suitFromBid(partnerResponse)!;
     const respFit = hand[respSuit as keyof Hand] as number;
     const respIsMajor = isMajor(respSuit);
-    if (respIsMajor && respFit >= 3) {
+    if (
+      respIsMajor &&
+      (respFit >= 3 ||
+        (respFit === 2 &&
+          oppFloorBid &&
+          BID_ORDER.indexOf(oppFloorBid) > BID_ORDER.indexOf("3NT") &&
+          BID_ORDER.indexOf(oppFloorBid) <
+            BID_ORDER.indexOf("4" + partnerResponse[1])))
+    ) {
       return {
         bid: `4${suitSymbol(respSuit)}`,
         category: "Raise Partner's Forcing 3-Level Response",
         reasoning: `Partner's ${partnerResponse} over your NT is natural and FORCING — a 6+ card suit with slam interest. With ${respFit}-card support, set the trump suit by raising to game; partner may continue with a slam try.`,
         handAnalysis: analysis,
-        whatYourBidTellsPartner: `3+ card ${respSuit} support — happy to play game or hear a slam try.`,
+        whatYourBidTellsPartner:
+          respFit === 2
+            ? "Two trumps opposite six. No room for 3NT."
+            : `3+ card ${respSuit} support — happy to play game or hear a slam try.`,
         expectedResponses: [
           { partnerBid: "Pass", meaning: "Content with game" },
           { partnerBid: "4NT", meaning: "Blackwood — slam try" },

@@ -458,7 +458,7 @@ export function getTransferFollowUp(
         "With 0-7 pts, pass after the transfer completes. The hand plays better from partner's side.",
       handAnalysis: analysis,
       whatYourBidTellsPartner:
-        "Weak hand — 1NT play in the major was the goal.",
+        "Weak hand, content to play in the transferred major.",
       expectedResponses: [],
       confidence: "high",
     };

@@ -15,6 +15,7 @@ import type { BidRecommendation, Hand } from "./types";
 
 export interface RebidAfterSuitFlags {
   contested?: boolean;
+  openedAuction?: boolean;
   /**
    * The opponents' highest natural bid AFTER partner's response, if any (e.g.
    * the 3♦ in 1♠-2♦-2♥-3♦).  Rebid-level math must clear this — without it the
@@ -67,6 +68,7 @@ export function getRebidAfterSuit(
    *  silently shifting which boolean/string lands in which slot. */
   {
     contested = false,
+    openedAuction = !contested,
     interferenceBid,
     partnerFirstBid,
     alreadyDescribed = false,
@@ -167,7 +169,11 @@ export function getRebidAfterSuit(
     isRealBid(partnerResponse) &&
     !partnerResponse.endsWith("NT") &&
     partnerResponse.slice(1) !== myOpeningBid.slice(1) &&
-    !interferenceBid &&
+    (!interferenceBid ||
+      (openedAuction &&
+        !partnerCuedTheirSuit &&
+        hand[suitFromBid(partnerResponse)!] >= 3 &&
+        Number(interferenceBid[0]) <= 3)) &&
     Number(partnerResponse[0]) <= 3
   ) {
     const pSuit = suitFromBid(partnerResponse)!;
@@ -734,21 +740,12 @@ export function getRebidAfterSuit(
   }
 
   // ── Weak 2 rebid: partner's 2NT is a forcing inquiry (feature ask) ──────────
-  // After a weak 2 OPENING (2♦/2♥/2♠) in an UNCONTESTED auction, partner's 2NT
-  // response is NOT natural — it asks the weak 2 bidder to describe hand quality:
-  //   • Minimum (5-7 HCP): rebid the suit at 3-level
-  //   • Maximum (8-10 HCP) with a side feature (A or K): bid that suit
-  //   • Maximum with 2 of top 3 trump honors: bid 3NT
-  // NOTE: This does NOT apply in contested auctions (contested=true). If an opponent
-  // bid first, our 2-level suit bid was an overcall, and partner's 2NT is natural
-  // (showing values, to play). In that case we should pass.
   if (["2♦", "2♥", "2♠"].includes(myOpeningBid) && partnerResponse === "2NT") {
-    if (contested) {
-      // Partner's 2NT is natural (values, no fit) after the interference — pass.
+    if (!openedAuction) {
       return {
         bid: "Pass",
         category: "Pass — Partner's 2NT Is Natural (Contested Auction)",
-        reasoning: `You opened a weak ${myOpeningBid} and an opponent overcalled, so partner's 2NT is NATURAL (showing values, to play) — the 2NT feature-inquiry is OFF once an opponent has bid. With a minimum weak 2 (${hand.hcp} HCP), pass and let partner play 2NT.`,
+        reasoning: `You overcalled ${myOpeningBid}. Partner’s 2NT is natural after an overcall. Pass with no extras.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: "Weak overcall — accepting partner's 2NT.",
         expectedResponses: [],
@@ -764,58 +761,48 @@ export function getRebidAfterSuit(
     // Weak twos run 5-11: a "maximum" is the top third, about 9+.
     const isMaximum = hand.hcp >= 9;
 
-    if (!isMaximum) {
-      // Minimum — rebid suit to show no extra values
-      return {
-        bid: `3${weakSuitSym}`,
-        category: "Minimum Weak 2 Response to 2NT Inquiry",
-        reasoning: `Partner's 2NT is a forcing inquiry asking about your hand strength. With ${hand.hcp} HCP (minimum weak 2), rebid 3${weakSuitSym} to show a minimum hand (5-7 HCP) with no side feature.`,
-        handAnalysis: analysis,
-        whatYourBidTellsPartner:
-          "Minimum weak 2 — 5-7 HCP, no outside feature.",
-        expectedResponses: [
-          {
-            partnerBid: "Pass",
-            meaning: "Partner accepts the 3-level partial",
-          },
-          {
-            partnerBid: "4" + weakSuitSym,
-            meaning: "Partner has enough for game",
-          },
-          { partnerBid: "3NT", meaning: "Partner bids game in NT" },
-        ],
-        confidence: "high",
-      };
-    }
-
-    // Maximum — look for a side feature (A or K in a side suit)
-    // We don't track individual honor cards, so check if HCP suggest a feature outside the long suit.
-    // Heuristic: if hcp >= 8 and a side suit has enough HCP density, show a feature.
-    // Since we can't pinpoint exact side honors, recommend showing the longest side suit
-    // and explain the feature concept to the beginner.
-    const sideFeatureSuit = SUIT_NAMES.filter((s) => s !== weakSuit).sort(
-      (a, b) => hand[b] - hand[a],
-    )[0];
-
+    const cards = hand.holdings;
+    const feature =
+      isMaximum && cards
+        ? SUIT_NAMES.find((s) => s !== weakSuit && /[AK]/.test(cards[s]))
+        : undefined;
+    const bid = feature
+      ? suitBidLevel(feature, 3)
+      : isMaximum
+        ? "3NT"
+        : `3${weakSuitSym}`;
+    const reason = feature
+      ? `With a maximum and the ${cards?.[feature].includes("A") ? "ace" : "king"} of ${feature}, show that outside feature.`
+      : !isMaximum
+        ? "With a minimum, rebid your weak two suit."
+        : cards
+          ? "With a maximum and no outside ace or king, bid 3NT."
+          : "Show an outside ace or king if you have one. Otherwise bid 3NT.";
     return {
-      bid: `3${suitSymbol(sideFeatureSuit)}`,
-      category: "Maximum Weak 2 Response — Show Feature",
-      reasoning: `Partner's 2NT is a forcing inquiry asking about your hand strength. With ${hand.hcp} HCP (maximum weak 2, 8-10 HCP), show a side feature by bidding your best side suit — but ONLY if you hold an Ace or King in that suit. A feature is an A or K that can win tricks outside your long ${weakSuit} suit. If you have no outside A or K, rebid 3${weakSuitSym} instead to show minimum.`,
+      bid,
+      category: feature
+        ? "Maximum Weak 2 Response — Show Feature"
+        : !isMaximum
+          ? "Minimum Weak 2 Response to 2NT Inquiry"
+          : "Maximum Weak 2 Response to 2NT Inquiry",
+      reasoning: `Partner's 2NT is a forcing inquiry. You hold ${hand.hcp} HCP. ${reason}`,
       handAnalysis: analysis,
-      whatYourBidTellsPartner: `Maximum weak 2 (8-10 HCP) with a feature in the bid suit (A or K). If no outside A/K, rebid 3${weakSuitSym} instead.`,
+      whatYourBidTellsPartner: feature
+        ? `Maximum with an ace or king in ${feature}.`
+        : bid === "3NT"
+          ? "Maximum without an outside ace or king."
+          : "Minimum weak two.",
       expectedResponses: [
         {
-          partnerBid: "4" + weakSuitSym,
-          meaning: "Partner bids game in your suit",
+          partnerBid: bid === "3NT" ? "Pass" : "3NT",
+          meaning: "Game in notrump",
         },
-        { partnerBid: "3NT", meaning: "Partner bids game in NT" },
         {
-          partnerBid: "Pass",
-          meaning: "Partner is satisfied with the partial",
+          partnerBid: weakSuit === "diamonds" ? "5♦" : "4" + weakSuitSym,
+          meaning: "Game in your suit",
         },
       ],
-      confidence: "medium",
-      note: `Only bid a feature suit if you have an Ace or King there. Without an outside A/K, rebid 3${weakSuitSym} to show minimum.`,
+      confidence: cards || !isMaximum ? "high" : "medium",
     };
   }
 
@@ -1248,7 +1235,7 @@ export function getRebidAfterSuit(
           ? "Bid Game After the Forced Preference (19+ support pts)"
           : partnerGaveMerePreference
             ? "Bid Game After the Interference-Lifted Preference (19+ support pts)"
-            : "Bid Game After Raise (19-21 support pts)",
+            : "Bid Game After Raise (19+ support pts)",
         reasoning: raiseWasPreference
           ? `Partner's ${partnerResponse} was the forced PREFERENCE back to your ${myOpenSuit} after your reverse — about 6-9 points with 3+ card support. With ${supportTP} support points (${hand.hcp} HCP plus ruffing values) even that minimum brings the combined total to game: bid ${gameLevelBid}.`
           : partnerGaveMerePreference
@@ -1269,7 +1256,7 @@ export function getRebidAfterSuit(
       return {
         bid: gameLevelBid,
         category: `Accept Limit Raise (${supportTP} support pts)`,
-        reasoning: `Partner made a limit raise to ${partnerResponse} showing 10-12 HCP and 3-4 card ${myOpenSuit} support. With ${supportTP} support points (${hand.hcp} HCP plus short-suit ruffing values), combined strength is enough for game. Accept the invitation and bid ${gameLevelBid}.`,
+        reasoning: `Partner made a limit raise to ${partnerResponse} showing 10-12 support points and 3-4 card ${myOpenSuit} support. With ${supportTP} support points (${hand.hcp} HCP plus short-suit ruffing values), combined strength is enough for game. Accept the invitation and bid ${gameLevelBid}.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `Accepting the limit raise — bidding game in ${myOpenSuit}.`,
         expectedResponses: [
@@ -1361,7 +1348,7 @@ export function getRebidAfterSuit(
         ? "Decline Limit Raise (Minimum Opener)"
         : `Pass After Simple Raise (${supportTP} support pts)`,
       reasoning: isLimitRaise
-        ? `Partner made a limit raise (${partnerResponse}) showing 10-12 HCP. With ${supportTP} support points (${hand.hcp} HCP plus short-suit ruffing values), combined is not quite enough to guarantee game. Pass and play the ${partnerResponse} partial.`
+        ? `Partner made a limit raise (${partnerResponse}) showing 10-12 support points. With ${supportTP} support points (${hand.hcp} HCP plus short-suit ruffing values), combined is not quite enough to guarantee game. Pass and play the ${partnerResponse} partial.`
         : `Partner made a simple raise. With ${supportTP} support points, game requires roughly 25 combined points — partner's 6-9 pts fall short. Pass.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: `Minimum hand — accepting the partial contract in ${myOpenSuit}.`,
@@ -2801,6 +2788,27 @@ export function getRebidAfterSuit(
           };
         }
         if (hand.hasStopperInOpponentSuit === false) {
+          // Partner's free one-level response is forcing. If RHO passed,
+          // repeat the better minor rather than promising a stopper or reversing.
+          if (
+            /^1[♣♦]$/.test(myOpeningBid) &&
+            /^1[♥♠]$/.test(partnerResponse) &&
+            BID_ORDER.indexOf(suitInterferenceNT) <
+              BID_ORDER.indexOf(partnerResponse) &&
+            myOpeningBid === myLatestBid &&
+            hand[myOpenSuit] >= 4
+          ) {
+            return {
+              bid: "2" + myOpeningBid[1],
+              category: "Rebid the Minor Without a Stopper",
+              reasoning: `Partner's ${partnerResponse} forces a reply. Without a stopper in ${suitInterferenceNT} or enough support to raise, repeat your ${hand[myOpenSuit]}-card minor at the lowest level.`,
+              handAnalysis: analysis,
+              whatYourBidTellsPartner:
+                "Minimum opening without a suitable notrump rebid.",
+              expectedResponses: [],
+              confidence: "medium",
+            };
+          }
           return {
             bid: "Pass",
             category: "Pass — No Stopper for NT Over Their Suit",

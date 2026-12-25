@@ -163,7 +163,7 @@ export function getRebidAfterNegativeDouble(
       return {
         bid: pullBid,
         category: "Pull the Penalty Double (Extreme Shape)",
-        reasoning: `Partner's double of ${overcall} is penalty-oriented (negative doubles apply only through 2♠). Normally you leave it in, but with ${tp} TP, ${myLenInTheirSuit === 0 ? "a void" : "a singleton"} in their ${doubledSuitName}, and ${hand[pullMajor as keyof Hand]} ${pullMajor}, your hand is far more offensive than defensive — pull to ${pullBid}.`,
+        reasoning: `Partner's double of ${overcall} is penalty-oriented (negative doubles apply only through 2♠). Normally you leave it in, but with ${tp} TP, ${myLenInTheirSuit === 0 ? "a void" : "a singleton"} in their ${doubledSuitName}, and ${hand[pullMajor]} ${pullMajor}, your hand is far more offensive than defensive — pull to ${pullBid}.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `A very shapely, strong opener (${tp} TP) with little defense against ${doubledSuitName} — offense over defense.`,
         expectedResponses: [],

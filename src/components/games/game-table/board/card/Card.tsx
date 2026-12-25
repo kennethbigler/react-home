@@ -1,73 +1,93 @@
-import { memo, useState, type CSSProperties } from "react";
+import { useState } from "react";
+import { Box, useTheme } from "@mui/material";
 import { red } from "@mui/material/colors";
-import styles from "./Card.styles";
-import { Typography, useTheme } from "@mui/material";
 
 interface CardProps {
-  cardHandler?: (playerNo: number, handNo: number, cardNo: number) => void;
-  cardNo: number;
-  dropped: boolean;
-  handNo: number;
   name: string;
-  playerNo: number;
   suit: string;
+  selected?: boolean;
+  onToggle?: () => void;
+  checkboxLabel?: string;
+  color?: "error" | "primary";
 }
 
-const Card = memo(
-  ({
-    dropped,
-    suit,
-    name,
-    cardHandler,
-    playerNo,
-    handNo,
-    cardNo,
-  }: CardProps) => {
-    const theme = useTheme();
-    // Poker controls discards. Blackjack marks cards locally for this hand.
-    const [marked, setMarked] = useState(false);
-    const selected = dropped || (!cardHandler && marked);
-    // Poker's 3px border sits 2px outside the card. Blackjack stays flush.
-    const borderOffset = dropped ? 5 : 0;
-    const handleClick = () => {
-      if (cardHandler) cardHandler(playerNo, handNo, cardNo);
-      else setMarked((previous) => !previous);
-    };
-    // checking color based off suits: ♣♦♥♠
-    const cardColor: CSSProperties = {
-      color: suit === "♣" || suit === "♠" ? "black" : red[500],
-      backgroundColor: selected ? red[100] : "white",
-    };
+const corner = {
+  position: "absolute",
+  fontSize: 14,
+  fontWeight: 700,
+  lineHeight: 1,
+} as const;
 
-    return (
-      <button
-        aria-label={`Select ${name}${suit}`}
-        aria-pressed={selected}
-        style={{ ...styles.cardFace, ...cardColor }}
-        onClick={handleClick}
+export function Card({
+  name,
+  suit,
+  selected,
+  onToggle,
+  checkboxLabel,
+  color = "error",
+}: CardProps) {
+  const theme = useTheme();
+  // Blackjack marks cards locally. Poker and Bridge control selection.
+  const [marked, setMarked] = useState(false);
+  const active = selected ?? marked;
+
+  return (
+    <Box
+      component="button"
+      type="button"
+      {...(checkboxLabel
+        ? {
+            role: "checkbox",
+            "aria-label": checkboxLabel,
+            "aria-checked": active,
+          }
+        : { "aria-label": `Select ${name}${suit}`, "aria-pressed": active })}
+      onClick={onToggle ?? (() => setMarked((previous) => !previous))}
+      sx={{
+        position: "relative",
+        display: "inline-grid",
+        placeItems: "center",
+        verticalAlign: "middle",
+        border: 0,
+        borderRadius: "5px",
+        p: 0,
+        cursor: "pointer",
+        width: "min(50px, calc(100% - 12px))",
+        aspectRatio: "50 / 78",
+        bgcolor: "common.white",
+        color: suit === "♥" || suit === "♦" ? red[900] : "common.black",
+        boxShadow: 1,
+        fontSize: 32,
+        lineHeight: 1,
+        "&:focus-visible": {
+          outline: "2px dashed",
+          outlineColor: "common.black",
+          outlineOffset: "-3px",
+        },
+      }}
+    >
+      {active ? (
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            pointerEvents: "none",
+            inset: -5,
+            border: `3px solid ${theme.palette[color].main}`,
+            borderRadius: 10,
+          }}
+        />
+      ) : null}
+      <Box component="span" sx={{ ...corner, top: 4, left: 4 }}>
+        {name + suit}
+      </Box>
+      <span>{suit}</span>
+      <Box
+        component="span"
+        sx={{ ...corner, bottom: 4, right: 4, transform: "rotate(180deg)" }}
       >
-        {/* Keep the button's native focus outline independent of selection. */}
-        {selected ? (
-          <span
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              pointerEvents: "none",
-              inset: -borderOffset,
-              border: `3px solid ${theme.palette.error.main}`,
-              borderRadius: styles.cardFace.borderRadius + borderOffset,
-            }}
-          />
-        ) : null}
-        <div style={styles.cardTitle}>{name + suit}</div>
-        <Typography variant="h4" style={{ ...styles.suit, ...cardColor }}>
-          {suit}
-        </Typography>
-      </button>
-    );
-  },
-);
-
-Card.displayName = "Card";
-
-export default Card;
+        {name}
+      </Box>
+    </Box>
+  );
+}
