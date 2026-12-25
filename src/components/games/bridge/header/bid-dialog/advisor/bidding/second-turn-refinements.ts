@@ -553,6 +553,21 @@ export function refineAdvancerRebid(
   const pFirst = context.partnerFirstBid ?? "";
   const myPrev = context.myPreviousBid ?? "";
   const { hcp } = hand;
+  if (
+    myPrev === "2NT" &&
+    context.lastCall === "Double" &&
+    isRealBid(pBid) &&
+    BID_ORDER.indexOf(pBid) < BID_ORDER.indexOf(myPrev) &&
+    highestBid([myPrev, context.lhoBid, context.rhoBid]) === myPrev
+  ) {
+    return rec(
+      hand,
+      "Pass",
+      "Stand the Double of 2NT",
+      "Partner has passed your 2NT. The double does not promise a better fit in partner’s earlier suit. Pass and let partner decide whether to run.",
+      "Willing to play 2NT doubled.",
+    );
+  }
   if (base.bid !== "Pass" || !isRealBid(pBid)) return base;
   // every new call must clear RHO's bid too, not just partner's
   const floorA = highestBid([pBid, context.lhoBid, context.rhoBid]) ?? pBid;
@@ -584,6 +599,8 @@ export function refineAdvancerRebid(
   // that shows a strong hand (17+). Never pass with values.
   const pSuit = suitFromBid(pBid);
   const doubledFirst =
+    // Partner's last natural bid can predate both the double and my answer.
+    BID_ORDER.indexOf(pBid) > BID_ORDER.indexOf(myPrev) &&
     !!context.partnerHasDoubled &&
     (pFirst === "" || pFirst === pBid) &&
     // (not partner's reopening double of their own opening)

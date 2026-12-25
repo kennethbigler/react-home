@@ -672,8 +672,6 @@ describe("games | bridge | AuctionContext", () => {
     );
   });
 
-  // ── BidInfoIcon open state (lines 147/150) ────────────────────────────────────
-
   it("clicking the ⓘ info icon toggles it to open state (aria-label changes)", () => {
     const stateWithBid: AuctionState = {
       ...defaultState,
@@ -686,8 +684,6 @@ describe("games | bridge | AuctionContext", () => {
     // After click, aria-label changes to "Hide info about 1NT"
     expect(screen.getByLabelText("Hide info about 1NT")).toBeInTheDocument();
   });
-
-  // ── BidChip open state (lines 241/246) ───────────────────────────────────────
 
   it("clicking a completed round chip changes its aria-label to 'tap to hide'", () => {
     const stateWithRounds: AuctionState = {
@@ -755,22 +751,36 @@ describe("games | bridge | AuctionContext", () => {
     expect(alert.textContent).not.toContain("Final contract:");
   });
 
-  // ── prevHighBid backwards search through completed rounds (lines 292-297) ────
+  it.each([false, true])(
+    "recognizes a cue-bid reply in the same round (confirmed: %s)",
+    async (confirmed) => {
+      const opening = { 1: "1♣", 2: "1♥", 3: "Double", 4: "2♥" };
+      const reply = { 1: "3♥", 2: "Pass", 3: "3♠" };
+      renderAuctionContext({
+        myPosition: 4,
+        completedRounds: confirmed
+          ? [opening, { ...reply, 4: "Pass" }]
+          : [opening],
+        currentRound: confirmed ? {} : reply,
+      });
+      const label = confirmed ? /RHO .*3♠.*show meaning/ : "Show info about 3♠";
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(
+        /answering their partner's cue-bid/i,
+      );
+    },
+  );
 
-  it("prevHighBid in second round fetches prior-round bid for tooltip context", () => {
-    // Round 1: 1♠ by pos 1. Round 2: all Pass.
-    // In round 2, pos 1 chip prevHighBid should look back to round 1.
-    const stateMultiRound: AuctionState = {
-      ...defaultState,
-      myPosition: 3,
-      completedRounds: [
-        { 1: "1♠", 2: "Pass", 3: "Pass", 4: "Pass" },
-        { 1: "Pass", 2: "Pass", 3: "Pass", 4: "Pass" },
-      ],
-    };
-    renderAuctionContext(stateMultiRound);
-    // Both rounds should be rendered (exercise the prevHighBid backward search)
-    expect(screen.getByText("Round 1:")).toBeInTheDocument();
-    expect(screen.getByText("Round 2:")).toBeInTheDocument();
+  it("retains the contract floor after a double across rounds", () => {
+    renderAuctionContext({
+      myPosition: 1,
+      completedRounds: [{ 1: "1♣", 2: "1♥", 3: "2♠", 4: "Double" }],
+      currentRound: {},
+    });
+    fireEvent.mouseDown(screen.getByLabelText("My bid"));
+    const options = within(screen.getByRole("listbox"));
+    expect(options.queryByText("2♠")).not.toBeInTheDocument();
+    expect(options.getByText("2NT")).toBeInTheDocument();
+    expect(options.getByText("Redouble")).toBeInTheDocument();
   });
 });

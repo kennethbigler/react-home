@@ -1,3 +1,4 @@
+import { suitQuality } from "./holdings";
 import { BID_ORDER, isRealBid } from "./bid-order";
 import {
   isMajor,
@@ -238,7 +239,7 @@ export function getResponseToSimpleOC(
       // a 6+ card suit or real shortness (singleton/void).  A flat 5-4-2-2 with
       // a 5-card minor is better shown as a 1NT advance, so it must NOT qualify.
       const distributionalEnough =
-        (hand[myCandidate as keyof Hand] as number) >= 6 ||
+        hand[myCandidate] >= 6 ||
         hasVoid(hand) ||
         [hand.spades, hand.hearts, hand.diamonds, hand.clubs].some(
           (c) => c === 1,
@@ -250,10 +251,10 @@ export function getResponseToSimpleOC(
       if (newSuitBid && enoughForLevel) {
         return {
           bid: newSuitBid,
-          category: `New Suit Advance (${newSuitBid}, ${hand[myCandidate as keyof Hand]}-card suit)`,
-          reasoning: `You have no fit for partner's ${partnerBid} (only ${mySupport} ${partnerSuit}) but hold a ${hand[myCandidate as keyof Hand]}-card ${myCandidate} suit. A new suit advancing partner's overcall is natural and non-forcing — bid ${newSuitBid} to show it. ${newSuitLevel === 1 ? "At the 1-level this is cheap and constructive (about 6+ pts)." : `At the ${newSuitLevel}-level it shows about 10+ pts and a good, shapely suit.`}`,
+          category: `New Suit Advance (${newSuitBid}, ${hand[myCandidate]}-card suit)`,
+          reasoning: `You have no fit for partner's ${partnerBid} (only ${mySupport} ${partnerSuit}) but hold a ${hand[myCandidate]}-card ${myCandidate} suit. A new suit advancing partner's overcall is natural and non-forcing — bid ${newSuitBid} to show it. ${newSuitLevel === 1 ? "At the 1-level this is cheap and constructive (about 6+ pts)." : `At the ${newSuitLevel}-level it shows about 10+ pts and a good, shapely suit.`}`,
           handAnalysis: analysis,
-          whatYourBidTellsPartner: `${hand[myCandidate as keyof Hand]}-card ${myCandidate}, ${newSuitLevel === 1 ? "6+" : "10+"} pts, no fit for your ${partnerSuit}. Natural and non-forcing.`,
+          whatYourBidTellsPartner: `${hand[myCandidate]}-card ${myCandidate}, ${newSuitLevel === 1 ? "6+" : "10+"} pts, no fit for your ${partnerSuit}. Natural and non-forcing.`,
           expectedResponses: [],
           confidence: newSuitLevel >= 3 ? "medium" : "high",
         };
@@ -945,7 +946,9 @@ export function getResponseToDouble(
     // the 2-level 5+ trumps sitting over declarer plus 8+ HCP usually beats
     // it — length matters more than honors there, so no quality test.
     const stackQualifiesPP =
-      (doubledLevelPP === 1 && hand.goodSuitQuality === true) ||
+      (doubledLevelPP === 1 &&
+        oppSuitNamePP &&
+        suitQuality(hand, oppSuitNamePP) === true) ||
       doubledLevelPP === 2;
     if (myOppLenPP >= 5 && oppSuitIsMyLongest && stackQualifiesPP && hcp >= 8) {
       return {

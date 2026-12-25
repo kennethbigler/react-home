@@ -310,3 +310,28 @@ describe("bidding | tooltips from the third fresh audit", () => {
     expect(meaningOf("P 1♥ P 2♣ P 3♥ P 3NT P 4♥")).not.toMatch(/transferred/);
   });
 });
+
+describe("bidding | game forces and contested transfers", () => {
+  it.each([
+    ["1NT P 2♥ P 2♠ 4♣ 4♠", /5\+ spades/i],
+    ["1♥ P 1♠ P 3♦ P 4♦", /forcing to game/i],
+    ["1♣ P 2♠ P 3♠", /jump shift/i],
+  ] as const)("explains %s from both sides", (auction, expected) => {
+    expect(meaningOf(auction)).toMatch(expected);
+    expect(meaningOf(auction, "rho")).toMatch(expected);
+  });
+});
+
+it("explains the five hearts opener relies on after 1♠", () => {
+  expect(meaningOf("1♠ P 2♥")).toMatch(/5\+ cards/);
+  expect(meaningOf("1♠ P 2♥", "rho")).toMatch(/5\+ cards/);
+});
+
+it("distinguishes a forced competitive raise from an invitational jump", () => {
+  for (const role of ["partner", "rho"] as const) {
+    expect(meaningOf("1♥ 1♠ 2♣ 2♠ 3♣", role)).toMatch(/extra strength/i);
+    expect(meaningOf("1♥ 1♠ 2♣ 2♠ 4♣", role)).toMatch(
+      /16-18 support points, invitational/i,
+    );
+  }
+});

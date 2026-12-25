@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { BrowserRouter } from "react-router";
 import { CssBaseline } from "@mui/material";
 import {
@@ -47,6 +47,14 @@ const App = () => {
       }),
     [theme.mode, theme.primary, theme.secondary],
   );
+
+  const { main } = setTheme.palette.primary;
+  useEffect(() => {
+    // Match the system-painted area above the installed app to its toolbar.
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", main);
+  }, [main]);
 
   return (
     <StyledEngineProvider injectFirst>

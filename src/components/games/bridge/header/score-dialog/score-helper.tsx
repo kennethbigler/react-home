@@ -26,6 +26,7 @@ const useBridgeScorer = (
   is5Honours: boolean,
   weVulnerable: boolean,
   theyVulnerable: boolean,
+  honoursWe = isWe,
 ) => {
   // --------------------     Winning Team     -------------------- //
   const madeBid = declarerTricks >= contractTricks + 6;
@@ -49,6 +50,7 @@ const useBridgeScorer = (
     } else if (contractSuit === "NT") {
       aboveTheLine = 40 + (contractTricks - 1) * 30;
     }
+    aboveTheLine *= isRedouble ? 4 : isDouble ? 2 : 1;
   }
 
   // --------------------     Below the Line     -------------------- //
@@ -75,16 +77,6 @@ const useBridgeScorer = (
       }
     }
 
-    // check for honours
-    if (contractSuit === "NT" && is4Aces) {
-      belowTheLine += 150;
-    } else if (contractSuit !== "NT") {
-      if (is5Honours) {
-        belowTheLine += 150;
-      } else if (is4Honours) {
-        belowTheLine += 100;
-      }
-    }
     if (isRedouble) {
       belowTheLine += 100;
     } else if (isDouble) {
@@ -98,12 +90,28 @@ const useBridgeScorer = (
     belowTheLine += undertrickTable[undertricks][lookupIdx] * multiplier;
   }
 
+  // Honours belong to the side holding them, independently of who made
+  // the contract. Either side can score on the same deal as the other.
+  const honours =
+    contractSuit === "NT"
+      ? is4Aces
+        ? 150
+        : 0
+      : is5Honours
+        ? 150
+        : is4Honours
+          ? 100
+          : 0;
+  const winnerHasHonours = honoursWe === (winner === "we");
+  if (winnerHasHonours) belowTheLine += honours;
+
   // --------------------     Returns     -------------------- //
   return {
     winner,
     madeBid,
     aboveTheLine,
     belowTheLine,
+    otherSideHonours: winnerHasHonours ? 0 : honours,
   };
 };
 

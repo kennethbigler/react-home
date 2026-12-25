@@ -1,63 +1,51 @@
 import { render, screen, fireEvent } from "@testing-library/react";
-import { vi } from "vitest";
-import Card from "./Card";
+import { createTheme, ThemeProvider } from "@mui/material";
+import { Card } from "./Card";
 
-describe("games | game-table | Card", () => {
-  it("leaves a 2px transparent gap around a poker discard", () => {
-    render(
-      <Card cardNo={1} dropped handNo={2} name="K" playerNo={3} suit="O" />,
-    );
+describe("games | Card", () => {
+  it.each(["primary", "error"] as const)(
+    "uses only a spaced %s border for selection",
+    (color) => {
+      const theme = createTheme({
+        palette: { primary: { main: "#4527a0" }, error: { main: "#b71c1c" } },
+      });
+      const label = color === "primary" ? "Ace of diamonds" : undefined;
+      render(
+        <ThemeProvider theme={theme}>
+          <Card
+            selected
+            name="A"
+            suit="♦"
+            color={color}
+            checkboxLabel={label}
+          />
+        </ThemeProvider>,
+      );
+      const card = label
+        ? screen.getByRole("checkbox", { name: label, checked: true })
+        : screen.getByRole("button", { pressed: true });
+      expect(card).toHaveStyle({ backgroundColor: "rgb(255, 255, 255)" });
+      expect(card).not.toHaveTextContent("✓");
+      expect(screen.getByText("A")).toHaveStyle({
+        transform: "rotate(180deg)",
+      });
+      expect(card.querySelector('[aria-hidden="true"]')).toHaveStyle({
+        inset: "-5px",
+        border: `3px solid ${theme.palette[color].main}`,
+      });
+    },
+  );
 
-    expect(screen.getByText("KO")).toBeInTheDocument();
-    expect(screen.getByText("O")).toBeInTheDocument();
-    const card = screen.getByRole("button", { pressed: true });
-    expect(card.querySelector('[aria-hidden="true"]')).toHaveStyle({
-      inset: "-5px",
-      borderWidth: "3px",
-      borderStyle: "solid",
-    });
-    expect(card).toHaveStyle({
-      backgroundColor: "rgb(255, 205, 210)",
-    });
-  });
-
-  it("calls cardHandler with correct args when clicked (line 28 true branch)", () => {
-    const handler = vi.fn();
-    render(
-      <Card
-        cardNo={2}
-        dropped={false}
-        handNo={1}
-        name="A"
-        playerNo={0}
-        suit="♠"
-        cardHandler={handler}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button"));
-    expect(handler).toHaveBeenCalledWith(0, 1, 2);
-  });
-
-  it("toggles a visible border and pressed state on blackjack cards", () => {
-    render(
-      <Card
-        cardNo={0}
-        dropped={false}
-        handNo={0}
-        name="2"
-        playerNo={1}
-        suit="♣"
-      />,
-    );
+  it("toggles blackjack cards locally", () => {
+    render(<Card name="2" suit="♣" />);
     const card = screen.getByRole("button", { pressed: false });
     fireEvent.click(card);
     expect(card).toHaveAttribute("aria-pressed", "true");
     expect(card.querySelector('[aria-hidden="true"]')).toHaveStyle({
-      inset: "0",
-      borderWidth: "3px",
-      borderStyle: "solid",
+      inset: "-5px",
     });
     fireEvent.click(card);
     expect(card).toHaveAttribute("aria-pressed", "false");
+    expect(card.querySelector('[aria-hidden="true"]')).toBeNull();
   });
 });

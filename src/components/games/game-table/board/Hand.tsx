@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { purple } from "@mui/material/colors";
-import Card from "./card/Card";
+import { Card } from "./card/Card";
 import type { DBHand } from "@/jotai/player-atom";
 import { Typography } from "@mui/material";
 
@@ -58,16 +58,24 @@ const Hand = ({
       {hand.cards.map((card, i) => {
         const dropped: boolean = cardsToDiscardSet.has(i);
         return card ? (
-          <Card
+          <span
             key={card.name + card.suit}
-            cardHandler={cardHandler}
-            cardNo={i}
-            dropped={dropped}
-            handNo={handNo}
-            name={card.name}
-            playerNo={playerNo}
-            suit={card.suit}
-          />
+            style={{
+              display: "inline-block",
+              width: 62,
+              textAlign: "center",
+              paddingBlock: 5,
+            }}
+          >
+            <Card
+              onToggle={
+                cardHandler ? () => cardHandler(playerNo, handNo, i) : undefined
+              }
+              selected={cardHandler || dropped ? dropped : undefined}
+              name={card.name}
+              suit={card.suit}
+            />
+          </span>
         ) : null;
       })}
     </>

@@ -1,8 +1,10 @@
+import { hasStopper, topThree } from "./holdings";
 import { BID_ORDER, isRealBid } from "./bid-order";
 import {
   isMajor,
   analyzeHand,
   calcTPWithFit,
+  weakTwoInquiryPoints,
   hasShortness,
   hasVoid,
   isBalanced,
@@ -437,8 +439,7 @@ export function getResponseToOneNT(
       reasoning:
         "With a weak hand (0-7 pts) and 5+ hearts, transfer to hearts and PASS. The 1NT opener will have a better chance as declarer.",
       handAnalysis: analysis,
-      whatYourBidTellsPartner:
-        "5+ hearts. After completing transfer, you will pass.",
+      whatYourBidTellsPartner: "5+ hearts. The transfer leaves strength open.",
       expectedResponses: [
         { partnerBid: "2♥", meaning: "Transfer complete", yourRebid: "Pass" },
         { partnerBid: "3♥", meaning: "Super-accept (17 + 4 ♥)" },
@@ -453,7 +454,7 @@ export function getResponseToOneNT(
       reasoning:
         "With a weak hand (0-7 pts) and 5+ spades, transfer to spades and PASS.",
       handAnalysis: analysis,
-      whatYourBidTellsPartner: "5+ spades. After transfer, you will pass.",
+      whatYourBidTellsPartner: "5+ spades. The transfer leaves strength open.",
       expectedResponses: [
         { partnerBid: "2♠", meaning: "Transfer complete", yourRebid: "Pass" },
       ],
@@ -627,7 +628,7 @@ export function getResponseToOneNT(
     bid: "Pass",
     category: "Pass (Too Weak for Game Interest)",
     reasoning:
-      "With 0-7 HCP and no 5-card major or 6-card minor to transfer, pass. There is no game available.",
+      "With 0-7 HCP and no 5-card major or 6-card minor to transfer, pass. There is no reason to invite game.",
     handAnalysis: analysis,
     whatYourBidTellsPartner: "0-7 pts — no interest in game.",
     expectedResponses: [],
@@ -1138,7 +1139,7 @@ export function getResponseToSuit(
     isPartnerMajor &&
     mySupport < 3 &&
     hand.hcp >= 10 &&
-    tp <= 12 &&
+    (tp <= 12 || (partnerBid === "1♠" && hand.hearts === 4 && hand.hcp < 15)) &&
     !(partnerBid === "1♥" && hand.spades >= 4)
   ) {
     const candidates = (["clubs", "diamonds", "hearts"] as const)
@@ -1157,10 +1158,13 @@ export function getResponseToSuit(
       const bid = `2${suitSymbol(suit)}`;
       return {
         bid,
-        category: `2-Over-1 New Suit (10-12, No Fit)`,
-        reasoning: `With ${hand.hcp} HCP and no ${partnerSuit} fit you are too strong for 1NT, which in SAYC shows only 6-9 and is NOT forcing. Bid your ${hand[suit]}-card ${suit} suit at the 2-level (2-over-1: 10+ HCP, forcing one round), then show your strength — for example 2NT with a balanced 11-12 — on the next round.`,
+        category:
+          tp <= 12
+            ? "2-Over-1 New Suit (10-12, No Fit)"
+            : "2-Over-1 New Suit (Game Values, No Fit)",
+        reasoning: `With ${hand.hcp} HCP and no ${partnerSuit} fit you are too strong for 1NT, which in SAYC shows only 6-9 and is NOT forcing. Bid your ${hand[suit]}-card ${suit} suit at the 2-level (2-over-1: 10+ HCP, forcing one round), ${tp >= 13 ? "then continue to game" : "then show your strength — for example 2NT with a balanced 11-12 — on the next round"}.`,
         handAnalysis: analysis,
-        whatYourBidTellsPartner: `10+ HCP, ${hand[suit]}+ ${suit}. Forcing one round — I will bid again.`,
+        whatYourBidTellsPartner: `10+ HCP, ${suit === "hearts" ? 5 : 4}+ ${suit}. Forcing one round — I will bid again.`,
         expectedResponses: [
           {
             partnerBid: `2${suitSymbol(partnerSuit)}`,
@@ -1235,37 +1239,22 @@ export function getResponseToSuit(
 
   // Game-forcing new suit (13+ TP) — check 4-card majors before NT
   if (tp >= 13) {
-    // 2-over-1: 5+ hearts over partner's 1♠ always shows the suit naturally
-    // (a long second suit outranks a bare 3-card spade fit). A bare 4-card
-    // heart suit follows the same general 4+ rule for a 2-level new suit,
-    // but ONLY without 3-card+ support for opener's major — with a known fit,
-    // SAYC response priority (#1 raise > #3 new suit) favors the
-    // "manufactured 2-over-1 via a minor, then jump to game" technique below
-    // instead of a natural heart bid that would risk concealing the fit.
-    // Guard against an extreme-length hand reaching 13+ TP mostly via length
-    // points while still under the 10+ HCP floor a 2-level new suit needs.
-    if (
-      partnerBid === "1♠" &&
-      hand.hcp >= 10 &&
-      (hand.hearts >= 5 ||
-        // A bare 4-card heart 2/1 is a last resort: never prefer the 4-card
-        // fragment over a genuine 5+ card minor — bid the real suit instead.
-        (hand.hearts === 4 &&
-          hand.spades < 3 &&
-          hand.clubs <= hand.hearts &&
-          hand.diamonds <= hand.hearts))
-    ) {
+    // Opener will count three hearts as support, so promise five here.
+    if (partnerBid === "1♠" && hand.hcp >= 10 && hand.hearts >= 5) {
       return {
         bid: "2♥",
         category: `2-Over-1 New Suit (13+ TP, ${hand.hearts}+ Hearts)`,
-        reasoning: `With ${tp} TP and ${hand.hearts}+ hearts after partner's 1♠, bid 2♥ (2-over-1). This is a one-round force showing 4+ hearts and 10+ HCP. It does not set hearts as trump — opener can show a second suit or NT on rebid.`,
+        reasoning: `With ${tp} TP and ${hand.hearts}+ hearts after partner's 1♠, bid 2♥ (2-over-1). This is a one-round force showing 5+ hearts and 10+ HCP. It does not set hearts as trump — opener can show a second suit or NT on rebid.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner:
-          "4+ hearts, 10+ HCP. One-round force — game is likely.",
+          "5+ hearts, 10+ HCP. One-round force — game is likely.",
         expectedResponses: [
           { partnerBid: "2NT", meaning: "Minimum balanced, no heart fit" },
           { partnerBid: "3♥", meaning: "3-card heart support — fit found" },
-          { partnerBid: "3♠", meaning: "Strong 6-card spade suit, minimum" },
+          {
+            partnerBid: "3♠",
+            meaning: "Strong 6-card spade suit, extra values",
+          },
         ],
         confidence: "high",
       };
@@ -1368,7 +1357,7 @@ export function getResponseToSuit(
           category: "Two-Over-One (13+ TP, Unbalanced, No Major Fit)",
           reasoning: `With ${tp} TP but an unbalanced hand (a singleton/void or two doubletons), 3NT would misdescribe your shape — it promises a balanced hand. Bid your ${minor} (2${suitSymbol(minor)}) instead — forcing one round — so partner hears about your long suit before you settle on the final contract.`,
           handAnalysis: analysis,
-          whatYourBidTellsPartner: `10+ pts, unbalanced, ${hand[minor as keyof Hand]}+ card ${minor} — forcing, no major fit for partner shown yet.`,
+          whatYourBidTellsPartner: `10+ pts, unbalanced, ${hand[minor]}+ card ${minor} — forcing, no major fit for partner shown yet.`,
           expectedResponses: [
             {
               partnerBid: "Rebid",
@@ -1382,7 +1371,7 @@ export function getResponseToSuit(
       // 13-16 balanced WITH a real 5-card suit: SAYC prefers the natural
       // two-over-one — bidding the suit keeps every game (and slam) in the
       // picture and describes the hand; a direct 3NT buries a 5-card suit.
-      if ((hand[minor as keyof Hand] as number) >= 5) {
+      if (hand[minor] >= 5) {
         return {
           bid: `2${suitSymbol(minor)}`,
           category: "Two-Over-One (Game Values, 5-Card Suit)",
@@ -1403,7 +1392,7 @@ export function getResponseToSuit(
       return {
         bid: "3NT",
         category: "3NT Response (13-16 TP, balanced)",
-        reasoning: `With ${tp} TP balanced, no 4-card major, and no 3-card support for partner's ${partnerSuit}, bid 3NT — the standard balanced game response. (A 2NT response here would be Jacoby, not natural.)`,
+        reasoning: `With ${tp} TP balanced, no major to show at the one level, and no 3-card support for partner's ${partnerSuit}, bid 3NT — the standard balanced game response. (A 2NT response here would be Jacoby, not natural.)`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: "13-16 TP, balanced, no major fit. To play.",
         expectedResponses: [
@@ -1525,35 +1514,21 @@ export function getResponseToSuit(
 
   // 11-12 TP: bid 4-card major first, otherwise 2NT
   if (tp >= 11 && tp <= 12) {
-    // 2-over-1: 5+ hearts over partner's 1♠ always shows the suit naturally
-    // (a long second suit outranks a bare 3-card spade fit). A bare 4-card
-    // heart suit follows the same general 4+ rule for a 2-level new suit,
-    // but ONLY without 3-card+ support for opener's major — with a known
-    // fit, the limit-raise logic above takes priority instead. A 2-level new
-    // suit needs 10+ HCP specifically (not just 10+ TP padded by length) —
-    // SAYC: "you may not bid a new suit at the 2 level on a weak hand."
-    // Below that HCP floor, fall through to the forcing 1NT.
-    if (
-      partnerBid === "1♠" &&
-      hand.hcp >= 10 &&
-      (hand.hearts >= 5 ||
-        // A bare 4-card heart 2/1 is a last resort: never prefer the 4-card
-        // fragment over a genuine 5+ card minor — bid the real suit instead.
-        (hand.hearts === 4 &&
-          hand.spades < 3 &&
-          hand.clubs <= hand.hearts &&
-          hand.diamonds <= hand.hearts))
-    ) {
+    // Opener will count three hearts as support, so promise five here.
+    if (partnerBid === "1♠" && hand.hcp >= 10 && hand.hearts >= 5) {
       return {
         bid: "2♥",
         category: `2-Over-1 New Suit (11-12 TP, ${hand.hearts}+ Hearts)`,
-        reasoning: `With ${tp} TP and ${hand.hearts}+ hearts after partner's 1♠, bid 2♥ (2-over-1). This is a one-round force showing 4+ hearts and 10+ HCP.`,
+        reasoning: `With ${tp} TP and ${hand.hearts}+ hearts after partner's 1♠, bid 2♥ (2-over-1). This is a one-round force showing 5+ hearts and 10+ HCP.`,
         handAnalysis: analysis,
-        whatYourBidTellsPartner: "4+ hearts, 10+ HCP. One-round force.",
+        whatYourBidTellsPartner: "5+ hearts, 10+ HCP. One-round force.",
         expectedResponses: [
           { partnerBid: "2NT", meaning: "Minimum balanced, no heart fit" },
           { partnerBid: "3♥", meaning: "3-card heart support — fit found" },
-          { partnerBid: "3♠", meaning: "Strong 6-card spade suit, minimum" },
+          {
+            partnerBid: "3♠",
+            meaning: "Strong 6-card spade suit, extra values",
+          },
         ],
         confidence: "high",
       };
@@ -1701,9 +1676,17 @@ export function getResponseToTwoClub(hand: Hand): BidRecommendation {
 
   // Positive response (8+ HCP)
   if (hcp >= 8) {
-    const bestSuit = longestSuitInfo(hand);
-    // (a suit positive needs a good suit: 2 of the top 3 honors)
-    if (bestSuit.length >= 5 && hand.goodSuitQuality !== false) {
+    // A positive needs two of the top three in the actual suit offered.
+    const bestSuit = suitDescriptors(hand)
+      .filter(
+        (s) =>
+          s.count >= 5 &&
+          (hand.holdings
+            ? topThree(hand.holdings[s.name]) >= 2
+            : hand.goodSuitQuality !== false),
+      )
+      .sort((a, b) => b.count - a.count)[0];
+    if (bestSuit) {
       // Majors are shown at the 2-level; minors at the 3-level (2♦ is the
       // artificial waiting bid and 2♣ is partner's own opening!).
       const posLevel =
@@ -1711,7 +1694,7 @@ export function getResponseToTwoClub(hand: Hand): BidRecommendation {
       return {
         bid: suitBidLevel(bestSuit.name, posLevel),
         category: "Positive Response to 2♣",
-        reasoning: `With 8+ pts and a 5-card ${bestSuit.name} suit, make a positive response (majors at the 2-level, minors at the 3-level since 2♦ is the artificial waiting bid). This is game-forcing.`,
+        reasoning: `With 8+ HCP and at least five ${bestSuit.name} headed by two of the top three honours, make a positive response (majors at the 2-level, minors at the 3-level since 2♦ is the artificial waiting bid). This is game-forcing.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `8+ pts, natural 5+ card ${bestSuit.name} suit. Game-forcing.`,
         expectedResponses: [],
@@ -1780,17 +1763,22 @@ export function getResponseToWeak2(
 ): BidRecommendation {
   const analysis = analyzeHand(hand);
   const { hcp } = hand;
-  const { tp } = analysis;
   const partnerSuit = suitFromBid(partnerBid) ?? "diamonds";
   const partnerSuitSym = suitSymbol(partnerSuit);
-  const mySupport = hand[partnerSuit as keyof Hand] as number;
+  const mySupport = hand[partnerSuit];
+  const hasFit = mySupport >= 2;
+  const points = weakTwoInquiryPoints(hand, partnerSuit);
+  const gameInterest = points >= 15;
+  const valuation = hasFit
+    ? `${points} support points (${hcp} HCP plus ${points - hcp} for side-suit shortness)`
+    : `${hcp} HCP without a known fit (no distribution points)`;
   const bidClearsInterference = (bid: string) =>
     !interferenceBid ||
     !isRealBid(interferenceBid) ||
     BID_ORDER.indexOf(bid) > BID_ORDER.indexOf(interferenceBid);
 
   // ── 4+ trump support: bid game directly regardless of HCP ─────────────────
-  // Bridgedoctor: "Raise to 4: 4-card support OR 16+ TP with at least 2-card support"
+  // Bridgedoctor: "Raise to 4: 4-card support OR 15+ TP with at least 2-card support"
   if (mySupport >= 4) {
     if (partnerSuit === "diamonds") {
       if (bidClearsInterference("4♦")) {
@@ -1828,11 +1816,15 @@ export function getResponseToWeak2(
   // ── Balanced hand with 16+ HCP and limited support: bid 3NT ───────────────
   // Bridgedoctor: "3NT: good hand, 16+ HCP, good cards in all outside suits"
   // Only for balanced hands — unbalanced hands with a long side suit bid that suit instead.
+  const cards = hand.holdings;
   if (
+    bidClearsInterference("3NT") &&
     hcp >= 16 &&
     mySupport <= 2 &&
     analysis.isBalanced &&
-    hand.hasStopperInOpponentSuit !== false
+    hand.hasStopperInOpponentSuit !== false &&
+    (!cards ||
+      SUIT_NAMES.every((s) => s === partnerSuit || hasStopper(cards[s])))
   ) {
     return {
       bid: "3NT",
@@ -1852,44 +1844,53 @@ export function getResponseToWeak2(
     };
   }
 
-  // ── New suit (forcing): 16+ TP with a 6-card side suit ────────────────────
-  // Bridgedoctor: "New suit: Good suit, 16+ TP"
-  if (tp >= 16) {
-    const newSuit = (["clubs", "diamonds", "hearts", "spades"] as const).find(
-      (s) => s !== partnerSuit && (hand[s as keyof Hand] as number) >= 6,
-    );
-    if (newSuit) {
-      const newSuitBid = `3${suitSymbol(newSuit)}`;
-      return {
-        bid: newSuitBid,
-        category: `New Suit over Weak 2 (${newSuitBid}, 16+ TP)`,
-        reasoning: `With a ${hand[newSuit as keyof Hand] as number}-card ${newSuit} suit and ${tp} TP (${hcp} HCP), bid ${newSuitBid} — a forcing new suit. Partner supports ${newSuit} with 3+ cards or bids game in their own suit.`,
-        handAnalysis: analysis,
-        whatYourBidTellsPartner: `6+ card ${newSuit} suit, game-going strength (16+ TP). Forcing — support or describe your hand.`,
-        expectedResponses: [
-          {
-            partnerBid: `4${suitSymbol(newSuit)}`,
-            meaning: `3+ card ${newSuit} support — game in ${newSuit}`,
-          },
-          {
-            partnerBid: `4${partnerSuitSym}`,
-            meaning: "No new suit support — returning to own suit game",
-          },
-        ],
-        confidence: "high",
-        note: "SAYC: New suit over weak 2 is forcing for one round.",
-      };
-    }
+  // Length is productive only when actually proposing that suit as trump.
+  const newSuit = longestSuitInfo(hand);
+  const suitPoints = hcp + Math.max(0, newSuit.length - 4);
+  const newSuitBid = suitBidLevel(newSuit.name, 3);
+  if (
+    newSuit.name !== partnerSuit &&
+    newSuit.name !== suitFromBid(interferenceBid) &&
+    newSuit.length >= 6 &&
+    hand.goodSuitQuality !== false &&
+    suitPoints >= 15 &&
+    bidClearsInterference(newSuitBid)
+  ) {
+    return {
+      bid: newSuitBid,
+      category: `New Suit over Weak 2 (${newSuitBid}, 15+ TP)`,
+      reasoning: `With a ${newSuit.length}-card ${newSuit.name} suit and ${suitPoints} TP (${hcp} HCP plus length in ${newSuit.name}), bid ${newSuitBid} — a forcing new suit. Partner supports ${newSuit.name} with 3+ cards or bids game in their own suit.`,
+      handAnalysis: analysis,
+      whatYourBidTellsPartner: `6+ card ${newSuit.name} suit, game-going strength (15+ TP). Forcing — support or describe your hand.`,
+      expectedResponses: [
+        {
+          partnerBid: `4${suitSymbol(newSuit.name)}`,
+          meaning: `3+ card ${newSuit.name} support for ${newSuit.name}`,
+        },
+        {
+          partnerBid: `4${partnerSuitSym}`,
+          meaning: "No new suit support — returning to own suit game",
+        },
+      ],
+      confidence: "high",
+      note: "SAYC: New suit over weak 2 is forcing for one round.",
+    };
   }
 
-  // When an opponent has overcalled, the 2NT feature-inquiry is OFF (2NT would
-  // be natural).  With game values and a fit, raise partner's major to game;
-  // otherwise fall through to a natural raise / pass.
-  if (contested && hcp >= 13 && mySupport >= 3 && partnerSuit !== "diamonds") {
+  // SAYC keeps the inquiry on after a double or a bid if there is room.
+  const canAsk = bidClearsInterference("2NT");
+  if (
+    contested &&
+    !canAsk &&
+    gameInterest &&
+    mySupport >= 3 &&
+    partnerSuit !== "diamonds" &&
+    bidClearsInterference(`4${partnerSuitSym}`)
+  ) {
     return {
       bid: `4${partnerSuitSym}`,
       category: "Raise Weak 2 to Game (Contested)",
-      reasoning: `An opponent overcalled, so the 2NT inquiry is off. With ${hcp} HCP and ${mySupport}-card support for partner's weak 2${partnerSuitSym}, raise straight to game — you have the values and a known 8+ card fit.`,
+      reasoning: `The overcall has taken away 2NT. With ${valuation} and ${mySupport}-card support for partner's weak 2${partnerSuitSym}, raise straight to game — you have the values and a known 8+ card fit.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: `Game values with a ${partnerSuit} fit — to play.`,
       expectedResponses: [{ partnerBid: "Pass", meaning: "Accepting game" }],
@@ -1897,33 +1898,35 @@ export function getResponseToWeak2(
     };
   }
 
-  // ── 2NT forcing inquiry: 13+ HCP, want more info before committing to game ─
-  // Bridgedoctor: "2NT: A FORCING inquiry as to partner's strength"
-  // (OFF when an opponent has overcalled — then 2NT is natural.)
-  if (hcp >= 13 && !contested) {
+  // SAYC specifies game interest. Use 15 as the partnership guideline.
+  if (canAsk && gameInterest) {
     return {
       bid: "2NT",
       category: "2NT Inquiry over Weak 2",
-      reasoning: `With ${hcp} HCP, bid 2NT as a forcing inquiry. This asks partner to describe their hand: rebid the suit with a minimum (5-7 HCP), or show a side feature (A or K) with a maximum (8-10 HCP).`,
+      reasoning: `With ${valuation}, you meet the 15-point guideline. Bid 2NT as a forcing inquiry. This asks partner to describe their hand: rebid the suit with a minimum. A maximum (9-11 HCP) shows an outside ace or king, or bids 3NT without one.`,
       handAnalysis: analysis,
-      whatYourBidTellsPartner: "13+ HCP — game interest. Describe your hand.",
+      whatYourBidTellsPartner:
+        "Game interest (15+ support points with a fit, 15+ HCP otherwise). Describe your hand.",
       expectedResponses: [
         {
           partnerBid: `3${partnerSuitSym}`,
-          meaning: "Minimum (5-7 HCP) — rebids own suit",
+          meaning: "Minimum (5-8 HCP) — rebids own suit",
+        },
+        {
+          partnerBid: "3NT",
+          meaning: "Maximum without an outside ace or king",
         },
         {
           partnerBid: "New suit with A/K",
-          meaning: "Maximum (8-10 HCP) — shows a side suit feature",
+          meaning: "Maximum (9-11 HCP) — shows a side suit feature",
         },
-        { partnerBid: "3NT", meaning: "Maximum with 2 of top 3 trump honors" },
       ],
       confidence: "high",
-      note: "RONF: Raises by responder are non-forcing. New suits by responder are game-forcing.",
+      note: "RONF (Raise Only Non-Forcing). A new suit by responder forces one round.",
     };
   }
 
-  // ── Pre-emptive raise: 3-card support and ≤12 HCP ─────────────────────────
+  // ── Pre-emptive raise: 3-card support without a game bid ─────────────────────────
   if (
     mySupport >= 3 &&
     (!interferenceBid ||
@@ -1932,15 +1935,9 @@ export function getResponseToWeak2(
   ) {
     return {
       bid: `3${partnerSuitSym}`,
-      category:
-        hcp >= 13
-          ? "Competitive Raise of Weak 2 (Good Hand, No Game Available)"
-          : "Pre-emptive Raise of Weak 2",
-      reasoning:
-        hcp >= 13
-          ? `You hold real values (${hcp} HCP), but opposite partner's 5-10 weak two${partnerSuit === "diamonds" ? " in a minor" : ""} no game is worth chasing here — raise to 3${partnerSuitSym} to compete for the partscore and crowd the opponents. Partner will read it as pre-emptive and pass.`
-          : `With ${mySupport}-card ${partnerSuit} support and ${hcp} HCP, raise to 3${partnerSuitSym} — a pre-emptive raise, not invitational. This further obstructs opponents while supporting partner's long suit.`,
+      category: "Pre-emptive Raise of Weak 2",
       handAnalysis: analysis,
+      reasoning: `With ${mySupport}-card ${partnerSuit} support and ${valuation}, raise to 3${partnerSuitSym} to compete. ${gameInterest ? "The overcall took away the 2NT inquiry." : "You are below the 15-point inquiry guideline."} This raise is pre-emptive, not invitational.`,
       whatYourBidTellsPartner:
         "3+ card support, competing — pre-emptive, not invitational.",
       expectedResponses: [
@@ -1958,10 +1955,10 @@ export function getResponseToWeak2(
     return {
       bid: "Double",
       category: "Double of the Interference (Cards, 15+ HCP)",
-      reasoning: `Partner's weak two is limited (5-10) and the opponents have bid ${interferenceBid} over it. With ${hcp} HCP and no fit, your side's high cards are mostly defensive — double to show a strong balanced-ish hand and interest in penalizing. Partner passes with a normal weak two.`,
+      reasoning: `Partner's weak two is limited (5-11) and the opponents have bid ${interferenceBid} over it. With ${hcp} HCP and at most two trumps, your side's high cards are mostly defensive — double to show a strong balanced-ish hand and interest in penalizing. Partner passes with a normal weak two.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner:
-        "15+ HCP, no fit — penalty-oriented values over their bid.",
+        "15+ HCP, at most two trumps — penalty-oriented values over their bid.",
       expectedResponses: [
         { partnerBid: "Pass", meaning: "Normal weak two — defend" },
       ],
@@ -1973,9 +1970,9 @@ export function getResponseToWeak2(
     category: "Pass (Weak 2 Response)",
     reasoning: interferenceBid
       ? `The opponents have bid ${interferenceBid} over partner's weak two. With ${hcp} HCP and only ${mySupport}-card ${partnerSuit} support, there is nothing constructive to say — pass and defend.`
-      : `With ${hcp} HCP and only ${mySupport}-card ${partnerSuit} support, pass the Weak 2.`,
+      : `With ${valuation}, you are below the 15-point guideline for a forcing 2NT inquiry. ${hasFit ? "You have a fit, but only two trumps." : "Partner normally holds six trumps. Length in other suits does not improve that fit."} Pass.`,
     handAnalysis: analysis,
-    whatYourBidTellsPartner: "No support or game interest.",
+    whatYourBidTellsPartner: "No game interest or further competition.",
     expectedResponses: [],
     confidence: "medium",
   };
@@ -2049,7 +2046,7 @@ export function getResponseToPreempt(
         return {
           bid: gameBid,
           category: "Bid Own Major over Pre-empt (16+ HCP)",
-          reasoning: `With 16+ HCP and ${hand[longMajor as keyof Hand]}-card ${longMajor}, bid ${gameBid}. A new suit at game level is natural and shows a self-sufficient major suit.`,
+          reasoning: `With 16+ HCP and ${hand[longMajor]}-card ${longMajor}, bid ${gameBid}. A new suit at game level is natural and shows a self-sufficient major suit.`,
           handAnalysis: analysis,
           whatYourBidTellsPartner: `Self-sufficient ${longMajor} suit, 16+ HCP.`,
           expectedResponses: [

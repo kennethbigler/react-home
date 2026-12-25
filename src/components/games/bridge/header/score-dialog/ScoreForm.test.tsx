@@ -14,7 +14,8 @@ describe("ScoreForm Component", () => {
     is5Honours: false,
     is4Aces: false,
     winner: "we" as const,
-    madeBid: true,
+    honoursWe: true,
+    onHonoursSideChange: vi.fn(),
     aboveTheLine: 40,
     belowTheLine: 0,
     onContractSuitChange: vi.fn(),
@@ -194,13 +195,5 @@ describe("ScoreForm Component", () => {
     expect(screen.getByLabelText("Contract Suit")).toBeInTheDocument();
     expect(screen.getByLabelText("Contract Tricks")).toBeInTheDocument();
     expect(screen.getByLabelText("Declarer Team Tricks")).toBeInTheDocument();
-  });
-
-  it("does not show honours section when bid is not made", () => {
-    render(<ScoreForm {...defaultProps} madeBid={false} />);
-
-    expect(screen.queryByText("Honours")).not.toBeInTheDocument();
-    expect(screen.queryByText("4 Aces in 1 hand?")).not.toBeInTheDocument();
-    expect(screen.queryByText("4 Honours in 1 hand?")).not.toBeInTheDocument();
   });
 });

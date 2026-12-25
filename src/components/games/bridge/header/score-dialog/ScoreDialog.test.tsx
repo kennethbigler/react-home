@@ -1,10 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, fireEvent, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import ScoreDialog from "./ScoreDialog";
 import { renderWithHydratedAtoms } from "@/test-utils/renderWithHydratedAtoms";
 import bridgeAtom, {
   type BridgeState,
+  bridgeRead,
+  biddingPositionAtom,
+  nextDealAtom,
   pendingContractAtom,
+  bridgeHandAtom,
 } from "@/jotai/bridge-atom";
 
 describe("games | bridge | ScoreDialog", () => {
@@ -127,9 +137,9 @@ describe("games | bridge | ScoreDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /score/i }));
 
-    // Verify form reset - isWe does NOT reset, so "They" should still be selected
+    // Declarer belongs to the scored deal, just like level and doubling.
     await waitFor(() => {
-      expect(screen.getByText("They")).toBeInTheDocument();
+      expect(screen.getByText("We")).toBeInTheDocument();
     });
   });
 
@@ -445,7 +455,7 @@ describe("games | bridge | ScoreDialog", () => {
     });
   });
 
-  it("handle5HonoursToggle sets isDouble=true when 5 honours is checked", async () => {
+  it("handle5HonoursToggle keeps isDouble=false when 5 honours is checked", async () => {
     renderWithHydratedAtoms(<ScoreDialog />, [
       [bridgeAtom, defaultState] as const,
     ]);
@@ -476,13 +486,12 @@ describe("games | bridge | ScoreDialog", () => {
     ) as HTMLInputElement;
     fireEvent.click(honoursInput);
 
-    // When 5 honours is enabled, doubled should also be checked
     const doubleLabel = screen.getByText(/^Doubled\?/).closest("label");
     const doubleInput = doubleLabel?.querySelector(
       'input[type="checkbox"]',
     ) as HTMLInputElement;
     await waitFor(() => {
-      expect(doubleInput.checked).toBe(true);
+      expect(doubleInput.checked).toBe(false);
     });
   });
 
@@ -813,5 +822,193 @@ describe("games | bridge | ScoreDialog", () => {
     });
 
     expect(store.get(pendingContractAtom)).toBeNull();
+  });
+
+  it("credits four aces to our side when their notrump contract makes", () => {
+    const { store } = renderWithHydratedAtoms(<ScoreDialog />, [
+      [bridgeAtom, defaultState] as const,
+      [
+        bridgeHandAtom,
+        { spades: "Axx", hearts: "Axx", diamonds: "Axx", clubs: "Axxx" },
+      ] as const,
+      [pendingContractAtom, { suit: "NT", tricks: 1, isWe: false }] as const,
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Score" }));
+    expect(screen.getByLabelText("4 Aces in 1 hand?")).toBeChecked();
+    expect(screen.getByText("Honours (we): 150")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(store.get(bridgeAtom)).toMatchObject({
+      weBelow: [150],
+      theyBelow: [0],
+    });
+    expect(store.get(bridgeHandAtom)).toBeNull();
+  });
+
+  it("asks about the trump ten, updates mutually exclusive bonuses and scores them even down one", () => {
+    const { store } = renderWithHydratedAtoms(<ScoreDialog />, [
+      [bridgeAtom, defaultState] as const,
+      [
+        bridgeHandAtom,
+        { spades: "AKQJx", hearts: "xxx", diamonds: "xxx", clubs: "xx" },
+      ] as const,
+      [pendingContractAtom, { suit: "♠️", tricks: 2, isWe: true }] as const,
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Score" }));
+    const ten = screen.getByRole("checkbox", { name: "Ten of spades" });
+    const four = screen.getByLabelText("4 Honours in 1 hand?");
+    const five = screen.getByLabelText("5 Honours in 1 hand?");
+    expect(four).toBeChecked();
+    fireEvent.click(ten);
+    expect(five).toBeChecked();
+    expect(four).not.toBeChecked();
+    expect(screen.getByLabelText("Doubled?")).not.toBeChecked();
+    fireEvent.click(ten);
+    expect(four).toBeChecked();
+    fireEvent.click(five);
+    expect(four).not.toBeChecked();
+    fireEvent.click(four);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(store.get(bridgeAtom)).toMatchObject({
+      weBelow: [100],
+      theyBelow: [50],
+    });
+  });
+
+  it("can confirm the fourth honour, change trumps and edit a redoubled contract", () => {
+    renderWithHydratedAtoms(<ScoreDialog />, [
+      [bridgeAtom, defaultState] as const,
+      [
+        bridgeHandAtom,
+        { spades: "AKQx", hearts: "xxx", diamonds: "xxx", clubs: "xxx" },
+      ] as const,
+      [
+        pendingContractAtom,
+        { suit: "♠️", tricks: 1, isWe: false, doubling: "redoubled" },
+      ] as const,
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Score" }));
+    expect(screen.getByLabelText("Redoubled?")).toBeChecked();
+    fireEvent.click(screen.getByLabelText("Doubled?"));
+    expect(screen.getByLabelText("Redoubled?")).not.toBeChecked();
+    expect(screen.getByLabelText("4 Honours in 1 hand?")).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText("Ten of spades"));
+    expect(screen.getByLabelText("4 Honours in 1 hand?")).toBeChecked();
+    fireEvent.click(screen.getByLabelText("Honours for our side"));
+    expect(screen.getByText("Honours for their side")).toBeInTheDocument();
+    fireEvent.mouseDown(
+      screen.getByRole("combobox", { name: "Contract Suit" }),
+    );
+    fireEvent.click(
+      within(screen.getByRole("listbox")).getAllByRole("option")[0],
+    );
+    expect(screen.getByLabelText("4 Honours in 1 hand?")).not.toBeChecked();
+    expect(screen.queryByLabelText("Ten of clubs")).not.toBeInTheDocument();
+  });
+
+  const click = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  const tricks = () =>
+    screen.getByRole("combobox", { name: "Declarer Team Tricks" });
+  const setTricks = (n: number) => {
+    fireEvent.mouseDown(tricks());
+    fireEvent.click(
+      within(screen.getByRole("listbox")).getAllByRole("option")[n],
+    );
+  };
+
+  it("undoes a doubled game and restores the scored seat, hand and contract for correction", () => {
+    const hand = {
+      hearts: "AKQJx",
+      spades: "xxx",
+      clubs: "xxx",
+      diamonds: "xx",
+    };
+    const contract = {
+      suit: "♥️",
+      tricks: 2,
+      isWe: true,
+      doubling: "doubled",
+    } as const;
+    const { store } = renderWithHydratedAtoms(<ScoreDialog />, [
+      [bridgeAtom, defaultState] as const,
+      [bridgeHandAtom, hand] as const,
+      [pendingContractAtom, contract] as const,
+    ]);
+    click("Score");
+    setTricks(8);
+    click("Save");
+    expect(store.get(bridgeAtom).aboveScores[0][0]).toEqual([120]);
+    expect(store.get(bridgeRead).weVulnerable).toBe(true);
+    expect(store.get(biddingPositionAtom)).toBe(4);
+    act(() =>
+      store.set(bridgeHandAtom, {
+        clubs: "xxx",
+        hearts: "xxx",
+        diamonds: "xxxx",
+        spades: "xxx",
+      }),
+    );
+    click("Score");
+    click("Undo");
+    expect(store.get(bridgeAtom)).toEqual(defaultState);
+    expect(store.get(bridgeRead).weVulnerable).toBe(false);
+    expect(store.get(biddingPositionAtom)).toBe(1);
+    expect(store.get(bridgeHandAtom)).toEqual(hand);
+    expect(store.get(pendingContractAtom)).toMatchObject(contract);
+    click("Score");
+    expect(tricks()).toHaveTextContent(/^8/);
+    expect(screen.getByLabelText("Doubled?")).toBeChecked();
+    expect(screen.getByLabelText("4 Honours in 1 hand?")).toBeChecked();
+    fireEvent.click(screen.getByLabelText("Doubled?"));
+    click("Save");
+    expect(store.get(biddingPositionAtom)).toBe(4);
+    expect(store.get(bridgeAtom).aboveScores[0][0]).toEqual([60]);
+    expect(store.get(bridgeAtom).weBelow).toEqual([100]);
+  });
+
+  it("retains the same deal draft, but clears stale fields on new deals and replacement contracts", async () => {
+    const { store } = renderWithHydratedAtoms(<ScoreDialog />, [
+      [bridgeAtom, defaultState] as const,
+      [
+        pendingContractAtom,
+        { suit: "♥️", tricks: 3, isWe: false, doubling: "redoubled" },
+      ] as const,
+    ]);
+    const close = async () => {
+      click("Close");
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+    };
+    click("Score");
+    setTricks(10);
+    await close();
+    click("Score");
+    expect(tricks()).toHaveTextContent(/^10/);
+    await close();
+    act(() =>
+      store.set(pendingContractAtom, {
+        suit: "♣️",
+        tricks: 2,
+        isWe: false,
+        doubling: "doubled",
+      }),
+    );
+    click("Score");
+    expect(tricks()).toHaveTextContent(/^7/);
+    expect(screen.getByLabelText("Doubled?")).toBeChecked();
+    setTricks(9);
+    await close();
+    act(() => store.set(nextDealAtom));
+    click("Score");
+    expect(tricks()).toHaveTextContent(/^7/);
+    expect(
+      screen.getByRole("combobox", { name: "Contract Suit" }),
+    ).toHaveTextContent("NT");
+    expect(
+      screen.getByRole("combobox", { name: "Contract Tricks" }),
+    ).toHaveTextContent("1");
+    expect(screen.getByLabelText("Doubled?")).not.toBeChecked();
+    expect(screen.getByText("We")).toBeInTheDocument();
   });
 });

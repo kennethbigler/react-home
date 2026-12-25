@@ -1,5 +1,10 @@
 import { BID_ORDER, isRealBid } from "./bid-order";
-import { POSITIONS, getRelatives } from "./positions";
+import {
+  callsBefore,
+  POSITIONS,
+  getRelatives,
+  type AuctionCall,
+} from "./positions";
 import { gameForcingCall } from "./game-force";
 import type {
   AuctionContext,
@@ -17,22 +22,9 @@ import type {
  * 2♣, and the auction's opening bid was 1NT by an opponent of the doubler.
  */
 function wasDoubleOfStayman(
-  completedRounds: BidRound[],
-  currentRound: BidRound,
-  myPosition: BiddingPosition,
+  flat: readonly AuctionCall[],
   doublerSeat: BiddingPosition,
 ): boolean {
-  const flat: { seat: BiddingPosition; call: string }[] = [];
-  for (const r of completedRounds) {
-    for (const p of POSITIONS) {
-      const b = r[p];
-      if (b !== undefined) flat.push({ seat: p, call: b });
-    }
-  }
-  for (const p of POSITIONS) {
-    if (p < myPosition && currentRound[p] !== undefined)
-      flat.push({ seat: p, call: currentRound[p] });
-  }
   let dblIdx = -1;
   for (let i = flat.length - 1; i >= 0; i--) {
     if (flat[i].seat === doublerSeat && flat[i].call === "Double") {
@@ -211,21 +203,9 @@ function isMyBidPassedOut(
  */
 /** The real bid my latest double (or redouble) sat over. */
 function bidMyDoubleHit(
-  completedRounds: readonly BidRound[],
-  currentRound: BidRound,
+  flat: readonly AuctionCall[],
   myPosition: BiddingPosition,
 ): string | undefined {
-  const flat: { seat: BiddingPosition; call: string }[] = [];
-  for (const r of completedRounds) {
-    for (const p of POSITIONS) {
-      const b = r[p];
-      if (b !== undefined) flat.push({ seat: p, call: b });
-    }
-  }
-  for (const p of POSITIONS) {
-    if (p < myPosition && currentRound[p] !== undefined)
-      flat.push({ seat: p, call: currentRound[p] });
-  }
   for (let i = flat.length - 1; i >= 0; i--) {
     if (
       flat[i].seat === myPosition &&
@@ -242,6 +222,7 @@ function bidMyDoubleHit(
 
 function deriveSituationCore(
   state: AuctionState,
+  auctionCalls: readonly AuctionCall[],
   vulnerability: Vulnerability = "none",
 ): AuctionContext {
   const { myPosition, completedRounds, currentRound, agreedSuit } = state;
@@ -341,25 +322,18 @@ function deriveSituationCore(
     // bid; recognize partner's splinter (a double jump over my 1-of-a-suit
     // opening agrees MY suit); otherwise the last suit bid before the ask.
     const deriveAgreedSuitBefore4NT = (): string | undefined => {
-      const flat4NT: { seat: BiddingPosition; call: string }[] = [];
-      for (const r of completedRounds) {
-        for (const p of POSITIONS) {
-          const b = r[p];
-          if (b !== undefined) flat4NT.push({ seat: p, call: b });
-        }
-      }
-      for (const p of POSITIONS) {
-        if (p < myPosition && currentRound[p] !== undefined)
-          flat4NT.push({ seat: p, call: currentRound[p] });
-      }
       let askIdx = -1;
-      for (let i = flat4NT.length - 1; i >= 0; i--) {
-        if (flat4NT[i].seat === myPosition && flat4NT[i].call === "4NT") {
+      for (let i = auctionCalls.length - 1; i >= 0; i--) {
+        if (
+          auctionCalls[i].seat === myPosition &&
+          auctionCalls[i].call === "4NT"
+        ) {
           askIdx = i;
           break;
         }
       }
-      const beforeAsk = askIdx >= 0 ? flat4NT.slice(0, askIdx) : flat4NT;
+      const beforeAsk =
+        askIdx >= 0 ? auctionCalls.slice(0, askIdx) : auctionCalls;
       const ourSuitCalls = beforeAsk.filter(
         (e) =>
           (e.seat === myPosition || e.seat === partner) &&
@@ -443,25 +417,18 @@ function deriveSituationCore(
       // AFTER it (e.g. a 4NT Blackwood over my 4♣ SPLINTER) can never turn my
       // 4♣ into Gerber retroactively.
       const partnerBidNTBefore4C = (() => {
-        const flatG: { seat: BiddingPosition; call: string }[] = [];
-        for (const r of completedRounds) {
-          for (const p of POSITIONS) {
-            const b = r[p];
-            if (b !== undefined) flatG.push({ seat: p, call: b });
-          }
-        }
-        for (const p of POSITIONS) {
-          if (p < myPosition && currentRound[p] !== undefined)
-            flatG.push({ seat: p, call: currentRound[p] });
-        }
         let fourCIdx = -1;
-        for (let i = flatG.length - 1; i >= 0; i--) {
-          if (flatG[i].seat === myPosition && flatG[i].call === "4♣") {
+        for (let i = auctionCalls.length - 1; i >= 0; i--) {
+          if (
+            auctionCalls[i].seat === myPosition &&
+            auctionCalls[i].call === "4♣"
+          ) {
             fourCIdx = i;
             break;
           }
         }
-        const beforeG = fourCIdx >= 0 ? flatG.slice(0, fourCIdx) : flatG;
+        const beforeG =
+          fourCIdx >= 0 ? auctionCalls.slice(0, fourCIdx) : auctionCalls;
         return beforeG.some(
           (e) =>
             e.seat === partner && isRealBid(e.call) && e.call.includes("NT"),
@@ -727,30 +694,22 @@ function deriveSituationCore(
         })();
         // Only partner calls made AFTER my NT bid are a response to it.
         const partnerCallAfterMyNT = (() => {
-          const flatNTR: { seat: BiddingPosition; call: string }[] = [];
-          for (const r of completedRounds) {
-            for (const p of POSITIONS) {
-              const b = r[p];
-              if (b !== undefined) flatNTR.push({ seat: p, call: b });
-            }
-          }
-          for (const p of POSITIONS) {
-            if (p < myPosition && currentRound[p] !== undefined)
-              flatNTR.push({ seat: p, call: currentRound[p] });
-          }
           let myIdxNTR = -1;
-          for (let i = flatNTR.length - 1; i >= 0; i--) {
+          for (let i = auctionCalls.length - 1; i >= 0; i--) {
             if (
-              flatNTR[i].seat === myPosition &&
-              flatNTR[i].call === myLastBid
+              auctionCalls[i].seat === myPosition &&
+              auctionCalls[i].call === myLastBid
             ) {
               myIdxNTR = i;
               break;
             }
           }
-          for (let i = flatNTR.length - 1; i > myIdxNTR; i--) {
-            if (flatNTR[i].seat === partner && flatNTR[i].call !== "Pass")
-              return flatNTR[i].call;
+          for (let i = auctionCalls.length - 1; i > myIdxNTR; i--) {
+            if (
+              auctionCalls[i].seat === partner &&
+              auctionCalls[i].call !== "Pass"
+            )
+              return auctionCalls[i].call;
           }
           return undefined;
         })();
@@ -885,20 +844,13 @@ function deriveSituationCore(
       // transferred weak and the OPPONENTS competed), partner is limited —
       // the handler must not bid on unilaterally.
       const staymanPartnerNothingNew = (() => {
-        const flatSO: { seat: BiddingPosition; call: string }[] = [];
-        for (const r of completedRounds) {
-          for (const p of POSITIONS) {
-            const b = r[p];
-            if (b !== undefined) flatSO.push({ seat: p, call: b });
-          }
-        }
-        for (const p of POSITIONS) {
-          if (p < myPosition && currentRound[p] !== undefined)
-            flatSO.push({ seat: p, call: currentRound[p] });
-        }
         const lastRealIdxSO = (seat: BiddingPosition) => {
-          for (let i = flatSO.length - 1; i >= 0; i--) {
-            if (flatSO[i].seat === seat && isRealBid(flatSO[i].call)) return i;
+          for (let i = auctionCalls.length - 1; i >= 0; i--) {
+            if (
+              auctionCalls[i].seat === seat &&
+              isRealBid(auctionCalls[i].call)
+            )
+              return i;
           }
           return -1;
         };
@@ -972,21 +924,13 @@ function deriveSituationCore(
             )[0]
           : rhoBid;
       const doubledBid = (() => {
-        const flatND: { seat: BiddingPosition; call: string }[] = [];
-        for (const r of completedRounds) {
-          for (const p of POSITIONS) {
-            const b = r[p];
-            if (b !== undefined) flatND.push({ seat: p, call: b });
-          }
-        }
-        for (const p of POSITIONS) {
-          if (p < myPosition && currentRound[p] !== undefined)
-            flatND.push({ seat: p, call: currentRound[p] });
-        }
-        for (let i = flatND.length - 1; i >= 0; i--) {
-          if (flatND[i].seat === partner && flatND[i].call === "Double") {
+        for (let i = auctionCalls.length - 1; i >= 0; i--) {
+          if (
+            auctionCalls[i].seat === partner &&
+            auctionCalls[i].call === "Double"
+          ) {
             for (let j = i - 1; j >= 0; j--) {
-              if (isRealBid(flatND[j].call)) return flatND[j].call;
+              if (isRealBid(auctionCalls[j].call)) return auctionCalls[j].call;
             }
             return undefined;
           }
@@ -1067,35 +1011,28 @@ function deriveSituationCore(
         );
         if (cheapest !== partnerBid) return true;
         // Cheapest-legal rebid: invitation stands if the floor bid was ours.
-        const flatInv: { seat: BiddingPosition; call: string }[] = [];
-        for (const r of completedRounds) {
-          for (const p of POSITIONS) {
-            const b = r[p];
-            if (b !== undefined) flatInv.push({ seat: p, call: b });
-          }
-        }
-        for (const p of POSITIONS) {
-          if (p < myPosition && currentRound[p] !== undefined)
-            flatInv.push({ seat: p, call: currentRound[p] });
-        }
         let pIdxInv = -1;
-        for (let i = flatInv.length - 1; i >= 0; i--) {
-          if (flatInv[i].seat === partner && flatInv[i].call === partnerBid) {
+        for (let i = auctionCalls.length - 1; i >= 0; i--) {
+          if (
+            auctionCalls[i].seat === partner &&
+            auctionCalls[i].call === partnerBid
+          ) {
             pIdxInv = i;
             break;
           }
         }
         for (let i = pIdxInv - 1; i >= 0; i--) {
-          if (isRealBid(flatInv[i].call)) {
+          if (isRealBid(auctionCalls[i].call)) {
             // The our-side exception applies only when OUR floor bid was in
             // partner's OWN suit (a raise, e.g. 1♣-1♥-2♥-3♥).  If my bid was
             // a DIFFERENT suit (e.g. a reverse), partner was FORCED to this
             // level — their cheapest same-suit rebid shows weakness, not an
             // invitational jump.
             return (
-              (flatInv[i].seat === myPosition || flatInv[i].seat === partner) &&
-              !flatInv[i].call.endsWith("NT") &&
-              flatInv[i].call.slice(1) === partnerSuitSym
+              (auctionCalls[i].seat === myPosition ||
+                auctionCalls[i].seat === partner) &&
+              !auctionCalls[i].call.endsWith("NT") &&
+              auctionCalls[i].call.slice(1) === partnerSuitSym
             );
           }
         }
@@ -1283,20 +1220,12 @@ function deriveSituationCore(
         // Partner silent since my latest real bid → my hand is described.
         const ocrNothingNew = (() => {
           if (myBids.length < 2) return false;
-          const flatOCR: { seat: BiddingPosition; call: string }[] = [];
-          for (const r of completedRounds) {
-            for (const p of POSITIONS) {
-              const b = r[p];
-              if (b !== undefined) flatOCR.push({ seat: p, call: b });
-            }
-          }
-          for (const p of POSITIONS) {
-            if (p < myPosition && currentRound[p] !== undefined)
-              flatOCR.push({ seat: p, call: currentRound[p] });
-          }
           const lastRealOCR = (seat: BiddingPosition) => {
-            for (let i = flatOCR.length - 1; i >= 0; i--) {
-              if (flatOCR[i].seat === seat && isRealBid(flatOCR[i].call))
+            for (let i = auctionCalls.length - 1; i >= 0; i--) {
+              if (
+                auctionCalls[i].seat === seat &&
+                isRealBid(auctionCalls[i].call)
+              )
                 return i;
             }
             return -1;
@@ -1339,20 +1268,12 @@ function deriveSituationCore(
         // already described this hand — flag it so the handler does not bid
         // the same values twice.
         const respNothingNew = (() => {
-          const flatRR: { seat: BiddingPosition; call: string }[] = [];
-          for (const r of completedRounds) {
-            for (const p of POSITIONS) {
-              const b = r[p];
-              if (b !== undefined) flatRR.push({ seat: p, call: b });
-            }
-          }
-          for (const p of POSITIONS) {
-            if (p < myPosition && currentRound[p] !== undefined)
-              flatRR.push({ seat: p, call: currentRound[p] });
-          }
           const lastRealRR = (seat: BiddingPosition) => {
-            for (let i = flatRR.length - 1; i >= 0; i--) {
-              if (flatRR[i].seat === seat && isRealBid(flatRR[i].call))
+            for (let i = auctionCalls.length - 1; i >= 0; i--) {
+              if (
+                auctionCalls[i].seat === seat &&
+                isRealBid(auctionCalls[i].call)
+              )
                 return i;
             }
             return -1;
@@ -1385,21 +1306,10 @@ function deriveSituationCore(
       // answered it: that forced answer described my hand, exactly like an
       // advance of a takeout double — not an opener's rebid.
       if (openerSeat === partner && partnerBid === "Double") {
-        const flatRD: { seat: BiddingPosition; call: string }[] = [];
-        for (const r of completedRounds) {
-          for (const p of POSITIONS) {
-            const b = r[p];
-            if (b !== undefined) flatRD.push({ seat: p, call: b });
-          }
-        }
-        for (const p of POSITIONS) {
-          if (p < myPosition && currentRound[p] !== undefined)
-            flatRD.push({ seat: p, call: currentRound[p] });
-        }
-        const partnerDblIdx = flatRD.findLastIndex(
+        const partnerDblIdx = auctionCalls.findLastIndex(
           (e) => e.seat === partner && e.call === "Double",
         );
-        const myRealIdx = flatRD.findLastIndex(
+        const myRealIdx = auctionCalls.findLastIndex(
           (e) => e.seat === myPosition && isRealBid(e.call),
         );
         if (partnerDblIdx >= 0 && myRealIdx > partnerDblIdx) {
@@ -1496,20 +1406,10 @@ function deriveSituationCore(
     }
     // Flatten the calls in table order — used both for "partner has nothing
     // new" and for order-correct cuebid detection.
-    const flatRAS: { seat: BiddingPosition; call: string }[] = [];
-    for (const r of completedRounds) {
-      for (const p of POSITIONS) {
-        const b = r[p];
-        if (b !== undefined) flatRAS.push({ seat: p, call: b });
-      }
-    }
-    for (const p of POSITIONS) {
-      if (p < myPosition && currentRound[p] !== undefined)
-        flatRAS.push({ seat: p, call: currentRound[p] });
-    }
     const lastRealIdxRAS = (seat: BiddingPosition) => {
-      for (let i = flatRAS.length - 1; i >= 0; i--) {
-        if (flatRAS[i].seat === seat && isRealBid(flatRAS[i].call)) return i;
+      for (let i = auctionCalls.length - 1; i >= 0; i--) {
+        if (auctionCalls[i].seat === seat && isRealBid(auctionCalls[i].call))
+          return i;
       }
       return -1;
     };
@@ -1526,11 +1426,11 @@ function deriveSituationCore(
     // Did partner's latest bid CUE a suit an opponent had shown BEFORE it?
     const partnerCuedTheirSuit = (() => {
       if (partnerIdxRAS < 0) return false;
-      const pBid = flatRAS[partnerIdxRAS].call;
+      const pBid = auctionCalls[partnerIdxRAS].call;
       if (!isRealBid(pBid) || pBid.endsWith("NT")) return false;
       const pSuit = pBid.slice(1);
       for (let i = 0; i < partnerIdxRAS; i++) {
-        const e = flatRAS[i];
+        const e = auctionCalls[i];
         if (
           e.seat !== partner &&
           e.seat !== myPosition &&
@@ -1544,7 +1444,7 @@ function deriveSituationCore(
     })();
     // Partner made a DOUBLE earlier: their later raise of my suit is the
     // invitational 11-13 continuation, never a weak preemptive jump.
-    const partnerDoubledEarlierRAS = flatRAS.some(
+    const partnerDoubledEarlierRAS = auctionCalls.some(
       (e, i) => e.seat === partner && e.call === "Double" && i < partnerIdxRAS,
     );
     // Jordan 2NT applies ONLY when an opponent's DOUBLE sat DIRECTLY over MY
@@ -1554,16 +1454,16 @@ function deriveSituationCore(
     // double after 2NT was already on the table, etc.) does not make 2NT
     // Jordan — checking only "did LHO or RHO ever double" would
     // over-trigger on those unrelated auctions.
-    const myOpeningIdxRAS = flatRAS.findIndex(
+    const myOpeningIdxRAS = auctionCalls.findIndex(
       (e) => e.seat === myPosition && e.call === myBids[0],
     );
     const oppDoubledMyOpeningDirectlyRAS =
       myOpeningIdxRAS >= 0 &&
       partnerIdxRAS > myOpeningIdxRAS &&
-      flatRAS
+      auctionCalls
         .slice(myOpeningIdxRAS + 1, partnerIdxRAS)
         .every((e) => e.call === "Pass" || e.call === "Double") &&
-      flatRAS
+      auctionCalls
         .slice(myOpeningIdxRAS + 1, partnerIdxRAS)
         .some((e) => e.call === "Double");
     return {
@@ -1825,11 +1725,7 @@ function deriveSituationCore(
         // back to the CURRENT (possibly since-raised) opponent bid and
         // over-counts the jump, e.g. reading a raise after the double as if
         // it were the doubled call itself.
-        const myDoubledBidAOD = bidMyDoubleHit(
-          completedRounds,
-          currentRound,
-          myPosition,
-        );
+        const myDoubledBidAOD = bidMyDoubleHit(auctionCalls, myPosition);
         return {
           situation: "after-own-double",
           partnerBid: partnerBid ?? undefined,
@@ -1964,12 +1860,9 @@ function deriveSituationCore(
           partnerBid,
           rhoBid: effectiveRhoBid,
           vulnerability: vul,
-          ...(wasDoubleOfStayman(
-            completedRounds,
-            currentRound,
-            myPosition,
-            myPosition,
-          ) && { doubleWasLeadDirecting: true }),
+          ...(wasDoubleOfStayman(auctionCalls, myPosition) && {
+            doubleWasLeadDirecting: true,
+          }),
         };
       }
 
@@ -1991,7 +1884,7 @@ function deriveSituationCore(
         firstOpenerSeat === lho ? opponentOpenBid : lhoBid;
       const isPartnerDoubledStayman =
         (lhoBidForDouble === "2♣" && effectiveRhoBid?.endsWith("NT")) ||
-        wasDoubleOfStayman(completedRounds, currentRound, myPosition, partner);
+        wasDoubleOfStayman(auctionCalls, partner);
       if (isPartnerDoubledStayman) {
         return {
           situation: "overcalling",
@@ -2019,21 +1912,13 @@ function deriveSituationCore(
       // against the true doubled bid, or a Jordan/negative-double-answer
       // 2NT/3NT gets misread as "partner doubled a natural 2NT/3NT".
       const actualDoubledBid = (() => {
-        const flatRTD: { seat: BiddingPosition; call: string }[] = [];
-        for (const r of completedRounds) {
-          for (const p of POSITIONS) {
-            const b = r[p];
-            if (b !== undefined) flatRTD.push({ seat: p, call: b });
-          }
-        }
-        for (const p of POSITIONS) {
-          if (p < myPosition && currentRound[p] !== undefined)
-            flatRTD.push({ seat: p, call: currentRound[p] });
-        }
-        for (let i = flatRTD.length - 1; i >= 0; i--) {
-          if (flatRTD[i].seat === partner && flatRTD[i].call === "Double") {
+        for (let i = auctionCalls.length - 1; i >= 0; i--) {
+          if (
+            auctionCalls[i].seat === partner &&
+            auctionCalls[i].call === "Double"
+          ) {
             for (let j = i - 1; j >= 0; j--) {
-              if (isRealBid(flatRTD[j].call)) return flatRTD[j].call;
+              if (isRealBid(auctionCalls[j].call)) return auctionCalls[j].call;
             }
             return undefined;
           }
@@ -2061,27 +1946,19 @@ function deriveSituationCore(
       (() => {
         // Partner's Cappelletti call must be the DIRECT answer to the 1NT —
         // i.e. the last real bid before partner's call was that 1NT itself.
-        const flatCapp: { seat: BiddingPosition; call: string }[] = [];
-        for (const r of completedRounds) {
-          for (const p of POSITIONS) {
-            const b = r[p];
-            if (b !== undefined) flatCapp.push({ seat: p, call: b });
-          }
-        }
-        for (const p of POSITIONS) {
-          if (p < myPosition && currentRound[p] !== undefined)
-            flatCapp.push({ seat: p, call: currentRound[p] });
-        }
         let partnerIdxCapp = -1;
-        for (let i = flatCapp.length - 1; i >= 0; i--) {
-          if (flatCapp[i].seat === partner && flatCapp[i].call === partnerBid) {
+        for (let i = auctionCalls.length - 1; i >= 0; i--) {
+          if (
+            auctionCalls[i].seat === partner &&
+            auctionCalls[i].call === partnerBid
+          ) {
             partnerIdxCapp = i;
             break;
           }
         }
         if (partnerIdxCapp <= 0) return false;
         for (let i = partnerIdxCapp - 1; i >= 0; i--) {
-          const e = flatCapp[i];
+          const e = auctionCalls[i];
           if (e.call === "Pass") continue;
           return e.call === "1NT";
         }
@@ -2090,21 +1967,10 @@ function deriveSituationCore(
     ) {
       // Opponents' highest real bid AFTER partner's Cappelletti call — must
       // be cleared by any advance.
-      const flatCappInt: { seat: BiddingPosition; call: string }[] = [];
-      for (const r of completedRounds) {
-        for (const p of POSITIONS) {
-          const b = r[p];
-          if (b !== undefined) flatCappInt.push({ seat: p, call: b });
-        }
-      }
-      for (const p of POSITIONS) {
-        if (p < myPosition && currentRound[p] !== undefined)
-          flatCappInt.push({ seat: p, call: currentRound[p] });
-      }
-      const cappIdx = flatCappInt.map((e) => e.call).lastIndexOf(partnerBid);
+      const cappIdx = auctionCalls.map((e) => e.call).lastIndexOf(partnerBid);
       let interferenceOverCapp: string | undefined;
-      for (let i = cappIdx + 1; i < flatCappInt.length; i++) {
-        const e = flatCappInt[i];
+      for (let i = cappIdx + 1; i < auctionCalls.length; i++) {
+        const e = auctionCalls[i];
         if (
           e.seat !== partner &&
           e.seat !== myPosition &&
@@ -2135,11 +2001,7 @@ function deriveSituationCore(
       isRealBid(partnerBid)
     ) {
       // the bid my double actually hit (e.g. "1NT" for a penalty double)
-      const myDoubleHit = bidMyDoubleHit(
-        completedRounds,
-        currentRound,
-        myPosition,
-      );
+      const myDoubleHit = bidMyDoubleHit(auctionCalls, myPosition);
       return {
         situation: "after-own-double",
         partnerBid,
@@ -2167,27 +2029,19 @@ function deriveSituationCore(
     // and the moment has passed.
     const lastRealBeforePartner = (() => {
       if (!isRealBid(partnerBid)) return undefined;
-      const flatMC: { seat: BiddingPosition; call: string }[] = [];
-      for (const r of completedRounds) {
-        for (const p of POSITIONS) {
-          const b = r[p];
-          if (b !== undefined) flatMC.push({ seat: p, call: b });
-        }
-      }
-      for (const p of POSITIONS) {
-        if (p < myPosition && currentRound[p] !== undefined)
-          flatMC.push({ seat: p, call: currentRound[p] });
-      }
       let partnerIdxMC = -1;
-      for (let i = flatMC.length - 1; i >= 0; i--) {
-        if (flatMC[i].seat === partner && flatMC[i].call === partnerBid) {
+      for (let i = auctionCalls.length - 1; i >= 0; i--) {
+        if (
+          auctionCalls[i].seat === partner &&
+          auctionCalls[i].call === partnerBid
+        ) {
           partnerIdxMC = i;
           break;
         }
       }
       if (partnerIdxMC < 0) return undefined;
       for (let i = partnerIdxMC - 1; i >= 0; i--) {
-        const e = flatMC[i];
+        const e = auctionCalls[i];
         if (e.seat !== partner && e.seat !== myPosition && isRealBid(e.call))
           return e.call;
       }
@@ -2344,20 +2198,24 @@ export function deriveSituation(
   state: AuctionState,
   vulnerability: Vulnerability = "none",
 ): AuctionContext {
-  const ctx = deriveSituationCore(state, vulnerability);
+  const auctionCalls = callsBefore(
+    state.completedRounds,
+    state.currentRound,
+    state.myPosition,
+  );
+  const ctx = deriveSituationCore(state, auctionCalls, vulnerability);
 
   // Compute opponent bids and the caller's own last bid directly from the auction
   // state so that getBidFloorFromContext always has the full picture.
   const { myPosition, completedRounds, currentRound } = state;
   const { partner, lho, rho } = getRelatives(myPosition);
 
-  const stdBids = new Set(["Pass", "Double", "Redouble", "Interpret response"]);
   const latestNonPass = (pos: BiddingPosition): string | undefined => {
     const c = currentRound[pos];
-    if (c && !stdBids.has(c)) return c;
+    if (isRealBid(c)) return c;
     for (let i = completedRounds.length - 1; i >= 0; i--) {
       const b = completedRounds[i][pos];
-      if (b && !stdBids.has(b)) return b;
+      if (isRealBid(b)) return b;
     }
     return undefined;
   };
@@ -2365,7 +2223,7 @@ export function deriveSituation(
   // My own last real bid (needed for floor calculation when context omits myPreviousBid)
   const myRealBids = completedRounds
     .map((r) => r[myPosition])
-    .filter((b): b is string => !!b && !stdBids.has(b));
+    .filter((b): b is string => !!isRealBid(b));
   const myLastBid = myRealBids.slice(-1)[0];
   // My ORIGINAL opening bid — the first real bid I made.  Distinct from
   // myLastBid in any auction with a rebid; rebid handlers must use this to
@@ -2389,15 +2247,9 @@ export function deriveSituation(
 
   // The most recent call overall (flattened seat order), for Double/Redouble
   // legality in the safety net.
-  const flatAll: string[] = [];
-  for (const r of completedRounds) {
-    for (const p of POSITIONS) flatAll.push(r[p] ?? "Pass");
-  }
-  for (const p of POSITIONS) {
-    if (p < myPosition && currentRound[p] !== undefined)
-      flatAll.push(currentRound[p]);
-  }
-  const lastNonPassCall = [...flatAll].reverse().find((b) => b !== "Pass");
+  const lastNonPassCall = auctionCalls.findLast(
+    ({ call }) => call !== "Pass",
+  )?.call;
 
   // The auction's first real bid — identifies openings vs responses for
   // convention detection (e.g. Stayman requires the 1NT to be the OPENING).
@@ -2405,7 +2257,7 @@ export function deriveSituation(
     for (const r of [...completedRounds, currentRound]) {
       for (const p of POSITIONS) {
         const b = r[p];
-        if (b && !stdBids.has(b)) return b;
+        if (isRealBid(b)) return b;
       }
     }
     return undefined;
@@ -2413,56 +2265,46 @@ export function deriveSituation(
 
   // Seat-history facts several handlers need: who is a PASSED hand, and
   // whether partner's (or my) latest action came in the BALANCING seat.
-  const flatSH: { seat: BiddingPosition; call: string }[] = [];
-  for (const r of completedRounds) {
-    for (const p of POSITIONS) {
-      const b = r[p];
-      if (b !== undefined) flatSH.push({ seat: p, call: b });
-    }
-  }
-  for (const p of POSITIONS) {
-    if (p < myPosition && currentRound[p] !== undefined)
-      flatSH.push({ seat: p, call: currentRound[p] });
-  }
   const passedHand = (seat: BiddingPosition) => {
-    const first = flatSH.findIndex((e) => e.seat === seat);
-    return first >= 0 && flatSH[first].call === "Pass";
+    const first = auctionCalls.findIndex((e) => e.seat === seat);
+    return first >= 0 && auctionCalls[first].call === "Pass";
   };
   const balancingAt = (idx: number) =>
     idx >= 3 &&
-    flatSH[idx - 1].call === "Pass" &&
-    flatSH[idx - 2].call === "Pass" &&
-    flatSH.slice(0, idx - 2).some((e) => isRealBid(e.call));
+    auctionCalls[idx - 1].call === "Pass" &&
+    auctionCalls[idx - 2].call === "Pass" &&
+    auctionCalls.slice(0, idx - 2).some((e) => isRealBid(e.call));
   const lastActionIdx = (seat: BiddingPosition) => {
-    for (let i = flatSH.length - 1; i >= 0; i--)
-      if (flatSH[i].seat === seat && flatSH[i].call !== "Pass") return i;
+    for (let i = auctionCalls.length - 1; i >= 0; i--)
+      if (auctionCalls[i].seat === seat && auctionCalls[i].call !== "Pass")
+        return i;
     return -1;
   };
   const pIdx = lastActionIdx(partner);
   const mIdx = lastActionIdx(myPosition);
   const firstCallBalancing = (seat: BiddingPosition, call: string) => {
-    const i = flatSH.findIndex((e) => e.seat === seat && e.call === call);
+    const i = auctionCalls.findIndex((e) => e.seat === seat && e.call === call);
     return i >= 0 && balancingAt(i);
   };
   const ntBalancing = (seat: BiddingPosition) =>
     firstCallBalancing(seat, "1NT");
-  const gfCall = gameForcingCall(flatSH, myPosition);
-  const myFirstRealIdx = flatSH.findIndex(
+  const gfCall = gameForcingCall(auctionCalls, myPosition);
+  const myFirstRealIdx = auctionCalls.findIndex(
     (e) => e.seat === myPosition && isRealBid(e.call),
   );
   const myTwoNTWasJordan =
     myFirstRealIdx >= 2 &&
-    flatSH[myFirstRealIdx].call === "2NT" &&
-    flatSH[myFirstRealIdx - 1].call === "Double" &&
-    /^1[♥♠]$/.test(flatSH[myFirstRealIdx - 2].call) &&
-    flatSH[myFirstRealIdx - 2].seat === partner;
+    auctionCalls[myFirstRealIdx].call === "2NT" &&
+    auctionCalls[myFirstRealIdx - 1].call === "Double" &&
+    /^1[♥♠]$/.test(auctionCalls[myFirstRealIdx - 2].call) &&
+    auctionCalls[myFirstRealIdx - 2].seat === partner;
   // Was my latest bid FOURTH-SUIT FORCING? (our side had bid three suits
   // and my bid named the fourth, below 3NT, with no opponent suit bids.)
   const iBidFourthSuit = (() => {
     if (mIdx < 0) return false;
-    const myCall = flatSH[mIdx].call;
+    const myCall = auctionCalls[mIdx].call;
     if (!/^[23][♣♦♥♠]$/.test(myCall)) return false;
-    const before = flatSH.slice(0, mIdx);
+    const before = auctionCalls.slice(0, mIdx);
     if (
       before.some(
         (e) => e.seat !== myPosition && e.seat !== partner && isRealBid(e.call),
@@ -2491,7 +2333,7 @@ export function deriveSituation(
     ...(gfCall && { gameForcingCall: gfCall }),
     ...(myTwoNTWasJordan && { myTwoNTWasJordan: true }),
     ...(iBidFourthSuit && { iBidFourthSuit: true }),
-    ...(flatSH.some((e) => e.seat === partner && e.call === "Double") && {
+    ...(auctionCalls.some((e) => e.seat === partner && e.call === "Double") && {
       partnerHasDoubled: true,
     }),
     partnerBid: partnerBidOut,

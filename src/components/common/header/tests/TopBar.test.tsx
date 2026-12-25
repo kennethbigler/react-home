@@ -31,7 +31,7 @@ describe("common | header | TopBar", () => {
     });
   });
 
-  it("keeps the mode defaults until custom colors are picked", async () => {
+  it("preserves both default and custom colors across modes", async () => {
     const { store } = renderWithHydratedAtoms(
       <TopBar textColor="inherit" toggleOpen={vi.fn()} />,
       [[themeAtom, darkTheme]],
@@ -42,6 +42,7 @@ describe("common | header | TopBar", () => {
     const toggle = screen.getByLabelText("Dark");
     fireEvent.click(toggle);
     expect(store.get(themeAtom)).toEqual(lightTheme);
+    expect(lightTheme).toEqual({ ...darkTheme, mode: "light" });
     const choose = async (name: string, option: string) => {
       fireEvent.mouseDown(await screen.findByRole("combobox", { name }));
       fireEvent.click(screen.getByRole("option", { name: option }));

@@ -45,6 +45,40 @@ export function refineOpenerRebid(
   const oneLevelOpen = /^1[♣♦♥♠]$/.test(open);
   const twoOverOne = pBid === pFirst && isTwoOverOne(open, pBid);
 
+  if (
+    oneLevelOpen &&
+    context.partnerIsPassedHand &&
+    /^3[♦♣]$/.test(pBid) &&
+    pFirst === "1" + pBid[1] &&
+    context.myPreviousBid !== open &&
+    !contested &&
+    hcp <= 13
+  ) {
+    return rec(
+      hand,
+      "Pass",
+      "Decline the Passed Hand’s Invitation",
+      `Partner passed originally and jumped to ${pBid} to invite with a long suit. With a minimum opening, pass.`,
+      "Minimum opening.",
+    );
+  }
+  if (
+    oneLevelOpen &&
+    /^1[♥♠]$/.test(pBid) &&
+    pSuit &&
+    hand[pSuit] < 4 &&
+    /^4[♦♣]$/.test(context.rhoBid ?? "") &&
+    base.bid === "3NT"
+  ) {
+    return rec(
+      hand,
+      "Pass",
+      "No Clear Fit Above 3NT",
+      `The opponents took away 3NT with ${context.rhoBid}. Partner may have only four ${pSuit} and you have ${hand[pSuit]}. Pass and let partner decide whether to compete.`,
+      "No assured major fit.",
+    );
+  }
+
   // 2♣ opener whose suit partner raised: with 22+ look for slam (not with
   // a void — Blackwood can't tell which aces are useful).
   if (
@@ -229,7 +263,21 @@ export function refineOpenerRebid(
     pBid === pFirst &&
     /^2[♦♥♠]$/.test(pBid) &&
     SUIT_RANK[pBid[1]] > SUIT_RANK[open[1]];
-  if (partnerJumpShift && mySuit) {
+  if (
+    partnerJumpShift &&
+    mySuit &&
+    !context.partnerIsPassedHand &&
+    context.myPreviousBid === open
+  ) {
+    if (pSuit && isMajor(pSuit) && hand[pSuit] >= 3) {
+      return rec(
+        hand,
+        `3${pBid[1]}`,
+        "Support Partner's Strong Jump Shift",
+        `Partner's ${pBid} is game-forcing with 5+ ${pSuit}. Your ${hand[pSuit]}-card support gives an eight-card or longer fit. Raise cheaply to leave room for slam exploration.`,
+        `3+ ${pSuit}, agreed trumps. Forcing to game.`,
+      );
+    }
     if (hcp + 17 >= 33 && hand[mySuit] >= 6) {
       return rec(
         hand,
@@ -239,6 +287,25 @@ export function refineOpenerRebid(
         "Slam values opposite your jump shift.",
       );
     }
+  }
+
+  // A cheap preference is no longer possible after a three-level new suit.
+  if (
+    twoOverOne &&
+    !contested &&
+    mySuit &&
+    isMajor(mySuit) &&
+    context.myPreviousBid === open &&
+    hcp < 15 &&
+    /^Show Second Suit \(3/.test(cat)
+  ) {
+    return rec(
+      hand,
+      `2${open[1]}`,
+      "Minimum Rebid After a Two-Over-One",
+      `With ${hcp} HCP, rebid your ${hand[mySuit]}-card ${mySuit} suit. Showing a second suit at the three level would force partner past a cheap preference and suggest extra strength.`,
+      `Minimum opener, 5+ ${mySuit}. A sixth card is not promised.`,
+    );
   }
 
   // After a 2-over-1, a simple raise of partner's minor shows 12-15 (not

@@ -55,7 +55,12 @@ function variants(hand: Hand): Variant[] {
   }
   if (hand.goodSuitQuality !== undefined) {
     out.push({
-      hand: { ...hand, goodSuitQuality: !hand.goodSuitQuality },
+      // Only this hypothetical changes the honours behind the quality test.
+      hand: {
+        ...hand,
+        holdings: undefined,
+        goodSuitQuality: !hand.goodSuitQuality,
+      },
       whyNot: hand.goodSuitQuality
         ? "only if your long suit were weak"
         : "needs a stronger long suit (2 of the top 3 honors, or 3 of the top 5)",

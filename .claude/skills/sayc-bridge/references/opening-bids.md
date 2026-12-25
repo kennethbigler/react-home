@@ -89,11 +89,11 @@
 - **Responses:**
   - Raise of the suit = preemptive (further preempt / Law of Total Tricks), not
     invitational.
-  - **2NT = the one forcing inquiry** (asks opener to describe). SAYC default is
-    **"Ogust"** or "feature": opener shows a feature (an outside A/K) with a max,
-    or rebids the suit with a minimum. (Ogust variant: 3♣ = bad hand/bad suit,
-    3♦ = bad hand/good suit, 3♥ = good hand/bad suit, 3♠ = good hand/good suit,
-    3NT = AKQ of the suit.)
+  - **2NT = forcing inquiry** showing game interest, even after interference.
+    [ACBL SAYC](https://web2.acbl.org/documentlibrary/play/sayc_book.pdf)
+    gives no fixed responder HCP threshold. Minimum (5–8) repeats the suit.
+    Maximum (9–11) shows an outside ace or king, or bids 3NT without one.
+    Ogust is a separate partnership agreement.
   - New suit by responder = natural and forcing (rare).
 - 2♦ is also a weak two in SAYC (not the strong/Flannery treatment).
 

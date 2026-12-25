@@ -1,5 +1,5 @@
 import persistentAtom from "./storage";
-import { indigo, green, teal } from "@mui/material/colors";
+import { green, teal } from "@mui/material/colors";
 import type { Color } from "@mui/material";
 
 const themes = ["light", "dark"] as const;
@@ -8,8 +8,6 @@ type Themes = (typeof themes)[number];
 export interface ThemeState {
   mode: Themes;
   primary: Color;
-  /** Keep an explicit choice instead of switching between mode defaults. */
-  customPrimary?: boolean;
   secondary: Color;
 }
 
@@ -19,9 +17,8 @@ export const darkTheme: ThemeState = {
   secondary: green,
 };
 export const lightTheme: ThemeState = {
+  ...darkTheme,
   mode: themes[0],
-  primary: indigo,
-  secondary: green,
 };
 
 // prefers-color-scheme could be either light or dark, here we check for light;

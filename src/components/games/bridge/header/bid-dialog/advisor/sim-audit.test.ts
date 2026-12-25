@@ -11,12 +11,12 @@ import {
 import { getBidMeaning } from "./bidding/bid-meaning";
 import { bidMeaningContext } from "./bidding/auction-knowledge";
 import { gameForcingCall } from "./bidding/game-force";
+import { evaluateHoldings } from "./bidding/holdings";
 import { getRecommendation } from "./bidding/router";
 import type {
   AuctionState,
   BidRound,
   BiddingPosition,
-  Hand,
   Vulnerability,
 } from "./bidding/types";
 
@@ -65,29 +65,6 @@ function dealHands(seed: number): DealtHand[] {
     };
   });
 }
-
-function hasStopper(cards: string[]): boolean {
-  if (cards.includes("A")) return true;
-  if (cards.includes("K") && cards.length >= 2) return true;
-  if (cards.includes("Q") && cards.length >= 3) return true;
-  if (cards.includes("J") && cards.length >= 4) return true;
-  return false;
-}
-
-function goodSuit(cards: string[]): boolean {
-  const top3 = ["A", "K", "Q"].filter((r) => cards.includes(r)).length;
-  const top5 = ["A", "K", "Q", "J", "T"].filter((r) =>
-    cards.includes(r),
-  ).length;
-  return top3 >= 2 || top5 >= 3;
-}
-
-const SYM_TO_SUIT: Record<string, "S" | "H" | "D" | "C"> = {
-  "♠": "S",
-  "♥": "H",
-  "♦": "D",
-  "♣": "C",
-};
 
 function handStr(h: DealtHand): string {
   return (["S", "H", "D", "C"] as const)
@@ -322,43 +299,16 @@ function runDeal(
       };
       const ctx = deriveSituation(state, vul);
 
-      const lhoIsNT = ctx.lhoBid?.endsWith("NT") ?? false;
-      const rhoIsNT = ctx.rhoBid?.endsWith("NT") ?? false;
-      const isConv2C = (b: string) => b === "2♣" && (lhoIsNT || rhoIsNT);
-      const oppSuitBid =
-        (ctx.rhoBid?.match(/[♠♥♦♣]/) && !isConv2C(ctx.rhoBid)
-          ? ctx.rhoBid
-          : null) ??
-        (ctx.lhoBid?.match(/[♠♥♦♣]/) && !isConv2C(ctx.lhoBid)
-          ? ctx.lhoBid
-          : null);
-      const oppSuitSym = oppSuitBid?.match(/[♠♥♦♣]/)?.[0];
-      const stopper = oppSuitSym
-        ? hasStopper(dealt.cards[SYM_TO_SUIT[oppSuitSym]])
-        : undefined;
-
-      const longest = (["S", "H", "D", "C"] as const).reduce((a, b) =>
-        dealt.cards[b].length > dealt.cards[a].length ? b : a,
+      const hand = evaluateHoldings(
+        {
+          spades: dealt.cards.S.join(""),
+          hearts: dealt.cards.H.join(""),
+          diamonds: dealt.cards.D.join(""),
+          clubs: dealt.cards.C.join(""),
+        },
+        ctx,
       );
-      const hand: Hand = {
-        hcp: dealt.hcp,
-        spades: dealt.cards.S.length,
-        hearts: dealt.cards.H.length,
-        diamonds: dealt.cards.D.length,
-        clubs: dealt.cards.C.length,
-        aces: dealt.aces,
-        kings: dealt.kings,
-        hasStopperInOpponentSuit: stopper,
-        goodSuitQuality: goodSuit(dealt.cards[longest]),
-        ...(ctx.agreedSuit &&
-          SYM_TO_SUIT[ctx.agreedSuit.slice(-1)] && {
-            topTrumpHonors:
-              ["A", "K", "Q"].filter((r) =>
-                dealt.cards[SYM_TO_SUIT[ctx.agreedSuit!.slice(-1)]].includes(r),
-              ).length >= 2,
-          }),
-      };
-
+      const stopper = hand.hasStopperInOpponentSuit;
       const rec = getRecommendation(hand, ctx);
       const call = rec.bid;
 

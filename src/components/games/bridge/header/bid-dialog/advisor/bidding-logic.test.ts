@@ -5585,9 +5585,9 @@ describe("bidding | deal C — 1NT opening, Jacoby transfer to spades", () => {
   });
 });
 
-describe("bidding | deal D — 2♥ weak two, 14 HCP game response", () => {
+describe("bidding | deal D — 2♥ weak two, 14 HCP flat response", () => {
   // P1:  8 HCP, 1♠6♥3♦3♣ → opens 2♥ (6 hearts, 5-10 HCP, weak two)
-  // P3: 14 HCP, 4♠3♥3♦3♣ → responds to 2♥ (game raise per bug-fix)
+  // P3: 14 HCP, 4♠3♥3♦3♣ → raises to 3♥ (no shortness)
   const p1Hand = mkHand(8, 1, 6, 3, 3);
   const p3Hand = mkHand(14, 4, 3, 3, 3);
 
@@ -5596,7 +5596,7 @@ describe("bidding | deal D — 2♥ weak two, 14 HCP game response", () => {
     expect(rec.bid).toBe("2♥");
   });
 
-  it("P3 with 14 HCP and 3-card heart support after 2♥ → game interest bid (not pre-emptive 3♥)", () => {
+  it("P3 with 14 HCP and 3 hearts needs side shortness to reach 15 support points", () => {
     const state: AuctionState = {
       myPosition: 3,
       completedRounds: [],
@@ -5604,10 +5604,8 @@ describe("bidding | deal D — 2♥ weak two, 14 HCP game response", () => {
     };
     const auction = deriveSituation(state, "none");
     const rec = getRecommendation(p3Hand, auction);
-    // Bug D fix: 14 HCP is game-going — should NOT give pre-emptive 3♥.
-    // Valid answers: 4♥ (game raise), 3NT (balanced NT), or 2NT (inquiry for max/min).
-    expect(rec.bid).not.toBe("3♥");
-    expect(["4♥", "3NT", "2NT"]).toContain(rec.bid);
+    expect(rec.bid).toBe("3♥");
+    expect(getRecommendation(mkHand(14, 4, 3, 4, 2), auction).bid).toBe("2NT");
   });
 });
 
@@ -10423,13 +10421,13 @@ describe("bidding | audit fixes — branch coverage", () => {
     expect(rec.category).toContain("New Suit First (Game Values, 5-Card Suit)");
   });
 
-  it("weak-2 response is natural under interference: 2♥-(2♠), 13 HCP + fit → 4♥", () => {
+  it("weak-two inquiry stays on over 2♠ with 15 HCP and a fit", () => {
     const rec = getRecommendation(
-      mkHand(13, 3, 3, 4, 3),
+      mkHand(15, 3, 3, 4, 3),
       ctx("responding-weak2", { partnerBid: "2♥", rhoBid: "2♠" }),
     );
-    expect(rec.bid).toBe("4♥");
-    expect(rec.category).toContain("Contested");
+    expect(rec.bid).toBe("2NT");
+    expect(rec.category).toContain("Inquiry");
   });
 
   it("16-18 HCP over a 1-level opening → strong takeout double", () => {
@@ -12477,8 +12475,8 @@ describe("sim audit rounds 29-30 regressions", () => {
     expect(rec.bid).toBe("3♥");
   });
 
-  it("weak-2 raise text never claims ≤12 HCP for a strong hand", () => {
-    // seed 127: 15 HCP competitive raise was labeled "(≤12 HCP)".
+  it("strong diamond support can still inquire after a spade overcall", () => {
+    // Seed 127: 2NT is still available over 2♠.
     const rec = getRecommendation(
       { hcp: 15, spades: 4, hearts: 4, diamonds: 3, clubs: 2 },
       {
@@ -12487,8 +12485,8 @@ describe("sim audit rounds 29-30 regressions", () => {
         rhoBid: "2♠",
       },
     );
-    expect(rec.bid).toBe("3♦");
-    expect(rec.whatYourBidTellsPartner).not.toContain("≤12");
+    expect(rec.bid).toBe("2NT");
+    expect(rec.whatYourBidTellsPartner).toContain("Game interest");
   });
 
   it("18+ balanced responder bids a suit first, not a passable 3NT", () => {

@@ -1,0 +1,4 @@
+interface:
+  display_name: "SAYC Bridge"
+  short_description: "Check bridge bidding and audit the SAYC Bid Advisor"
+  default_prompt: "Use $sayc-bridge to review the hand, auction, and recommended bid against SAYC."

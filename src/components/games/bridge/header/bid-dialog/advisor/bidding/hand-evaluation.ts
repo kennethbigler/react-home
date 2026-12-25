@@ -54,14 +54,21 @@ export function calcTP(hand: Hand): number {
   return hand.hcp + calcLongSuitPoints(hand);
 }
 
-export function calcShortSuitPoints(hand: Hand): number {
-  const suits = [hand.spades, hand.hearts, hand.diamonds, hand.clubs];
-  return suits.reduce((pts, count) => {
+export function calcShortSuitPoints(hand: Hand, trump?: SuitName): number {
+  return SUIT_NAMES.reduce((pts, suit) => {
+    if (suit === trump) return pts;
+    const count = hand[suit];
     if (count === 0) return pts + 5; // void
     if (count === 1) return pts + 3; // singleton
     if (count === 2) return pts + 1; // doubleton
     return pts;
   }, 0);
+}
+
+// A weak two normally promises six trumps. Only a known fit gives
+// dummy ruffing value, and a short trump suit itself earns nothing.
+export function weakTwoInquiryPoints(hand: Hand, trump: SuitName): number {
+  return hand.hcp + (hand[trump] >= 2 ? calcShortSuitPoints(hand, trump) : 0);
 }
 
 export function calcTPWithFit(hand: Hand): number {
@@ -93,7 +100,10 @@ export function ruleOf20(hand: Hand): boolean {
   return hand.hcp + suits[0].count + suits[1].count >= 20;
 }
 
-export function longestSuitInfo(hand: Hand): { name: string; length: number } {
+export function longestSuitInfo(hand: Hand): {
+  name: SuitName;
+  length: number;
+} {
   const suits = suitDescriptors(hand);
   // Spades > hearts > diamonds > clubs for tie-breaking (higher-ranking first)
   suits.sort((a, b) => {
@@ -113,7 +123,7 @@ export function bestMajor(hand: Hand): string | null {
   return null;
 }
 
-export function longerMinor(hand: Hand): string {
+export function longerMinor(hand: Hand): "clubs" | "diamonds" {
   if (hand.diamonds > hand.clubs) return "diamonds";
   if (hand.clubs > hand.diamonds) return "clubs";
   // tie: 4-4 or longer (5-5, 6-6) → diamonds (open the higher-ranking suit); 3-3 → clubs

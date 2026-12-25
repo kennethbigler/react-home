@@ -35,6 +35,34 @@
     max(0px, var(--safe-bottom) - 32px) max(0px, var(--safe-left) - 32px);
 }
 
+/* Keep installed apps wide while respecting each edge of the display. */
+@media (display-mode: standalone) {
+  #main-content {
+    padding-left: max(0.5rem, var(--safe-left));
+    padding-right: max(0.5rem, var(--safe-right));
+    padding-top: calc(4.5rem + var(--safe-top));
+    min-height: 100dvh;
+  }
+
+  .MuiDialog-container {
+    padding: var(--safe-top) max(0px, var(--safe-right) - 0.5rem)
+      var(--safe-bottom) max(0px, var(--safe-left) - 0.5rem);
+  }
+
+  .MuiDialog-paper {
+    margin: 0.5rem;
+    max-height: calc(100% - 1rem);
+  }
+
+  .MuiDialog-paperFullWidth {
+    width: calc(100% - 1rem);
+  }
+
+  .MuiDialog-paperWidthFalse {
+    max-width: calc(100% - 1rem);
+  }
+}
+
 .flex-container {
   display: flex;
   justify-content: space-between;

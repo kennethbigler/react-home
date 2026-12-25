@@ -1,3 +1,4 @@
+import { honorCount, suitQuality } from "./holdings";
 import { BID_ORDER, isRealBid } from "./bid-order";
 import {
   isMajor,
@@ -5,6 +6,7 @@ import {
   calcTPWithFit,
   longestSuitInfo,
   SUIT_NAMES,
+  suitDescriptors,
   suitFromBid,
   type SuitName,
   suitSymbol,
@@ -47,7 +49,7 @@ function getCappellettiOvercall(
     return {
       bid: "2♦",
       category: "Cappelletti 2♦ (Both Majors)",
-      reasoning: `Over the opponents' 1NT opening, SAYC's standard defense is Cappelletti: 2♦ is CONVENTIONAL, showing both majors (5-4 or 5-5), not natural diamonds. With ${spades} spades and ${hearts} hearts, bid 2♦ — partner picks the better major (or asks with 2♥ if unsure).`,
+      reasoning: `Over the opponents' 1NT opening, we play Cappelletti: 2♦ is CONVENTIONAL, showing both majors (5-4 or 5-5), not natural diamonds. With ${spades} spades and ${hearts} hearts, bid 2♦ — partner picks the better major (or asks with 2♥ if unsure).`,
       handAnalysis: analysis,
       whatYourBidTellsPartner:
         "Both majors, 5-4 or 5-5 shape. Pick your better major, or bid 2♥ to ask which is longer.",
@@ -203,7 +205,7 @@ export function getCappellettiAdvance(
       };
     }
     const ownMajor = (["spades", "hearts"] as const).find(
-      (m) => hand[m] >= 6 && hand.goodSuitQuality !== false,
+      (m) => hand[m] >= 6 && suitQuality(hand, m) !== false,
     );
     if (ownMajor && hcp <= 10) {
       const bid = cheapestIn(suitSymbol(ownMajor));
@@ -220,7 +222,7 @@ export function getCappellettiAdvance(
       }
     }
     const relay = cheapestIn("♦");
-    if (BID_ORDER.indexOf(relay) - floorIdx <= 1) {
+    if (relay === "2♦") {
       return {
         bid: relay,
         category: "Cappelletti Relay (2♦ Asks the Suit)",
@@ -546,7 +548,7 @@ export function getOvercall(
     if (
       namedSuit &&
       hand[namedSuit] >= 5 &&
-      hand.goodSuitQuality !== false &&
+      suitQuality(hand, namedSuit) !== false &&
       Math.max(hand.spades, hand.hearts, hand.diamonds, hand.clubs) ===
         hand[namedSuit]
     ) {
@@ -618,23 +620,16 @@ export function getOvercall(
     //   • Natural suit bid at 2-level: requires a genuine 5-card suit (not clubs — taken)
     //   • Pass: always correct with no long suit / mediocre clubs
     //
-    // This hand has 5 clubs: recommend a lead-directing Double only if the suit is strong
-    // enough (we cannot assess honor quality from count alone, so we advise both options).
-    const suitCounts = [
-      { name: "spades", count: hand.spades },
-      { name: "hearts", count: hand.hearts },
-      { name: "diamonds", count: hand.diamonds },
-    ];
-    const bestNonClub = suitCounts.sort((a, b) => b.count - a.count)[0];
+    const bestNonClub = suitDescriptors(hand)
+      .filter((s) => s.name !== "clubs")
+      .sort((a, b) => b.count - a.count)[0];
     // Both opponents have shown values (23-27 combined) — competing at the
     // 2-level needs a real suit AND at least a smattering of high cards.
     const weVul = vul === "we-only" || vul === "both";
     const hasLong5CardNonClub =
       bestNonClub.count >= 5 &&
       hcp >= (weVul ? 10 : 8) &&
-      // the quality answer is about the LONGEST suit — use it only when
-      // that is this suit
-      (hand.goodSuitQuality !== false || hand.clubs > bestNonClub.count);
+      suitQuality(hand, bestNonClub.name) !== false;
 
     if (hasLong5CardNonClub) {
       const sym = suitSymbol(bestNonClub.name);
@@ -642,7 +637,7 @@ export function getOvercall(
       return {
         bid,
         category: "Natural Overcall After Stayman (2♣)",
-        reasoning: `The opponents are using Stayman — LHO opened 1NT (15-17 HCP) and RHO bid 2♣ to ask for a 4-card major. This is a conventional bid, not a real club suit. With ${hand[bestNonClub.name as keyof Hand]} ${bestNonClub.name} and ${hcp} HCP you can overcall ${bid} naturally. Note: both opponents have shown values (combined 23-27 HCP), so compete only with sound suits. Note that 2♣ itself is unavailable (already bid as Stayman).`,
+        reasoning: `The opponents are using Stayman — LHO opened 1NT (15-17 HCP) and RHO bid 2♣ to ask for a 4-card major. This is a conventional bid, not a real club suit. With ${bestNonClub.count} ${bestNonClub.name} and ${hcp} HCP you can overcall ${bid} naturally. Note: both opponents have shown values (combined 23-27 HCP), so compete only with sound suits. Note that 2♣ itself is unavailable (already bid as Stayman).`,
         handAnalysis: analysis,
         whatYourBidTellsPartner: `5+ ${bestNonClub.name}, values to compete. Not a strong hand — suggests this suit as a lead and possible contract.`,
         expectedResponses: [
@@ -669,11 +664,25 @@ export function getOvercall(
           confidence: "high",
         };
       }
+      if (hand.holdings && honorCount(hand.holdings.clubs) < 3) {
+        return {
+          bid: "Pass",
+          category: "Pass Over Stayman (Insufficient Club Honours)",
+          reasoning:
+            "A lead-directing double of Stayman asks for a club lead. You need three of the top five clubs for that double. Pass.",
+          handAnalysis: analysis,
+          whatYourBidTellsPartner: "No request for a club lead.",
+          expectedResponses: [],
+          confidence: "medium",
+        };
+      }
       // 8+ HCP with 5 clubs — Double is lead-directing (honor quality still matters).
       return {
         bid: "Double",
         category: "Lead-Directing Double of Stayman (Strong Clubs)",
-        reasoning: `The opponents are using Stayman — LHO opened 1NT (15-17 HCP) and RHO bid 2♣ (conventional, asking for a 4-card major). Your longest suit is clubs (${hand.clubs} cards), but 2♣ is unavailable as it was just bid as Stayman. A Double here is lead-directing: it tells partner to lead clubs if the opponents play in 3NT or another suit contract. It is NOT a penalty double and NOT an invitation to compete in clubs. To double, your clubs should include at least 3 of the top 5 honors (A, K, Q, J, 10) — e.g. ♣KQJ54 or ♣AQJ75. If your clubs are weaker (e.g. ♣Q8654), Pass is better. With ${hcp} HCP and 5 clubs, a lead-directing double is reasonable if your suit is strong enough.`,
+        reasoning: hand.holdings
+          ? `With ${hand.clubs} clubs including at least three of the top five honours, double the artificial Stayman 2♣ to request a club lead.`
+          : `The opponents are using Stayman — LHO opened 1NT (15-17 HCP) and RHO bid 2♣ (conventional, asking for a 4-card major). Your longest suit is clubs (${hand.clubs} cards), but 2♣ is unavailable as it was just bid as Stayman. A Double here is lead-directing: it tells partner to lead clubs if the opponents play in 3NT or another suit contract. It is NOT a penalty double and NOT an invitation to compete in clubs. To double, your clubs should include at least 3 of the top 5 honors (A, K, Q, J, 10) — e.g. ♣KQJ54 or ♣AQJ75. If your clubs are weaker (e.g. ♣Q8654), Pass is better. With ${hcp} HCP and 5 clubs, a lead-directing double is reasonable if your suit is strong enough.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner:
           "Strong clubs (3+ top honors) — please lead clubs. This is lead-directing only; do not compete in clubs unless you have exceptional support.",
@@ -688,7 +697,9 @@ export function getOvercall(
           },
         ],
         confidence: "medium",
-        note: "If your clubs lack 3 of the top 5 honors (A/K/Q/J/10), prefer Pass — doubling with a weak suit can mislead partner.",
+        note: hand.holdings
+          ? undefined
+          : "If your clubs lack 3 of the top 5 honors (A/K/Q/J/10), prefer Pass — doubling with a weak suit can mislead partner.",
       };
     }
 
@@ -792,8 +803,8 @@ export function getOvercall(
         category: "Pass Over Opponent's 1NT Opening (No Cappelletti Shape)",
         reasoning:
           hcp < 8
-            ? `Over the opponents' 1NT opening, SAYC's standard defense is Cappelletti — but with only ${hcp} HCP you are too weak for a sound action against their announced 15-17: any call risks a large penalty. Pass and defend.`
-            : `Over the opponents' 1NT opening, SAYC's standard defense is Cappelletti — but your hand doesn't fit any of its shapes (no 6+ card one-suiter, no 5-4/5-5 two-suiter). With ${hcp} HCP and no clean conventional call, pass and defend.`,
+            ? `Over the opponents' 1NT opening, we play Cappelletti — but with only ${hcp} HCP you are too weak for a sound action against their announced 15-17: any call risks a large penalty. Pass and defend.`
+            : `Over the opponents' 1NT opening, we play Cappelletti — but your hand doesn't fit any of its shapes (no 6+ card one-suiter, no 5-4/5-5 two-suiter). With ${hcp} HCP and no clean conventional call, pass and defend.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner:
           "No safe action — hand doesn't fit Cappelletti's shape requirements.",
@@ -1148,12 +1159,7 @@ export function getOvercall(
       oppShownSuits.add(suitFromBid(b) ?? "clubs");
     }
   }
-  const suits = [
-    { name: "spades", count: hand.spades },
-    { name: "hearts", count: hand.hearts },
-    { name: "diamonds", count: hand.diamonds },
-    { name: "clubs", count: hand.clubs },
-  ].filter((s) => !oppShownSuits.has(s.name));
+  const suits = suitDescriptors(hand).filter((s) => !oppShownSuits.has(s.name));
 
   const inOpponentSuit = hand[suitOpponent as keyof Hand] as number;
 
@@ -1368,7 +1374,7 @@ export function getOvercall(
     // 5).  When the caller has told us the suit is ragged, do not preempt —
     // a ragged-suit jump can cost a large penalty and misdirects partner's
     // lead.  (undefined = quality unknown → keep the legacy behavior.)
-    if (hand.goodSuitQuality === false) skipPreempt = true;
+    if (suitQuality(hand, preemptCandidate.name) === false) skipPreempt = true;
     // Like a weak two-bid, a WJO denies a 4-card MAJOR on the side — with one,
     // a simple overcall keeps that suit in play instead of burying it.
     if (
@@ -1465,10 +1471,8 @@ export function getOvercall(
     const weOverVul = vul === "we-only" || vul === "both";
     const oneLevelValues = overcallLevel === 1 && hcp >= (weOverVul ? 12 : 11);
     const raggedFiveCardSuit =
-      hand.goodSuitQuality === false &&
+      suitQuality(hand, best.name) === false &&
       best.count === 5 &&
-      best.count ===
-        Math.max(hand.spades, hand.hearts, hand.diamonds, hand.clubs) &&
       hcp <= 15 &&
       !oneLevelValues;
     // A 2-level or higher overcall requires at least 10 HCP — with 8–9 fall
@@ -1727,7 +1731,7 @@ export function getOvercall(
       }
       if (!analysis.isBalanced) {
         parts.push(
-          "Your hand is unbalanced (singleton or void), so a 1NT overcall (which requires a balanced hand) is not available.",
+          "Your hand is unbalanced, so a 1NT overcall (which requires a balanced hand) is not available.",
         );
       }
       if (inOpponentSuit > 2) {
@@ -1744,13 +1748,13 @@ export function getOvercall(
       if (hcp >= 12 && inOpponentSuit <= 2 && shortUnbid.length > 0) {
         parts.push(
           `A takeout double promises 3+ cards in every unbid suit, but you hold only ${shortUnbid
-            .map((s) => `${hand[s as keyof Hand]} ${s}`)
+            .map((s) => `${hand[s]} ${s}`)
             .join(" and ")} — so double is not available.`,
         );
       }
       const longestUnbid = suits.reduce(
         (best, s) => (s.count > best.count ? s : best),
-        { name: "", count: 0 },
+        { name: "clubs", count: 0 },
       );
       if (longestUnbid.count > 0 && longestUnbid.count < 5) {
         parts.push(
@@ -1767,10 +1771,7 @@ export function getOvercall(
         )
           lvl++;
         const hcpGate = lvl >= 3 ? "11+" : lvl === 2 ? "10+" : "8+";
-        const raggedLongest =
-          hand.goodSuitQuality === false &&
-          longestUnbid.count ===
-            Math.max(hand.spades, hand.hearts, hand.diamonds, hand.clubs);
+        const raggedLongest = suitQuality(hand, longestUnbid.name) === false;
         if (raggedLongest && longestUnbid.count >= 6 && hcp <= 10) {
           parts.push(
             `Your ${longestUnbid.count}-card ${longestUnbid.name} suit has preempt length, but it is too RAGGED for a preemptive jump — a preempt promises a GOOD suit (2 of the top 3 honors, or 3 of the top 5) since partner will trust it for sacrifices and leads. A natural ${lvl}-level overcall needs ${hcpGate} HCP, which you also lack (${hcp} HCP).`,

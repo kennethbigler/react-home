@@ -1,4 +1,7 @@
+import type { Holdings } from "@/components/games/bridge/header/bid-dialog/advisor/bidding/holdings";
 import { atom } from "jotai";
+import type { BiddingPosition } from "@/components/games/bridge/header/bid-dialog/advisor/bidding/types";
+import { getRelatives } from "@/components/games/bridge/header/bid-dialog/advisor/bidding/positions";
 import persistentAtom from "./storage";
 
 export type AboveScores = [
@@ -14,7 +17,60 @@ export interface PendingContract {
   suit: string;
   tricks: number;
   isWe: boolean;
+  declarerTricks?: number;
+  doubling?: "doubled" | "redoubled";
 }
+
+// Current deal only. Scoring can use the hand even if the auction was entered manually.
+export const bridgeHandAtom = atom<Holdings | null>(null);
+export const biddingPositionAtom = atom<BiddingPosition>(1);
+
+// A seat can repeat and an empty hand can remain null across deals.
+export const dealIdAtom = atom(0);
+const scoredDealsAtom = atom<
+  {
+    position: BiddingPosition;
+    hand: Holdings | null;
+    contract: PendingContract;
+  }[]
+>([]);
+
+const clearDealAtom = atom(null, (_get, set) => {
+  set(dealIdAtom, (id) => id + 1);
+  set(pendingContractAtom, null);
+  set(bridgeHandAtom, null);
+});
+
+export const resetRubberDealsAtom = atom(null, (_get, set) => {
+  set(scoredDealsAtom, []);
+  set(clearDealAtom);
+});
+
+// The dealer moves clockwise, so our position in the next auction moves back.
+export const nextDealAtom = atom(
+  null,
+  (get, set, contract?: PendingContract) => {
+    const position = get(biddingPositionAtom);
+    if (contract) {
+      const hand = get(bridgeHandAtom);
+      set(scoredDealsAtom, (deals) => [...deals, { position, hand, contract }]);
+    }
+    set(biddingPositionAtom, getRelatives(position).rho);
+    set(clearDealAtom);
+  },
+);
+
+export const undoScoredDealAtom = atom(null, (get, set) => {
+  const deals = get(scoredDealsAtom);
+  const last = deals.at(-1);
+  // Scores persist across reloads, private hand information does not.
+  if (!last) return;
+  set(scoredDealsAtom, deals.slice(0, -1));
+  set(dealIdAtom, (id) => id + 1);
+  set(biddingPositionAtom, last.position);
+  set(bridgeHandAtom, last.hand);
+  set(pendingContractAtom, last.contract);
+});
 
 export interface BridgeState {
   aboveScores: AboveScores;

@@ -594,3 +594,21 @@ describe("Bridge Score Helper", () => {
     });
   });
 });
+
+it("quadruples redoubled notrump contract points without multiplying honours", () => {
+  const result = useBridgeScorer(
+    7,
+    1,
+    true,
+    "NT",
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  );
+  expect(result.aboveTheLine).toBe(160);
+  expect(result.belowTheLine).toBe(250);
+});

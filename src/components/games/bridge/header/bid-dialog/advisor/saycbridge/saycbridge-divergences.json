@@ -1,6 +1,12 @@
 {
   "_about": "saycbridge cases where the Bid Advisor deliberately differs; the corpus test fails if any other case differs, or if a listed case changes its call or saycbridge changes the expected call it was reviewed against. UPSTREAM_DEBATABLE / UPSTREAM_WRONG = advisor call is acceptable per SAYC. NEEDS_CARD_DETAIL = depends on exact cards the advisor deliberately does not ask for. ENGINE_GAP = advisor is wrong (fix it, then delete the entry); there are none as of 2026-12-22.",
   "cases": {
+    "1ihfvpk": {
+      "verdict": "UPSTREAM_DEBATABLE",
+      "expected": "3♦",
+      "advisor": "3NT",
+      "reason": "ACBL SAYC specifies 3NT for a maximum without an outside ace or king. QT2 is only queen-high. The upstream treatment accepts a weaker feature."
+    },
     "109g1yy": {
       "verdict": "UPSTREAM_DEBATABLE",
       "expected": "4♠",
@@ -82,8 +88,8 @@
     "15ijwjo": {
       "verdict": "UPSTREAM_DEBATABLE",
       "expected": "3♠",
-      "advisor": "3♣",
-      "reason": "14 HCP after 2/1: 2♠/3♣/3♠ all arguable; skill silent on high-reverse strength."
+      "advisor": "2♠",
+      "reason": "With 14 HCP including a singleton king in partner's diamonds and only KJ10 in spades, prefer the minimum rebid. A forcing jump to 3♠ is a reasonable upgrade for shape."
     },
     "15kpusg": {
       "verdict": "UPSTREAM_DEBATABLE",
@@ -510,12 +516,6 @@
       "expected": "Double",
       "advisor": "Pass",
       "reason": "15 balanced balancing penalty X is reasonable; engine needs 16+. Optional tweak."
-    },
-    "1ssfddx": {
-      "verdict": "UPSTREAM_DEBATABLE",
-      "expected": "2♠",
-      "advisor": "3♣",
-      "reason": "5-5 minimum after 2/1: 2♠ vs 3♣ style."
     },
     "1stqcnn": {
       "verdict": "UPSTREAM_DEBATABLE",
@@ -990,12 +990,6 @@
       "expected": "2♠",
       "advisor": "4♥",
       "reason": "Advisor bids 4♥ game with 18 HCP + fit + singleton (triage: correct); saycbridge prefers a 2♠ cue-bid first."
-    },
-    "nsqkno": {
-      "verdict": "UPSTREAM_DEBATABLE",
-      "expected": "2♥",
-      "advisor": "3♣",
-      "reason": "13 HCP after 2/1: 2♥ vs 3♣; skill silent on 3-level new-suit strength."
     },
     "o92951": {
       "verdict": "NEEDS_CARD_DETAIL",
