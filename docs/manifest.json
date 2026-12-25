@@ -4,7 +4,7 @@
   "start_url": ".",
   "display": "standalone",
   "background_color": "#121212",
-  "theme_color": "#121212",
+  "theme_color": "#009688",
   "lang": "en-US",
   "description": "This is a site about Kenneth Bigler, Software Engineer at Intuit, including his work, interests, and resume",
   "icons": [
