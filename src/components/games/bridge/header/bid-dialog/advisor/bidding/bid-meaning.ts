@@ -584,10 +584,15 @@ export function getBidMeaning(
       matchedPartnerSuitBid.startsWith("2") &&
       prevHighBid !== matchedPartnerSuitBid &&
       !raiseAtGame
-    )
+    ) {
+      if (jumped)
+        return isPartner
+          ? `${bid}: opener's JUMP raise of your ${matchedPartnerSuitBid} over interference shows 16-18 support points, INVITATIONAL.`
+          : `${bid} from opponent: opener's jump raise over interference shows 16-18 support points, invitational.`;
       return isPartner
         ? `${bid}: the opener supporting your ${matchedPartnerSuitBid} over interference. The opponents pushed up the level, so this need not show extra strength.`
         : `${bid} from opponent: the opener supporting their partner's suit in competition. No extra strength promised.`;
+    }
     // The OPENER raising responder's 2-over-1 (10+) is a constructive raise
     // in a near-game-forcing auction — not the limited 6-9 single raise.
     if (

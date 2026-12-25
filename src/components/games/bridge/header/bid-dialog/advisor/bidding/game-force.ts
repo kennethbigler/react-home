@@ -144,6 +144,8 @@ export function gameForcingCall(
       belowThreeNT(call) &&
       flat[i - 2]?.call === "Double" &&
       flat[i - 2].seat === opener &&
+      // The opponents may have cue-bid our opening suit (Michaels).
+      call[1] !== opening[1] &&
       flat
         .slice(openIdx + 1, i - 2)
         .some((e) => !ours(e.seat) && isSuit(e.call) && e.call[1] === call[1])

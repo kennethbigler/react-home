@@ -20,7 +20,10 @@ import bridgeAtom, {
   newBridgeGame,
   bridgeHandAtom,
   pendingContractAtom,
+  dealIdAtom,
   nextDealAtom,
+  resetRubberDealsAtom,
+  undoScoredDealAtom,
   sum,
 } from "@/jotai/bridge-atom";
 import ScoreSummary from "./ScoreSummary";
@@ -40,11 +43,18 @@ import {
 type Honour = "aces" | "four" | "five" | null;
 
 const ScoreDialog = () => {
+  const dealId = useAtomValue(dealIdAtom);
+  return <DealScore key={dealId} />;
+};
+
+const DealScore = () => {
   const [
     { aboveScores, weBelow, theyBelow, weRubbers, theyRubbers, bids, ...other },
     setBridgeState,
   ] = useAtom(bridgeAtom);
   const nextDeal = useSetAtom(nextDealAtom);
+  const undoDeal = useSetAtom(undoScoredDealAtom);
+  const resetDeals = useSetAtom(resetRubberDealsAtom);
   const [pendingContract, setPendingContract] = useAtom(pendingContractAtom);
   const {
     gameIdx,
@@ -107,6 +117,7 @@ const ScoreDialog = () => {
     if (pendingContract) {
       setContractSuit(pendingContract.suit);
       setContractTricks(pendingContract.tricks);
+      setDeclarerTricks(pendingContract.declarerTricks ?? 7);
       setIsWe(pendingContract.isWe);
       setIsDouble(!!pendingContract.doubling);
       setIsRedouble(pendingContract.doubling === "redoubled");
@@ -136,16 +147,6 @@ const ScoreDialog = () => {
   const handleDoubleToggle = (_e: eIn, checked: boolean) => {
     setIsDouble(checked);
     if (!checked) setIsRedouble(false);
-  };
-
-  // Reset form to defaults
-  const resetForm = () => {
-    setContractSuit("NT");
-    setContractTricks(1);
-    setDeclarerTricks(7);
-    setIsDouble(false);
-    setIsRedouble(false);
-    setManual(null);
   };
 
   const { winner, madeBid, aboveTheLine, belowTheLine, otherSideHonours } =
@@ -199,29 +200,32 @@ const ScoreDialog = () => {
       ...other,
     });
 
-    nextDeal();
-    resetForm();
-    handleClose();
+    nextDeal({
+      suit: contractSuit,
+      tricks: contractTricks,
+      declarerTricks,
+      isWe,
+      doubling: isRedouble ? "redoubled" : isDouble ? "doubled" : undefined,
+    });
   };
 
   const handleUndo = () => {
-    const [we, they] = aboveScores[gameIdx];
-    const newWe = [...we.slice(0, -1)];
-    const newThey = [...they.slice(0, -1)];
-    const newWeBelow = [...weBelow.slice(0, -1)];
-    const newTheyBelow = [...theyBelow.slice(0, -1)];
-    const newBids = [...bids.slice(0, -1)];
+    // A made contract may already have advanced gameIdx to the next row.
+    const lastGame = aboveScores.findLastIndex(([we]) => we.length > 0);
+    if (lastGame < 0) return;
+    const [we, they] = aboveScores[lastGame];
     const newAboveScores: AboveScores = [...aboveScores];
-    newAboveScores[gameIdx] = [newWe, newThey];
+    newAboveScores[lastGame] = [we.slice(0, -1), they.slice(0, -1)];
     setBridgeState({
       aboveScores: newAboveScores,
-      weBelow: newWeBelow,
-      theyBelow: newTheyBelow,
+      weBelow: weBelow.slice(0, -1),
+      theyBelow: theyBelow.slice(0, -1),
       weRubbers,
       theyRubbers,
-      bids: newBids,
+      bids: bids.slice(0, -1),
       ...other,
     });
+    undoDeal();
     handleClose();
   };
 
@@ -256,10 +260,7 @@ const ScoreDialog = () => {
       theyRubbers: newTheyRubbers,
       ...newBridgeGame(),
     });
-    setCards(null);
-    setPendingContract(null);
-    resetForm();
-    handleClose();
+    resetDeals();
   };
 
   return (
@@ -349,13 +350,17 @@ const ScoreDialog = () => {
           <Button color="error" onClick={handleEnd}>
             End
           </Button>
-          <Button color="warning" onClick={handleUndo}>
+          <Button color="warning" onClick={handleUndo} disabled={!bids.length}>
             Undo
           </Button>
           <Button color="primary" onClick={handleClose}>
             Close
           </Button>
-          <Button color="secondary" onClick={handleSave}>
+          <Button
+            color="secondary"
+            onClick={handleSave}
+            disabled={weWins >= 2 || theyWins >= 2}
+          >
             Save
           </Button>
         </DialogActions>

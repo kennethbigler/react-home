@@ -207,7 +207,9 @@ function afterOwnDouble(
     !!context.myFirstBid &&
       isRealBid(context.myFirstBid) &&
       context.myFirstBid === context.auctionOpeningBid &&
-      !context.partnerOpened,
+      !context.partnerOpened
+      ? context.myFirstBid
+      : undefined,
     context.myActionWasBalancing ?? false,
   );
 }

@@ -698,7 +698,7 @@ export function getAfterOwnDouble(
   doubledBid?: string,
   /** I OPENED the auction — my double was a reopening double, not a
    *  "double then bid" strength sequence. */
-  iOpened = false,
+  myOpeningBid?: string,
   /** My double came in the balancing (pass-out) seat. */
   balancingDouble = false,
 ): BidRecommendation {
@@ -850,7 +850,7 @@ export function getAfterOwnDouble(
   // Strong doubler: show a 5-card MAJOR before raising partner's minor.
   if (
     !myDoubleWasNegative &&
-    !iOpened &&
+    !myOpeningBid &&
     hcp >= 17 &&
     partnerSuitName &&
     (partnerSuitName === "clubs" || partnerSuitName === "diamonds")
@@ -880,7 +880,7 @@ export function getAfterOwnDouble(
   // instead of notrump or passing.
   if (
     !myDoubleWasNegative &&
-    !iOpened &&
+    !myOpeningBid &&
     analysis.isBalanced &&
     hcp >= 19 &&
     hand.hasStopperInOpponentSuit === false &&
@@ -1276,7 +1276,7 @@ export function getAfterOwnDouble(
   // bid your suit") — passing now would bury the extra strength the double
   // was chosen to show. Bid the long suit if it is still available at or
   // below its game level.
-  if (!myDoubleWasNegative && !iOpened && hcp >= 17) {
+  if (!myDoubleWasNegative && !myOpeningBid && hcp >= 17) {
     const longAOD = longestSuitInfo(hand);
     const floorAOD = Math.max(
       opponentBid && isRealBid(opponentBid)
@@ -1323,6 +1323,7 @@ export function getAfterOwnDouble(
   // that shows 19+ and forces to game.)
   if (
     doubledSym &&
+    myOpeningBid?.[1] !== doubledSym &&
     partnerBid &&
     /^[2-4][♠♥♦♣]$/.test(partnerBid) &&
     partnerBid.endsWith(doubledSym)
@@ -1366,7 +1367,7 @@ export function getAfterOwnDouble(
   // takeout double (17+) and shortness in their suit, DOUBLE AGAIN.
   if (
     !myDoubleWasNegative &&
-    !iOpened &&
+    !myOpeningBid &&
     !partnerResponded &&
     hcp >= 17 &&
     oppSymAOD &&

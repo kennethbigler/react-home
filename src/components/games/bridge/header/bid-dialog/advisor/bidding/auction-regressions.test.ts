@@ -1255,3 +1255,41 @@ it("does not manufacture a heart fit opposite three-card support", () => {
   expect(bid("KQ82.A2.KJ543.92", "1S P")).toBe("2♥");
   expect(bid("AT9.5.AQ4.KQJT86", "1S P 2H P")).toBe("4♥");
 });
+
+describe("bidding | competitive calls in context", () => {
+  it("distinguishes a jump invitation from a forced minor rebid", () => {
+    expect(bid("KJ54.832.Q32.K32", "1D P 1N 2C 3D P")).toBe("3NT");
+    expect(bid("KJ54.832.Q32.K32", "1D P 1N 2H 3D P")).toBe("Pass");
+  });
+
+  it("allows a return to opener's suit after a Michaels cue-bid and reopening double", () => {
+    const hand = "AQ2.KJ853.62.K73";
+    const { context } = caseToInputs({
+      id: "",
+      group: "",
+      hand,
+      expected: "P",
+      history: "1D 2D P P X P 3D P",
+      vul: "None",
+    });
+    expect(context.gameForcingCall).toBeUndefined();
+    expect(bid(hand, "1D 2D P P X P 3D P")).toBe("Pass");
+    expect(recFor(hand, "1D 1H P P X P 2H P").category).toContain("Cue-Bid");
+  });
+
+  it("only offers a natural long suit when the opponents have not bid it", () => {
+    const hand = "7.3.AKQ832.A7654";
+    expect(bid(hand, "2D 2H")).toBe("Pass");
+    expect(bid(hand, "2D 2S")).toBe("3♥");
+  });
+
+  it("only recommends standing the double when 2NT is still the contract", () => {
+    const hand = "AQT.AT87.KQ3.AKT";
+    expect(recFor(hand, "P P 1H X P 1S P 2N P P X").category).toBe(
+      "Stand the Double of 2NT",
+    );
+    expect(recFor(hand, "P P 1H X P 1S P 2N 3C P X").category).not.toBe(
+      "Stand the Double of 2NT",
+    );
+  });
+});

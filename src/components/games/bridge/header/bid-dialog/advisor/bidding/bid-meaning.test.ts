@@ -326,3 +326,12 @@ it("explains the five hearts opener relies on after 1♠", () => {
   expect(meaningOf("1♠ P 2♥")).toMatch(/5\+ cards/);
   expect(meaningOf("1♠ P 2♥", "rho")).toMatch(/5\+ cards/);
 });
+
+it("distinguishes a forced competitive raise from an invitational jump", () => {
+  for (const role of ["partner", "rho"] as const) {
+    expect(meaningOf("1♥ 1♠ 2♣ 2♠ 3♣", role)).toMatch(/extra strength/i);
+    expect(meaningOf("1♥ 1♠ 2♣ 2♠ 4♣", role)).toMatch(
+      /16-18 support points, invitational/i,
+    );
+  }
+});

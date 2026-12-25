@@ -1,8 +1,11 @@
 import { Button } from "@mui/material";
-import { useState } from "react";
 import InfoPopup from "@/components/common/info-popover/InfoPopup";
-import { useAtom, useSetAtom } from "jotai";
-import { biddingPositionAtom, nextDealAtom } from "@/jotai/bridge-atom";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import {
+  biddingPositionAtom,
+  dealIdAtom,
+  nextDealAtom,
+} from "@/jotai/bridge-atom";
 import BidAdvisor from "./BidAdvisor";
 import BiddingTable from "./BiddingTable";
 import TabGroup from "@/components/common/tab-group/TabGroup";
@@ -10,12 +13,7 @@ import TabGroup from "@/components/common/tab-group/TabGroup";
 const BidDialog = () => {
   const [position, setPosition] = useAtom(biddingPositionAtom);
   const nextDeal = useSetAtom(nextDealAtom);
-  const [resetKey, setResetKey] = useState(0);
-
-  const newGame = () => {
-    nextDeal();
-    setResetKey((key) => key + 1);
-  };
+  const dealId = useAtomValue(dealIdAtom);
 
   return (
     <InfoPopup title="Bid" maxWidth={false} disableBackdropClose>
@@ -29,7 +27,7 @@ const BidDialog = () => {
         }}
         endAdornment={
           <Button
-            onClick={newGame}
+            onClick={() => nextDeal()}
             variant="outlined"
             size="small"
             color="secondary"
@@ -43,7 +41,7 @@ const BidDialog = () => {
             label: "Bid Advisor",
             content: (
               <BidAdvisor
-                key={resetKey}
+                key={dealId}
                 initialPosition={position}
                 onPositionChange={setPosition}
               />

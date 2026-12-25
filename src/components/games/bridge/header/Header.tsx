@@ -5,8 +5,7 @@ import ScoreDialog from "./score-dialog/ScoreDialog";
 import bridgeAtom, {
   bridgeRead,
   newBridgeGame,
-  bridgeHandAtom,
-  pendingContractAtom,
+  resetRubberDealsAtom,
 } from "@/jotai/bridge-atom";
 
 const Header = () => {
@@ -14,11 +13,9 @@ const Header = () => {
     useAtomValue(bridgeRead);
   const [{ weRubbers, theyRubbers }, setState] = useAtom(bridgeAtom);
 
-  const setHand = useSetAtom(bridgeHandAtom);
-  const setContract = useSetAtom(pendingContractAtom);
+  const resetDeals = useSetAtom(resetRubberDealsAtom);
   const handleNewGame = () => {
-    setHand(null);
-    setContract(null);
+    resetDeals();
     let newWeRubbers = weRubbers;
     let newTheyRubbers = theyRubbers;
 

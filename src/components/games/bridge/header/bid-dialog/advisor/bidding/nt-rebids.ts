@@ -43,9 +43,11 @@ export function getResponderNTRebid(
     myNTBid === "1NT" &&
     /^[34][♣♦]$/.test(partnerNaturalBid) &&
     partnerFirstBid === "1" + partnerNaturalBid[1] &&
-    [interferenceLho, interferenceRho].some((b) =>
-      b?.startsWith(String(Number(partnerNaturalBid[0]) - 1)),
-    ) &&
+    !isJumpOver(partnerNaturalBid, [
+      myNTBid,
+      interferenceLho,
+      interferenceRho,
+    ]) &&
     hcp <= 10
   ) {
     return rec(

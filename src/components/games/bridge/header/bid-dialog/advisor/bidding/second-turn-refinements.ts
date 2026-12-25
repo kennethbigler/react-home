@@ -557,7 +557,8 @@ export function refineAdvancerRebid(
     myPrev === "2NT" &&
     context.lastCall === "Double" &&
     isRealBid(pBid) &&
-    BID_ORDER.indexOf(pBid) < BID_ORDER.indexOf(myPrev)
+    BID_ORDER.indexOf(pBid) < BID_ORDER.indexOf(myPrev) &&
+    highestBid([myPrev, context.lhoBid, context.rhoBid]) === myPrev
   ) {
     return rec(
       hand,

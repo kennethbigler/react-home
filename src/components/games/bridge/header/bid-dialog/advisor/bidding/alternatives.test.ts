@@ -1,3 +1,4 @@
+import { evaluateHoldings } from "./holdings";
 import { describe, expect, it } from "vitest";
 import { getAlternatives } from "./alternatives";
 import { deriveSituation } from "./derive-situation";
@@ -46,4 +47,28 @@ describe("bidding | alternatives (why not)", () => {
     // joined so a failure prints every why-not line
     expect(alts.map((a) => a.whyNot).join("\n")).toMatch(/stopper/);
   });
+});
+
+it("can vary suit quality without changing the actual holdings", () => {
+  const context = {
+    situation: "overcalling",
+    lhoBid: "1NT",
+    rhoBid: "2♦",
+    auctionOpeningBid: "1NT",
+  } as const;
+  const cards = {
+    clubs: "xx",
+    diamonds: "Axxxx",
+    hearts: "Kxx",
+    spades: "Jxx",
+  };
+  const h = evaluateHoldings(cards, context);
+  const rec = getRecommendation(h, context);
+  expect(rec.bid).toBe("Pass");
+  const double = getAlternatives(h, context, rec).find(
+    (alt) => alt.bid === "Double",
+  );
+  expect(double?.whyNot).toContain("stronger long suit");
+  expect(h.holdings).toBe(cards);
+  expect(getRecommendation(h, context).bid).toBe("Pass");
 });

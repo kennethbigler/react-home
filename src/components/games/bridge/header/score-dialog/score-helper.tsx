@@ -50,6 +50,7 @@ const useBridgeScorer = (
     } else if (contractSuit === "NT") {
       aboveTheLine = 40 + (contractTricks - 1) * 30;
     }
+    aboveTheLine *= isRedouble ? 4 : isDouble ? 2 : 1;
   }
 
   // --------------------     Below the Line     -------------------- //

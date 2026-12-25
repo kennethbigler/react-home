@@ -1850,6 +1850,7 @@ export function getResponseToWeak2(
   const newSuitBid = suitBidLevel(newSuit.name, 3);
   if (
     newSuit.name !== partnerSuit &&
+    newSuit.name !== suitFromBid(interferenceBid) &&
     newSuit.length >= 6 &&
     hand.goodSuitQuality !== false &&
     suitPoints >= 15 &&
