@@ -5,13 +5,8 @@
  */
 import { SUIT_RANK } from "./hand-evaluation";
 import { BID_ORDER, isJumpOver, isRealBid, isTwoOverOne } from "./bid-order";
-import { getRelatives } from "./positions";
+import { getRelatives, type AuctionCall } from "./positions";
 import type { BiddingPosition } from "./types";
-
-interface Call {
-  seat: BiddingPosition;
-  call: string;
-}
 
 const isSuit = (b: string) => /^[1-7][♣♦♥♠]$/.test(b);
 const belowThreeNT = (b: string) =>
@@ -25,7 +20,7 @@ const belowThreeNT = (b: string) =>
  * responder's new suit at the 3-level after opener's rebid.
  */
 export function gameForcingCall(
-  flat: readonly Call[],
+  flat: readonly AuctionCall[],
   me: BiddingPosition,
 ): string | undefined {
   const { partner } = getRelatives(me);
@@ -215,7 +210,7 @@ export function gameForcingCall(
  * the opponents bid is game-forcing.
  */
 function defendersGameForce(
-  flat: readonly Call[],
+  flat: readonly AuctionCall[],
   ours: (s: BiddingPosition) => boolean,
   openIdx: number,
 ): string | undefined {

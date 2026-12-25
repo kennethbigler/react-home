@@ -6,7 +6,7 @@
  */
 import { getBidMeaning, type BidMeaningContext } from "./bid-meaning";
 import { cheapestBidAbove, isRealBid } from "./bid-order";
-import { getRelatives } from "./positions";
+import { callsBefore, getRelatives, type AuctionCall } from "./positions";
 import type { AuctionState, BiddingPosition } from "./types";
 
 type SuitSym = "♠" | "♥" | "♦" | "♣";
@@ -35,36 +35,16 @@ const suitOf = (bid: string) => bid.slice(1) as SuitSym;
 const levelOf = (bid: string) => Number(bid[0]);
 const isSuitBid = (b: string) => /^[1-7][♠♥♦♣]$/.test(b);
 
-interface Flat {
-  seat: BiddingPosition;
-  call: string;
-}
-
-function flatten(state: AuctionState): Flat[] {
-  const out: Flat[] = [];
-  for (const r of state.completedRounds) {
-    for (const s of [1, 2, 3, 4] as BiddingPosition[]) {
-      if (r[s] !== undefined) out.push({ seat: s, call: r[s] });
-    }
-  }
-  for (const s of [1, 2, 3, 4] as BiddingPosition[]) {
-    if (s < state.myPosition && state.currentRound[s] !== undefined) {
-      out.push({ seat: s, call: state.currentRound[s] });
-    }
-  }
-  return out;
-}
-
 /** The tooltip context for `seat`'s call, given the calls made before it. */
 export function bidMeaningContext(
-  before: readonly Flat[],
+  before: readonly AuctionCall[],
   seat: BiddingPosition,
 ): BidMeaningContext {
   const { partner } = getRelatives(seat);
-  const latest = (pred: (e: Flat) => boolean) =>
-    [...before].reverse().find(pred)?.call;
-  const first = (pred: (e: Flat) => boolean) => before.find(pred)?.call;
-  const lastNonPass = [...before].reverse().find((e) => e.call !== "Pass");
+  const latest = (pred: (e: AuctionCall) => boolean) =>
+    before.findLast(pred)?.call;
+  const first = (pred: (e: AuctionCall) => boolean) => before.find(pred)?.call;
+  const lastNonPass = before.findLast((e) => e.call !== "Pass");
   // Pass-out (balancing) seat for a call at index `i`: the two calls just
   // before it were passes, and someone had made a real bid earlier.
   const balancingAt = (i: number) =>
@@ -76,7 +56,6 @@ export function bidMeaningContext(
     (e) => e.seat === partner && isRealBid(e.call),
   );
   const partnerLast = before[partnerLastReal]?.call;
-  const isSuitBid = (b: string) => /^[1-7][♣♦♥♠]$/.test(b);
   return {
     prevHighBid: latest((e) => isRealBid(e.call)),
     bidderPreviousBid: latest((e) => e.seat === seat && e.call !== "Pass"),
@@ -127,7 +106,7 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
   const rel = getRelatives(me);
   const relOf = (s: BiddingPosition): SeatKnowledge["relationship"] =>
     s === rel.partner ? "partner" : s === rel.lho ? "lho" : "rho";
-  const flat = flatten(state);
+  const flat = callsBefore(state.completedRounds, state.currentRound, me);
   const know = new Map<BiddingPosition, SeatKnowledge>();
   for (const s of [rel.partner, rel.lho, rel.rho]) {
     know.set(s, {
@@ -153,7 +132,7 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
   let openingIdx = -1;
   flat.forEach(({ seat, call }, i) => {
     const before = flat.slice(0, i);
-    const lastReal = [...before].reverse().find((e) => isRealBid(e.call));
+    const lastReal = before.findLast((e) => isRealBid(e.call));
     const { partner } = getRelatives(seat);
     const seatActed = before.some((e) => e.seat === seat && e.call !== "Pass");
     const partnerFirst = before.find(

@@ -32,21 +32,19 @@ const TopBar = ({ toggleOpen, textColor }: TopBarProps) => {
     >
       <Toolbar disableGutters>
         <div className="flex-container">
-          <div style={{ alignItems: "center" }}>
-            <IconButton
-              aria-label="Menu"
-              onClick={toggleOpen}
-              color={textColor}
-              sx={{ "@media (display-mode: standalone)": { color: "inherit" } }}
-              title="Icon Menu Button"
-              size="large"
-            >
-              <MenuIcon />
-              <Typography variant="h6" color={textColor}>
-                &nbsp;Menu
-              </Typography>
-            </IconButton>
-          </div>
+          <IconButton
+            aria-label="Menu"
+            onClick={toggleOpen}
+            color={textColor}
+            sx={{ "@media (display-mode: standalone)": { color: "inherit" } }}
+            title="Icon Menu Button"
+            size="large"
+          >
+            <MenuIcon />
+            <Typography variant="h6" color={textColor}>
+              &nbsp;Menu
+            </Typography>
+          </IconButton>
           <div style={{ marginRight: 15 }}>
             <ThemeSettings />
           </div>
