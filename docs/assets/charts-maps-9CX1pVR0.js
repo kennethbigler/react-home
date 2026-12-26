@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-CGguqr29.js";import{Mn as t,jn as n,t as r}from"./charts-core-BrYeaKhf.js";var i;function a(){return(a=e((()=>{t(),r(),n.product=`Highmaps`,i=n})))()}export{a as n,i as t};

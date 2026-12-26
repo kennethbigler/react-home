@@ -21,6 +21,11 @@ export interface PendingContract {
   doubling?: "doubled" | "redoubled";
 }
 
+export const bridgeSuitOrderAtom = persistentAtom<"hand" | "value">(
+  "bridgeSuitOrder",
+  "hand",
+);
+
 // Current deal only. Scoring can use the hand even if the auction was entered manually.
 export const bridgeHandAtom = atom<Holdings | null>(null);
 export const biddingPositionAtom = atom<BiddingPosition>(1);

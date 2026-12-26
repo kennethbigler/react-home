@@ -20,13 +20,9 @@ const TopBar = ({ toggleOpen, textColor }: TopBarProps) => {
 
   return (
     <AppBar
-      sx={{
-        "@media (display-mode: standalone)": {
-          bgcolor: "primary.main",
-          color: "primary.contrastText",
-          backgroundImage: "none",
-        },
-      }}
+      color="primary"
+      enableColorOnDark
+      sx={{ backgroundImage: "none" }}
       style={spanTopStyles}
       className={`header-${theme.mode}-theme`}
     >
@@ -36,7 +32,6 @@ const TopBar = ({ toggleOpen, textColor }: TopBarProps) => {
             aria-label="Menu"
             onClick={toggleOpen}
             color={textColor}
-            sx={{ "@media (display-mode: standalone)": { color: "inherit" } }}
             title="Icon Menu Button"
             size="large"
           >

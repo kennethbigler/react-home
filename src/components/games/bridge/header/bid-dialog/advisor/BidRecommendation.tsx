@@ -20,8 +20,6 @@ interface BidRecommendationProps {
   recommendation: BidRecommendationType;
   /** Other calls the advisor considered, with what would make each right. */
   alternatives?: AlternativeBid[];
-  /** Optional "what we know so far" panel, shown above Why This Bid. */
-  knowledge?: React.ReactNode;
 }
 
 const CONFIDENCE_COLOR: Record<string, "success" | "warning" | "error"> = {
@@ -33,7 +31,6 @@ const CONFIDENCE_COLOR: Record<string, "success" | "warning" | "error"> = {
 export default function BidRecommendation({
   recommendation: rec,
   alternatives = [],
-  knowledge,
 }: BidRecommendationProps) {
   const closeCall = alternatives.find((a) => a.closeCall);
   const {
@@ -120,7 +117,6 @@ export default function BidRecommendation({
         </Typography>
       </Box>
       <Divider sx={{ mb: 2 }} />
-      {knowledge}
       {/* Why this bid */}
       <Box
         sx={{

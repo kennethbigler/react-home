@@ -1,5 +1,6 @@
 import { Card } from "@/components/games/game-table/board/card/Card";
-import { useState } from "react";
+import { useAtom } from "jotai";
+import { bridgeSuitOrderAtom } from "@/jotai/bridge-atom";
 import {
   Box,
   IconButton,
@@ -38,7 +39,7 @@ export default function HandInput({
   weakTwoSuit,
   onChange,
 }: HandInputProps) {
-  const [order, setOrder] = useState<"hand" | "value">("hand");
+  const [order, setOrder] = useAtom(bridgeSuitOrderAtom);
   const suits = order === "hand" ? HAND_ORDER : VALUE_ORDER;
   const { total: totalCards, error } = validateHoldings(cards);
 
@@ -95,9 +96,6 @@ export default function HandInput({
           </ToggleButtonGroup>
         </Box>
       </Box>
-      <Typography variant="body2" color="text.secondary">
-        Count all cards, then select the honors you hold.
-      </Typography>
       <Box
         sx={{
           display: "grid",

@@ -208,10 +208,10 @@ describe("games | bridge | BidAdvisor", () => {
     expect(screen.getByLabelText("Recommended bid")).toBeInTheDocument();
   });
 
-  it("position 1 shows 'You are the dealer' message with no dropdowns", () => {
+  it("position 1 shows my bid without a dealer message", () => {
     render(<BidAdvisor />);
-    // Default is position 1
-    expect(screen.getByText(/you are the dealer/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("My bid")).toBeInTheDocument();
+    expect(screen.queryByText(/you are the dealer/i)).not.toBeInTheDocument();
   });
 
   it("position 2 shows one dropdown for prior bid", () => {

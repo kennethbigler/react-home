@@ -189,7 +189,13 @@ describe("games | bridge | BidDialog", () => {
     fireEvent.click(screen.getByLabelText("Ace of hearts"));
     expect(screen.getByLabelText("Ace of hearts")).toBeChecked();
 
+    fireEvent.click(screen.getByRole("button", { name: "Value" }));
     fireEvent.click(screen.getByRole("button", { name: /new game/i }));
+    expect(screen.getByRole("button", { name: "Value" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Hand" }));
 
     await waitFor(() => {
       // Remounted BidAdvisor → HCP back to the default 0
