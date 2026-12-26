@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CGguqr29.js";import{g as t}from"./react-vendor-a8YFK8Fz.js";import{b as n}from"./ChartShell-Dqxd8PTk.js";function r(e){return null}function i(){return(i=e((()=>{t(),n(),r.type=`Series`,r._HCReact={type:`Series`,HCOption:`series.column`,childOption:`series.column`}})))()}export{i as n,r as t};

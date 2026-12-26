@@ -2,16 +2,16 @@
  * "What we know so far": what each other player's calls have promised —
  * an HCP range and minimum suit lengths — inferred from the public auction
  * alone (never from anyone's cards). Only the well-defined SAYC calls
- * narrow the ranges; every call also carries its tooltip meaning.
+ * narrow the ranges.
  */
-import { getBidMeaning, type BidMeaningContext } from "./bid-meaning";
+import type { BidMeaningContext } from "./bid-meaning";
 import { cheapestBidAbove, isRealBid, isTwoOverOne } from "./bid-order";
 import { callsBefore, getRelatives, type AuctionCall } from "./positions";
 import type { AuctionState, BiddingPosition } from "./types";
 
 type SuitSym = "♠" | "♥" | "♦" | "♣";
 
-export interface SeatKnowledge {
+interface SeatKnowledge {
   seat: BiddingPosition;
   relationship: "partner" | "lho" | "rho";
   hcpMin: number;
@@ -22,7 +22,7 @@ export interface SeatKnowledge {
   maxLength: Partial<Record<SuitSym, number>>;
   balanced: boolean;
   feature?: SuitSym;
-  calls: { call: string; meaning: string }[];
+  calls: string[];
 }
 
 const SUITS: SuitSym[] = ["♠", "♥", "♦", "♣"];
@@ -287,9 +287,9 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
       )
         return;
       if (opener && ownBids.length === 1 && response && unopposed) {
-        const oneLevel = /^1[♣♦♥♠]$/.test(response);
-        promise(k, suit, oneLevel || jump ? 6 : 5);
-        if (oneLevel) {
+        // A minimum opener may repeat five cards to avoid an unaffordable reverse.
+        promise(k, suit, jump ? 6 : 5);
+        if (/^1[♣♦♥♠]$/.test(response)) {
           if (jump) narrow(k, 15, 18);
           else narrow(k, 0, 15);
         }
@@ -365,16 +365,7 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
     const opening = openingIdx >= 0 ? flat[openingIdx] : undefined;
     const k = know.get(seat);
 
-    if (k) {
-      k.calls.push({
-        call,
-        meaning: getBidMeaning(
-          call,
-          k.relationship,
-          bidMeaningContext(before, seat),
-        ),
-      });
-    }
+    k?.calls.push(call);
 
     // ── Before anyone has opened ──────────────────────────────────────────
     if (!opening) {

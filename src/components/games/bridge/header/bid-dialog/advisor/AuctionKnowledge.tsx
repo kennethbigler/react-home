@@ -45,7 +45,7 @@ export default function AuctionKnowledge({
               variant="caption"
               color="text.secondary"
             >
-              {colorSuits(k.calls.map(({ call }) => call).join(" → "))}
+              {colorSuits(k.calls.join(" → "))}
             </Typography>
           </Typography>
         ))}

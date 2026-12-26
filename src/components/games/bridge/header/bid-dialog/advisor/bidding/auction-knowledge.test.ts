@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeKnowledge, inferAuctionKnowledge } from "./auction-knowledge";
+import { caseToInputs } from "../saycbridge/saycbridge-hand";
+import { getRecommendation } from "./router";
 import type { AuctionState } from "./types";
 
 const know = (state: AuctionState) =>
@@ -246,13 +248,32 @@ it("shows delayed support after fourth suit forcing without inferring fourth sui
   expect(k.lho).toBe("6+ HCP · 4+♠");
 });
 
+it("allows a simple club rebid on five clubs when a diamond reverse would overstate strength", () => {
+  const { hand, context } = caseToInputs({
+    id: "five-club-rebid",
+    group: "rebids",
+    hand: "AKQ32.K432.7.J32",
+    history: "1C P 1H P",
+    expected: "2C",
+    vul: "None",
+  });
+  const { bid } = getRecommendation(hand, context);
+  expect(bid).toBe("2♣");
+  const k = know({
+    myPosition: 3,
+    completedRounds: [{ 1: "1♣", 2: "Pass", 3: "1♥", 4: "Pass" }],
+    currentRound: { 1: bid },
+  });
+  expect(k.partner).toBe("10–15 HCP · 5+♣");
+});
+
 it.each([
   ["1NT", "2NT", "Pass", "15 HCP · balanced"],
   ["1NT", "2NT", "3NT", "16–17 HCP · balanced"],
   ["1NT", "2♦", "3♥", "17 HCP · balanced · 4+♥"],
   ["1NT", "2♣", "2♦", "15–17 HCP · balanced · ≤3♠ · ≤3♥"],
   ["1NT", "2♣", "2♠", "15–17 HCP · balanced · 4+♠ · ≤3♥"],
-  ["1♣", "1♥", "2♣", "10–15 HCP · 6+♣"],
+  ["1♣", "1♥", "3♣", "15–18 HCP · 6+♣"],
   ["1♣", "1♥", "2♥", "10–15 HCP · 4+♥ · 3+♣"],
   ["1♣", "1♥", "2♦", "17–21 HCP · 4+♦ · 5+♣"],
   ["1♣", "1NT", "2NT", "18–19 HCP · balanced · 3+♣"],
