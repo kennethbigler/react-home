@@ -131,9 +131,11 @@ describe("games | bridge | AuctionContext", () => {
 
   // ── Dynamic dropdown count based on position ──────────────────────────────────
 
-  it("position 1 shows dealer message in the current round section", () => {
+  it("position 1 starts with my bid and no prior calls", () => {
     renderAuctionContext({ ...defaultState, myPosition: 1 });
-    expect(screen.getByText(/you are the dealer/i)).toBeInTheDocument();
+    expect(screen.getAllByRole("combobox")[0]).toBe(
+      screen.getByLabelText("My bid"),
+    );
     // The "current round" section itself has no before-me dropdowns; the
     // complete-this-round section will show after-me slots (LHO/Partner/RHO)
     expect(screen.queryByLabelText("RHO (1st)")).not.toBeInTheDocument();
@@ -783,4 +785,26 @@ describe("games | bridge | AuctionContext", () => {
     expect(options.getByText("2NT")).toBeInTheDocument();
     expect(options.getByText("Redouble")).toBeInTheDocument();
   });
+});
+
+it("previews partner's transfer immediately without submitting the round", () => {
+  const onChange = vi.fn();
+  render(
+    <AuctionContextInput
+      state={{ ...defaultState, myPosition: 1 }}
+      myHcp={16}
+      recommendedBid="1NT"
+      onChange={onChange}
+      weVulnerable={false}
+      theyVulnerable={false}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByLabelText("Partner (3rd)"));
+  fireEvent.click(
+    within(screen.getByRole("listbox")).getByText(byTextContent("2♥")),
+  );
+  expect(
+    screen.getByRole("region", { name: "What We Know So Far" }),
+  ).toHaveTextContent("5+♠");
+  expect(onChange).not.toHaveBeenCalled();
 });

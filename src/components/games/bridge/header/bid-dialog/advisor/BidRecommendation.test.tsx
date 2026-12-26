@@ -184,7 +184,6 @@ describe("games | bridge | BidRecommendation", () => {
             closeCall: true,
           },
         ]}
-        knowledge={<div>What We Know So Far</div>}
       />,
     );
     expect(screen.getByText("Other Bids Considered")).toBeInTheDocument();
@@ -195,6 +194,5 @@ describe("games | bridge | BidRecommendation", () => {
       "Confidence: Medium",
     );
     expect(screen.getByText(/Close call:/)).toBeInTheDocument();
-    expect(screen.getByText("What We Know So Far")).toBeInTheDocument();
   });
 });

@@ -1846,12 +1846,12 @@ export function getBidMeaning(
 
     case "1♣":
       return isPartner
-        ? "Opening 1♣: typically 12–21 pts, often 3+ clubs or a balanced hand with no 5-card major."
-        : "Opening 1♣ from opponent: 12–21 pts, natural clubs or balanced.";
+        ? "Opening 1♣: typically 12–21 pts, 3+ clubs. Without a five-card major, choose the longer minor or 1♣ with 3-3 in the minors."
+        : "Opening 1♣ from opponent: 12–21 pts, 3+ clubs. With 3-3 minors and no five-card major, clubs win the tie.";
     case "1♦":
       return isPartner
-        ? "Opening 1♦: 12–21 pts, no 5-card major. Usually 4+ diamonds (3 only with exactly 4-4-3-2 shape)."
-        : "Opening 1♦ from opponent: 12–21 pts, natural diamonds (usually 4+).";
+        ? "Opening 1♦: 12–21 pts, usually 4+ diamonds (3 only with 4-4-3-2). With 4-4 minors and no five-card major, choose diamonds."
+        : "Opening 1♦ from opponent: 12–21 pts, natural diamonds (usually 4+). With 4-4 minors and no five-card major, diamonds win the tie.";
     case "1♥":
       return isPartner
         ? "Opening 1♥: 12–21 pts, 5+ hearts (SAYC 5-card major)."

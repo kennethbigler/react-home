@@ -5,7 +5,7 @@
  * narrow the ranges; every call also carries its tooltip meaning.
  */
 import { getBidMeaning, type BidMeaningContext } from "./bid-meaning";
-import { cheapestBidAbove, isRealBid } from "./bid-order";
+import { cheapestBidAbove, isRealBid, isTwoOverOne } from "./bid-order";
 import { callsBefore, getRelatives, type AuctionCall } from "./positions";
 import type { AuctionState, BiddingPosition } from "./types";
 
@@ -21,6 +21,7 @@ export interface SeatKnowledge {
   /** Maximum length (e.g. shortness promised by a takeout double). */
   maxLength: Partial<Record<SuitSym, number>>;
   balanced: boolean;
+  feature?: SuitSym;
   calls: { call: string; meaning: string }[];
 }
 
@@ -121,13 +122,236 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
     });
   }
   const narrow = (k: SeatKnowledge, min: number, max: number) => {
+    if (min > k.hcpMax || max < k.hcpMin) return;
     k.hcpMin = Math.max(k.hcpMin, min);
     k.hcpMax = Math.min(k.hcpMax, max);
-    if (k.hcpMin > k.hcpMax) k.hcpMax = k.hcpMin; // conflicting inferences
   };
   const promise = (k: SeatKnowledge, sym: SuitSym, n: number) => {
     k.minLength[sym] = Math.max(k.minLength[sym] ?? 0, n);
   };
+
+  // Refine only calls whose meaning is established by the preceding auction.
+  // In particular, a transfer, fourth suit or cue-bid need not show length.
+  function refine(
+    k: SeatKnowledge,
+    call: string,
+    before: AuctionCall[],
+    opening: AuctionCall,
+  ) {
+    const { partner } = getRelatives(k.seat);
+    const ownBids = before.filter(
+      (e) => e.seat === k.seat && isRealBid(e.call),
+    );
+    const partnerBids = before.filter(
+      (e) => e.seat === partner && isRealBid(e.call),
+    );
+    const first = ownBids[0]?.call;
+    const response = partnerBids[0]?.call;
+    const lastPartner = partnerBids.at(-1)?.call;
+    const opener = opening.seat === k.seat;
+    const responding = opening.seat === partner;
+    const unopposed = before.every(
+      (e) => e.seat === partner || e.seat === k.seat || e.call === "Pass",
+    );
+    if (!first) return;
+
+    if (opening.call === "1NT" && unopposed) {
+      if (opener && ownBids.length === 1 && response === "2NT") {
+        if (call === "Pass") narrow(k, 15, 15);
+        if (call === "3NT") narrow(k, 16, 17);
+      }
+      if (
+        opener &&
+        ownBids.length === 1 &&
+        ((response === "2♦" && call === "3♥") ||
+          (response === "2♥" && call === "3♠"))
+      ) {
+        narrow(k, 17, 17);
+        promise(k, suitOf(call), 4);
+      }
+      if (opener && ownBids.length === 1 && response === "2♣") {
+        if (call === "2♦" || call === "2♠") k.maxLength["♥"] = 3;
+        if (call === "2♦") k.maxLength["♠"] = 3;
+        if (call === "2♥" || call === "2♠") promise(k, suitOf(call), 4);
+      }
+      if (responding && ownBids.length === 1 && first === "2♣" && lastPartner) {
+        if (call === "2NT") narrow(k, 8, 9);
+        if (call === "3NT") narrow(k, 10, 15);
+        if (
+          /^2[♥♠]$/.test(lastPartner) &&
+          /^[34][♥♠]$/.test(call) &&
+          call[1] === lastPartner[1]
+        ) {
+          promise(k, suitOf(call), 4);
+          if (call[0] === "3") narrow(k, 8, 9);
+        }
+      }
+      if (
+        responding &&
+        ownBids.length === 1 &&
+        (first === "2♦" || first === "2♥")
+      ) {
+        const major = first === "2♦" ? "♥" : "♠";
+        if (lastPartner !== "2" + major) return;
+        if (call === "Pass") narrow(k, 0, 7);
+        if (call === "2NT" || call === "3" + major) narrow(k, 8, 9);
+        if (call === "3NT" || call === "4" + major) narrow(k, 10, 15);
+        if (call === "3" + major || call === "4" + major) promise(k, major, 6);
+        if (call === "2NT" || call === "3NT") k.maxLength[major] = 5;
+      }
+      if (
+        opener &&
+        ownBids.length === 2 &&
+        (response === "2♦" || response === "2♥") &&
+        (lastPartner === "3NT" || lastPartner === "2NT") &&
+        ownBids[1].call === (response === "2♦" ? "2♥" : "2♠")
+      ) {
+        const major = suitOf(ownBids[1].call);
+        if (call === "Pass" || call === "3NT") k.maxLength[major] = 2;
+        if (call === "3" + major || call === "4" + major) promise(k, major, 3);
+      }
+      return;
+    }
+    if (
+      opener &&
+      /^2[♦♥♠]$/.test(first) &&
+      response === "2NT" &&
+      ownBids.length === 1 &&
+      unopposed &&
+      /^3/.test(call)
+    ) {
+      if (call[1] === first[1]) narrow(k, 5, 8);
+      else {
+        narrow(k, 9, 11);
+        if (isSuitBid(call)) k.feature = suitOf(call);
+      }
+      return;
+    }
+    if (!/^1[♣♦♥♠]$/.test(opening.call)) return;
+    if (
+      opener &&
+      ownBids.length === 1 &&
+      response &&
+      (/^1[♣♦♥♠]$/.test(response) || response === "1NT") &&
+      unopposed &&
+      (call === "1NT" || call === "2NT")
+    ) {
+      k.balanced = true;
+      if (call === "1NT") narrow(k, 12, 14);
+      else narrow(k, 18, 19);
+      if (call === "1NT" && /[♥♠]/.test(response))
+        k.maxLength[suitOf(response)] = 3;
+      return;
+    }
+    if (
+      responding &&
+      ownBids.length === 1 &&
+      unopposed &&
+      lastPartner === "1NT" &&
+      isSuitBid(first)
+    ) {
+      if (call === "Pass") narrow(k, 0, 10);
+      if (call === "2NT") narrow(k, 11, 12);
+      if (call === "3NT") narrow(k, 13, 18);
+    }
+    if (!isSuitBid(call) || levelOf(call) > 3 || !isSuitBid(first)) return;
+    const suit = suitOf(call);
+    const firstSuit = suitOf(first);
+    const opponents = before.filter(
+      (e) => e.seat !== partner && e.seat !== k.seat && isSuitBid(e.call),
+    );
+    if (opponents.some((e) => suitOf(e.call) === suit)) return;
+    const prior = before.findLast((e) => isRealBid(e.call))?.call;
+    const jump = cheapestBidAbove(prior, suit) !== call;
+    if (
+      opener &&
+      unopposed &&
+      ownBids.length === 2 &&
+      response &&
+      /^1[♥♠]$/.test(response) &&
+      isSuitBid(ownBids[1].call) &&
+      lastPartner &&
+      isSuitBid(lastPartner) &&
+      new Set([firstSuit, response[1], ownBids[1].call[1], lastPartner[1]])
+        .size === 4
+    ) {
+      // After fourth-suit forcing, show delayed three-card support or extra length.
+      if (suit === response[1]) promise(k, suit, 3);
+      if (suit === firstSuit) promise(k, suit, 6);
+      return;
+    }
+    if (suit === firstSuit) {
+      if (
+        !k.minLength[suit] ||
+        partnerBids.some((e) => isSuitBid(e.call) && suitOf(e.call) === suit)
+      )
+        return;
+      if (opener && ownBids.length === 1 && response && unopposed) {
+        const oneLevel = /^1[♣♦♥♠]$/.test(response);
+        promise(k, suit, oneLevel || jump ? 6 : 5);
+        if (oneLevel) {
+          if (jump) narrow(k, 15, 18);
+          else narrow(k, 0, 15);
+        }
+      } else if (
+        responding &&
+        unopposed &&
+        ownBids.length === 1 &&
+        lastPartner &&
+        /^1[♣♦♥♠]$/.test(first)
+      ) {
+        promise(k, suit, lastPartner === "1NT" || jump ? 6 : 5);
+        if (lastPartner === "1NT") narrow(k, jump ? 11 : 0, jump ? 12 : 10);
+      } else if (
+        !responding &&
+        !opener &&
+        (k.minLength[suit] ?? 0) >= 5 &&
+        first[1] !== opening.call[1]
+      ) {
+        promise(k, suit, 6);
+      }
+      return;
+    }
+    if (lastPartner && isSuitBid(lastPartner) && suitOf(lastPartner) === suit) {
+      if (
+        opener &&
+        ownBids.length === 1 &&
+        response === lastPartner &&
+        unopposed &&
+        /[♥♠]/.test(lastPartner)
+      ) {
+        promise(k, suit, levelOf(lastPartner) === 1 ? 4 : 3);
+        if (levelOf(lastPartner) === 1) narrow(k, 0, jump ? 18 : 15);
+      } else if (
+        responding &&
+        unopposed &&
+        partnerBids.length === 2 &&
+        lastPartner[1] !== opening.call[1] &&
+        levelOf(call) === 3
+      ) {
+        promise(k, suit, 4);
+      }
+      return;
+    }
+    if (
+      opener &&
+      ownBids.length === 1 &&
+      response &&
+      unopposed &&
+      (/^1[♣♦♥♠]$/.test(response) ||
+        response === "1NT" ||
+        isTwoOverOne(first, response))
+    ) {
+      if (response[1] === first[1]) return;
+      promise(k, suit, 4);
+      const reverse =
+        levelOf(call) === 2 && "♣♦♥♠".indexOf(suit) > "♣♦♥♠".indexOf(firstSuit);
+      if (levelOf(call) > 1 && !jump && !isTwoOverOne(first, response))
+        promise(k, firstSuit, 5);
+      if (jump) narrow(k, 18, 21);
+      else if (reverse) narrow(k, 17, 21);
+    }
+  }
 
   let openingIdx = -1;
   flat.forEach(({ seat, call }, i) => {
@@ -189,7 +413,11 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
       }
       return;
     }
-    if (!k || seatActed) return; // only first actions are narrowed
+    if (!k) return;
+    if (seatActed) {
+      refine(k, call, before, opening);
+      return;
+    }
 
     const partnerOpened = opening.seat === partner;
     const rhoCall = before[before.length - 1]?.call;
@@ -252,6 +480,17 @@ export function inferAuctionKnowledge(state: AuctionState): SeatKnowledge[] {
     }
 
     // ── First action after the OPPONENTS opened ───────────────────────────
+    if (
+      !partnerOpened &&
+      partnerFirst &&
+      isSuitBid(partnerFirst) &&
+      isSuitBid(opening.call) &&
+      partnerFirst[1] !== opening.call[1] &&
+      isSuitBid(call) &&
+      call[1] === partnerFirst[1]
+    ) {
+      promise(k, suitOf(call), 3);
+    }
     if (!partnerOpened && !partnerFirst && opening.seat !== seat) {
       const oppSuit = isSuitBid(opening.call) ? suitOf(opening.call) : null;
       const balancing =
@@ -306,15 +545,22 @@ export function describeKnowledge(k: SeatKnowledge): string {
   const parts: string[] = [];
   if (hcpNarrowed(k)) {
     parts.push(
-      k.hcpMax >= MAX_HCP
-        ? `${k.hcpMin}+ HCP`
-        : k.hcpMin === 0
-          ? `0–${k.hcpMax} HCP`
-          : `${k.hcpMin}–${k.hcpMax} HCP`,
+      k.hcpMin === k.hcpMax
+        ? `${k.hcpMin} HCP`
+        : k.hcpMax >= MAX_HCP
+          ? `${k.hcpMin}+ HCP`
+          : k.hcpMin === 0
+            ? `0–${k.hcpMax} HCP`
+            : `${k.hcpMin}–${k.hcpMax} HCP`,
     );
   }
   if (k.balanced) parts.push("balanced");
+  if (k.feature) parts.push(`A/K in ${k.feature}`);
   for (const s of SUITS) {
+    if (k.minLength[s] && k.minLength[s] === k.maxLength[s]) {
+      parts.push(`${k.minLength[s]}${s}`);
+      continue;
+    }
     if (k.minLength[s]) parts.push(`${k.minLength[s]}+${s}`);
     if (k.maxLength[s] !== undefined) parts.push(`≤${k.maxLength[s]}${s}`);
   }

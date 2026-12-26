@@ -27,7 +27,17 @@ export function getOpeningBid(
 ): BidRecommendation {
   const rec = getOpeningBidAnySeat(hand, vul);
   // The strong 2♣ is never filtered by the 4th-seat Rule of 15.
-  return seat === 4 && rec.bid !== "2♣" ? applyFourthSeat(hand, rec) : rec;
+  const result =
+    seat === 4 && rec.bid !== "2♣" ? applyFourthSeat(hand, rec) : rec;
+  if (!/^1[♣♦]$/.test(result.bid) || hasFiveCardMajor(hand)) return result;
+  const choice =
+    hand.clubs === hand.diamonds
+      ? `Your minors are equal at ${hand.clubs}-${hand.diamonds}.`
+      : `Your longer minor is ${longerMinor(hand)} (${hand.clubs}♣, ${hand.diamonds}♦).`;
+  return {
+    ...result,
+    reasoning: `${result.reasoning} ${choice} With no five-card major, choose the longer minor. With equal minors, open 1♣ with 3-3 and 1♦ with 4-4 or longer.`,
+  };
 }
 
 /** SAYC 4th seat: never preempt (just pass it out), and open a marginal hand
@@ -492,18 +502,10 @@ function getOpeningBidAnySeat(
 
     // No 5-card major: open longer minor
     const minor = longerMinor(hand);
-    const minorLength = minor === "diamonds" ? hand.diamonds : hand.clubs;
-    const minorReason =
-      hand.diamonds === 4 && hand.clubs === 4
-        ? "With 4-4 in the minors, SAYC requires opening 1♦."
-        : hand.diamonds === 3 && hand.clubs === 3
-          ? "With 3-3 in the minors, SAYC requires opening 1♣."
-          : `With ${minorLength} ${minor}, bid the longer minor.`;
-
     return {
       bid: suitBidLevel(minor, 1),
       category: `Opening 1${suitSymbol(minor)} (no 5-card major)`,
-      reasoning: `With 13-21 TP and no 5-card major, open your longer minor. ${minorReason} You may have as few as 3 cards in the bid suit.`,
+      reasoning: `With ${tp} TP you have opening strength.`,
       handAnalysis: analysis,
       whatYourBidTellsPartner: `12-21 total pts, ${minor === "clubs" ? "3+ card clubs (may be a short 3-card suit)" : "usually 4+ diamonds (3 only with exactly 4-4-3-2 shape)"}. Looking for a major suit fit or NT game.`,
       expectedResponses: [
@@ -546,7 +548,7 @@ function getOpeningBidAnySeat(
       return {
         bid: suitBidLevel(suit, 1),
         category: "Rule of 20 Opening",
-        reasoning: `With exactly 12 total points, apply the Rule of 20: HCP (${hand.hcp}) + cards in your 2 longest suits = ${rule20Total} ≥ 20. You may open.`,
+        reasoning: `The Rule of 20 supports opening with ${tp} total points. Your ${hand.hcp} HCP plus your two longest suit lengths give ${hand.hcp} + ${longest1} + ${longest2} = ${rule20Total} ≥ 20.`,
         handAnalysis: analysis,
         whatYourBidTellsPartner:
           "12+ pts (by Rule of 20) with a biddable suit. Slightly sub-minimum opening.",

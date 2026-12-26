@@ -63,6 +63,34 @@
   }
 }
 
+/* On compact displays the toolbar already clears the status area. Do not
+   reserve the same horizontal space down the entire page. */
+@media (display-mode: standalone) and (max-width: 599px),
+  (display-mode: standalone) and (max-height: 599px) {
+  #main-content,
+  .MuiDialog-container {
+    padding-inline: 0;
+  }
+}
+
+/* In a roomy installed window, share the top row with the system indicators.
+   Keep controls inboard of both corners and leave the centre clear. */
+@media (display-mode: standalone) and (min-width: 600px) and (min-height: 600px) {
+  .MuiAppBar-positionFixed {
+    padding-top: 0;
+    padding-left: max(var(--safe-left), min(20vw, 10rem, 5 * var(--safe-top)));
+    padding-right: max(var(--safe-right), min(20vw, 10rem, 5 * var(--safe-top)));
+  }
+
+  .MuiAppBar-positionFixed .MuiToolbar-root {
+    min-height: max(3.5rem, var(--safe-top));
+  }
+
+  #main-content {
+    padding-top: calc(max(3.5rem, var(--safe-top)) + 0.5rem);
+  }
+}
+
 .flex-container {
   display: flex;
   justify-content: space-between;

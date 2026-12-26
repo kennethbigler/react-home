@@ -25,12 +25,9 @@ export default function AuctionKnowledge({
   const all = inferAuctionKnowledge(state);
   const partner = all.find((k) => k.relationship === "partner");
   const partnerKnown = partner && hcpNarrowed(partner);
-  // Players who have bid, plus a partner whose pass already limited them.
-  const seats = all.filter(
-    (k) =>
-      k.calls.some((c) => c.call !== "Pass") ||
-      (k.relationship === "partner" && partnerKnown),
-  );
+  const seats = all.filter((k) => k.calls.length > 0);
+  const combinedMin = myHcp + (partner?.hcpMin ?? 0);
+  const combinedMax = myHcp + (partner?.hcpMax ?? 0);
   if (seats.length === 0) return null;
   return (
     <Box component="section" sx={{ mb: 2 }} aria-labelledby={headingId}>
@@ -42,13 +39,25 @@ export default function AuctionKnowledge({
           <Typography component="li" variant="body2" key={k.seat}>
             <strong>{LABEL[k.relationship]}:</strong>{" "}
             {colorSuits(describeKnowledge(k))}
+            <Typography
+              component="span"
+              sx={{ display: "block" }}
+              variant="caption"
+              color="text.secondary"
+            >
+              {colorSuits(k.calls.map(({ call }) => call).join(" → "))}
+            </Typography>
           </Typography>
         ))}
         {partnerKnown ? (
           <Typography component="li" variant="body2">
-            <strong>Our side:</strong> {myHcp + partner.hcpMin}
-            {partner.hcpMax >= MAX_HCP ? "+" : `–${myHcp + partner.hcpMax}`} HCP
-            combined (game ≈ 25, slam ≈ 33)
+            <strong>Our side:</strong> {combinedMin}
+            {partner.hcpMax >= MAX_HCP
+              ? "+"
+              : combinedMax === combinedMin
+                ? ""
+                : `–${combinedMax}`}{" "}
+            HCP combined (game ≈ 25, slam ≈ 33)
           </Typography>
         ) : null}
       </Box>

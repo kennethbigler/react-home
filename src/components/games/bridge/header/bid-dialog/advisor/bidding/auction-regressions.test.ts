@@ -1293,3 +1293,11 @@ describe("bidding | competitive calls in context", () => {
     );
   });
 });
+
+it("explains the minor tie-break even on a Rule of 20 opening", () => {
+  const rec = recFor("AQ43.KJ32.Q862.7", "");
+  expect(rec.bid).toBe("1♦");
+  expect(rec.reasoning).toContain("Rule of 20");
+  expect(rec.reasoning).toContain("1♣ with 3-3 and 1♦ with 4-4");
+  expect(recFor("AQ4.KJ3.Q86.J742", "").bid).toBe("1♣");
+});

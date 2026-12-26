@@ -22,6 +22,7 @@ import { bidMeaningContext } from "./bidding/auction-knowledge";
 import { getFinalContractInfo } from "./bidding/derive-situation";
 import { callsBefore, getRelatives, POSITIONS } from "./bidding/positions";
 import { getValidBidsAfter, isRealBid } from "./bidding/bid-order";
+import AuctionKnowledge from "./AuctionKnowledge";
 import { colorSuits } from "@/components/games/bridge/suitColor";
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -32,6 +33,7 @@ interface AuctionContextProps {
   weVulnerable: boolean;
   theyVulnerable: boolean;
   recommendedBid?: string;
+  myHcp?: number;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -372,6 +374,7 @@ export default function AuctionContextInput({
   weVulnerable,
   theyVulnerable,
   recommendedBid,
+  myHcp,
 }: AuctionContextProps) {
   const { myPosition, completedRounds, currentRound, agreedSuit } = state;
 
@@ -396,6 +399,21 @@ export default function AuctionContextInput({
     nextRoundBids[myPosition] !== recommendedBid;
 
   const { draft, options } = buildRound(state, myBidCurrent, nextRoundBids);
+
+  // Preview calls entered after our turn without treating unplayed dropdown
+  // defaults as passes or letting future calls affect the current advice.
+  const lastEntered = POSITIONS.findLast(
+    (pos) =>
+      draft[pos] !== undefined &&
+      (pos < myPosition ? currentRound[pos] : nextRoundBids[pos]) !== undefined,
+  );
+  const preview: BidRound = {};
+  if (lastEntered) {
+    for (const pos of POSITIONS) {
+      if (pos > lastEntered) break;
+      preview[pos] = draft[pos];
+    }
+  }
 
   const confirmNextRound = () => {
     update({ completedRounds: [...completedRounds, draft], currentRound: {} });
@@ -448,35 +466,27 @@ export default function AuctionContextInput({
 
   return (
     <Box>
-      {/* ── My bidding position ────────────────────────────────────────── */}
+      {/* ── Vulnerability (read-only from game state) ─────────────────── */}
+      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", my: 2 }}>
+        <Chip
+          label={`We: ${weVulnerable ? "Vulnerable" : "Not Vulnerable"}`}
+          size="small"
+          color={weVulnerable ? "warning" : "default"}
+          variant={weVulnerable ? "filled" : "outlined"}
+        />
+        <Chip
+          label={`They: ${theyVulnerable ? "Vulnerable" : "Not Vulnerable"}`}
+          size="small"
+          color={theyVulnerable ? "warning" : "default"}
+          variant={theyVulnerable ? "filled" : "outlined"}
+        />
+      </Box>
       <Box
-        sx={{
-          mb: 2,
-        }}
+        role="group"
+        aria-label="Bidding position"
+        sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            mb: 0.5,
-          }}
-        >
-          <Typography variant="caption" color="text.secondary">
-            My bidding position
-          </Typography>
-          <Button
-            size="small"
-            variant="outlined"
-            aria-label="Redo auction"
-            onClick={() => resetAuction(myPosition)}
-          >
-            Redo
-          </Button>
-        </Box>
-        {/* Seats grouped by partnership so it's clear who is on your side
-            (you + partner) versus the opponents.  Each pair shows a ↔ link. */}
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
           {(["us", "them"] as const).map((side) => (
             <Box
               key={side}
@@ -518,38 +528,15 @@ export default function AuctionContextInput({
             </Box>
           ))}
         </Box>
-      </Box>
-      <Divider sx={{ mb: 2 }} />
-      {/* ── Vulnerability (read-only from game state) ─────────────────── */}
-      <Box
-        sx={{
-          mb: 2,
-        }}
-      >
-        <Typography
-          variant="caption"
-          gutterBottom
-          sx={{
-            color: "text.secondary",
-            display: "block",
-          }}
+        <Button
+          size="small"
+          sx={{ ml: "auto" }}
+          variant="outlined"
+          aria-label="Redo auction"
+          onClick={() => resetAuction(myPosition)}
         >
-          Vulnerability
-        </Typography>
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-          <Chip
-            label={`We: ${weVulnerable ? "Vulnerable" : "Not Vulnerable"}`}
-            size="small"
-            color={weVulnerable ? "warning" : "default"}
-            variant={weVulnerable ? "filled" : "outlined"}
-          />
-          <Chip
-            label={`They: ${theyVulnerable ? "Vulnerable" : "Not Vulnerable"}`}
-            size="small"
-            color={theyVulnerable ? "warning" : "default"}
-            variant={theyVulnerable ? "filled" : "outlined"}
-          />
-        </Box>
+          Redo
+        </Button>
       </Box>
       {/* ── Bidding complete banner ────────────────────────────────────── */}
       {isComplete ? (
@@ -592,27 +579,9 @@ export default function AuctionContextInput({
         </Box>
       )}
       {/* ── Current round: bids before my turn ────────────────────────── */}
-      {!isComplete && (
-        <Box
-          sx={{
-            mb: 2,
-          }}
-        >
-          {myPosition === 1 ? (
-            <Typography
-              variant="body2"
-              sx={{
-                color: "text.secondary",
-                fontStyle: "italic",
-              }}
-            >
-              You are the dealer — no prior bids this round.
-            </Typography>
-          ) : (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-              {POSITIONS.filter((pos) => pos < myPosition).map(otherSlot)}
-            </Box>
-          )}
+      {!isComplete && myPosition > 1 && (
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mb: 2 }}>
+          {POSITIONS.filter((pos) => pos < myPosition).map(otherSlot)}
         </Box>
       )}
       {/* ── Complete this round (hidden once auction is over) ────────── */}
@@ -690,6 +659,20 @@ export default function AuctionContextInput({
           </FormControl>
         </Box>
       ) : null}
+      {myHcp !== undefined && (
+        <AuctionKnowledge
+          state={
+            lastEntered && !isComplete
+              ? {
+                  ...state,
+                  completedRounds: [...completedRounds, preview],
+                  currentRound: {},
+                }
+              : state
+          }
+          myHcp={myHcp}
+        />
+      )}
     </Box>
   );
 }

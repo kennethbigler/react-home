@@ -25,7 +25,6 @@ import type {
   Vulnerability,
 } from "./advisor/bidding/types";
 import AuctionContextInput from "./advisor/AuctionContext";
-import AuctionKnowledge from "./advisor/AuctionKnowledge";
 import BidRecommendation from "./advisor/BidRecommendation";
 import HandInput from "./advisor/HandInput";
 import {
@@ -192,9 +191,9 @@ export default function BidAdvisor({
               }
               askTens={askTens}
             />
-            <Divider sx={{ my: 2 }} />
             <AuctionContextInput
               state={auctionState}
+              myHcp={hand.hcp}
               onChange={(next) => {
                 setAuctionState(next);
                 if (next.myPosition !== auctionState.myPosition)
@@ -224,9 +223,6 @@ export default function BidAdvisor({
                 <BidRecommendation
                   recommendation={recommendation}
                   alternatives={alternatives}
-                  knowledge={
-                    <AuctionKnowledge state={auctionState} myHcp={hand.hcp} />
-                  }
                 />
               ) : (
                 <Box
